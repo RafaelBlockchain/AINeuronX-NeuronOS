@@ -120,6 +120,53 @@ module tb_n200_core_ics55;
 
         $display("TEST 4 PASS: second vector operation");
 
+        
+        // TEST 5: Transferencia continua, una operación por ciclo
+        @(negedge clk);
+        ready_out = 1;
+        valid_in  = 1;
+
+        input_a = 64'h0001_0002_0003_0004;
+        input_b = 64'h0005_0006_0007_0008;
+
+        @(posedge clk);
+        #1;
+
+        if (!valid_out ||
+            output_data !== 64'h0006_0008_000A_000C)
+            $fatal(1, "TEST 5A FAILED");
+
+        // Segunda operación en el siguiente ciclo
+        @(negedge clk);
+        input_a = 64'h0010_0020_0030_0040;
+        input_b = 64'h0001_0002_0003_0004;
+
+        @(posedge clk);
+        #1;
+
+        if (!valid_out ||
+            output_data !== 64'h0011_0022_0033_0044)
+            $fatal(1, "TEST 5B FAILED");
+
+        // Tercera operación consecutiva
+        @(negedge clk);
+        input_a = 64'h000A_000B_000C_000D;
+        input_b = 64'h0001_0001_0001_0001;
+
+        @(posedge clk);
+        #1;
+
+        if (!valid_out ||
+            output_data !== 64'h000B_000C_000D_000E)
+            $fatal(1, "TEST 5C FAILED");
+
+        @(negedge clk);
+        valid_in = 0;
+        ready_out = 0;
+
+        $display("TEST 5 PASS: one operation per cycle");
+        
+        
         $display("ALL N200 CORE TESTS PASSED");
         $finish;
     end
