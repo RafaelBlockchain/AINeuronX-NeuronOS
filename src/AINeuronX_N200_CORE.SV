@@ -1,3 +1,4 @@
+
 `timescale 1ns/1ps
 
 module AINeuronX_N200_CORE #(
@@ -6,30 +7,39 @@ module AINeuronX_N200_CORE #(
 )(
     input  logic clk,
     input  logic rst_n,
+
+    // Entrada: un par de operandos sincronizados
     input  logic valid_in,
-    input  logic prefetch_enable,
+    output logic ready_in,
+
     input  logic [DATA_WIDTH*VECTOR_LANES-1:0] input_a,
     input  logic [DATA_WIDTH*VECTOR_LANES-1:0] input_b,
-    output logic ready_out,
+
+    // Salida: resultado vectorial
+    output logic valid_out,
+    input  logic ready_out,
+
     output logic [DATA_WIDTH*VECTOR_LANES-1:0] output_data
 );
 
-    logic valid_d;
+    // Buffer elástico de una posición.
+    // Puede aceptar una operación cuando está vacío
+    // o cuando el resultado anterior se consume en este ciclo.
+    assign ready_in = ~valid_out || ready_out;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            valid_d    <= 1'b0;
-            ready_out  <= 1'b0;
+            valid_out   <= 1'b0;
             output_data <= '0;
-        end else begin
-            valid_d   <= valid_in && prefetch_enable;
-            ready_out <= valid_d;
+        end else if (ready_in) begin
 
-            if (valid_d) begin
-                for (int l = 0; l < VECTOR_LANES; l++) begin
-                    output_data[l*DATA_WIDTH +: DATA_WIDTH]
-                        <= input_a[l*DATA_WIDTH +: DATA_WIDTH]
-                         + input_b[l*DATA_WIDTH +: DATA_WIDTH];
+            valid_out <= valid_in;
+
+            if (valid_in) begin
+                for (int lane = 0; lane < VECTOR_LANES; lane++) begin
+                    output_data[lane*DATA_WIDTH +: DATA_WIDTH]
+                        <= input_a[lane*DATA_WIDTH +: DATA_WIDTH]
+                         + input_b[lane*DATA_WIDTH +: DATA_WIDTH];
                 end
             end
         end
