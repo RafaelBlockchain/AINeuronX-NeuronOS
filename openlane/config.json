@@ -1,0 +1,100 @@
+
+{
+    "meta": {
+        "version": 2,
+        "flow": "Chip"
+    },
+    "DESIGN_NAME": "AINeuronX_IHP_CHIP_TOP",
+    "VERILOG_FILES": [
+        "dir::../src/top/AINeuronX_IHP_CHIP_TOP.sv",
+        "dir::../src/top/AINeuronX_N200_8x8_TOP.sv",
+        "dir::../src/array/AINeuronX_ARRAY_32x32_NOC.sv",
+        "dir::../src/tiles/AINeuronX_TILE_XY.sv",
+        "dir::../src/AINeuronX_N200_CORE.SV",
+        "dir::../src/noc/AINeuronX_NOC_ROUTER_XY.sv"
+    ],
+    "CLOCK_PORT": "pad_clk_main",
+    "CLOCK_NET": "core_clk_main",
+    "CLOCK_PERIOD": 13.33,
+    "FP_SIZING": "absolute",
+    "DIE_AREA": [0, 0, 2000, 2000],
+    "CORE_AREA": [350, 350, 1650, 1650],
+    "PAD_NORTH": [
+        "u_pad_vdd",
+        "u_pad_vss",
+        "u_pad_clk",
+        "u_pad_rst",
+        "u_pad_en",
+        "u_pad_ivalid",
+        "u_pad_iready",
+        "u_pad_ovalid",
+        "u_pad_oready",
+        "u_pad_iovdd",
+        "u_pad_iovss"
+    ],
+    "PAD_WEST": [
+        "u_pad_idata[0]",
+        "u_pad_idata[1]",
+        "u_pad_idata[2]",
+        "u_pad_idata[3]",
+        "u_pad_idata[4]",
+        "u_pad_idata[5]",
+        "u_pad_idata[6]",
+        "u_pad_idata[7]",
+        "u_pad_idata[8]",
+        "u_pad_idata[9]",
+        "u_pad_idata[10]"
+    ],
+    "PAD_SOUTH": [
+        "u_pad_idata[11]",
+        "u_pad_idata[12]",
+        "u_pad_idata[13]",
+        "u_pad_idata[14]",
+        "u_pad_idata[15]",
+        "u_pad_odata[0]",
+        "u_pad_odata[1]",
+        "u_pad_odata[2]",
+        "u_pad_odata[3]",
+        "u_pad_odata[4]"
+    ],
+    "PAD_EAST": [
+        "u_pad_odata[5]",
+        "u_pad_odata[6]",
+        "u_pad_odata[7]",
+        "u_pad_odata[8]",
+        "u_pad_odata[9]",
+        "u_pad_odata[10]",
+        "u_pad_odata[11]",
+        "u_pad_odata[12]",
+        "u_pad_odata[13]",
+        "u_pad_odata[14]",
+        "u_pad_odata[15]"
+    ],
+    "PAD_CORNER": [
+        "sg13g2_Corner"
+    ],
+    "PAD_FILLER": [
+        "sg13g2_Filler10000",
+        "sg13g2_Filler4000",
+        "sg13g2_Filler2000",
+        "sg13g2_Filler1000",
+        "sg13g2_Filler400",
+        "sg13g2_Filler200"
+    ],
+    "RT_MAX_LAYER": "Metal5",
+    "PL_TARGET_DENSITY_PCT": 45,
+    "SYNTH_STRATEGY": "AREA 0",
+    "MAX_FANOUT_CONSTRAINT": 12,
+    "MAX_TRANSITION_CONSTRAINT": 1.0,
+    "PL_RESIZER_SETUP_SLACK_MARGIN": 0.1,
+    "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.1,
+    "DRT_OPT_ITERS": 5,
+    "DRT_THREADS": 2,
+    "RUN_LINTER": false,
+    "RUN_CTS": true,
+    "RUN_KLAYOUT_DRC": true,
+    "RUN_KLAYOUT_XOR": false,
+    "RUN_MAGIC_DRC": true,
+    "MAGIC_RUN_LVS": false,
+    "RUN_LVS": true
+}
