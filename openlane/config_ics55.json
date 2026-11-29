@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "version": 2,
+    "flow": "Classic",
+    "substituting_steps": {
+      "Magic.StreamOut": null,
+      "Magic.WriteLEF": null,
+      "Magic.DRC": null,
+      "Checker.MagicDRC": null,
+      "KLayout.XOR": null,
+      "Checker.XOR": null,
+      "Magic.SpiceExtraction": null,
+      "Checker.IllegalOverlap": null,
+      "Netgen.LVS": null,
+      "Checker.LVS": null,
+      "OpenROAD.RCX": null,
+      "OpenROAD.STAPostPNR": "OpenROAD.STAMidPNR",
+      "OpenROAD.IRDropReport": null,
+      "Odb.CheckDesignAntennaProperties": null
+    }
+  },
+  "DESIGN_NAME": "AINeuronX_ICS55_CORE_TOP",
+  "CLOCK_PORT": "clk_main",
+  "CLOCK_PERIOD": 13.333,
+  "FP_CORE_UTIL": 35,
+  "ERROR_ON_KLAYOUT_DRC": false,
+  "VERILOG_FILES": [
+    "dir::../src/top/AINeuronX_ICS55_CORE_TOP.sv",
+    "dir::../src/top/AINeuronX_N200_8x8_TOP.sv",
+    "dir::../src/array/AINeuronX_ARRAY_32x32_NOC.sv",
+    "dir::../src/tiles/AINeuronX_TILE_XY.sv",
+    "dir::../src/AINeuronX_N200_CORE.SV",
+    "dir::../src/noc/AINeuronX_NOC_ROUTER_XY.sv"
+  ]
+}
