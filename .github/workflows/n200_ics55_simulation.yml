@@ -1,0 +1,73 @@
+
+name: N200 ICS55 Simulation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'verification/ics55/**'
+      - '.github/workflows/n200_ics55_simulation.yml'
+
+  workflow_dispatch:
+
+jobs:
+  simulation:
+    name: N200 RTL Verification
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog and Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog verilator
+
+      - name: Check tool versions
+        run: |
+          iverilog -V
+          verilator --version
+
+      - name: Compile N200 Core Testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_core_ics55 \
+            -o core_test \
+            src/AINeuronX_N200_CORE.SV \
+            verification/ics55/tb_n200_core_ics55.sv
+
+      - name: Run N200 Core Testbench
+        run: |
+          vvp core_test
+
+      - name: Compile N200 Tile Testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_tile_ics55 \
+            -o tile_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            verification/ics55/tb_n200_tile_ics55.sv
+
+      - name: Run N200 Tile Testbench
+        run: |
+          vvp tile_test
+
+      - name: Verilator lint - N200 Core
+        run: |
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module AINeuronX_N200_CORE \
+            src/AINeuronX_N200_CORE.SV
+
+      - name: Verilator lint - N200 Tile
+        run: |
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module AINeuronX_TILE_XY \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv
+            
