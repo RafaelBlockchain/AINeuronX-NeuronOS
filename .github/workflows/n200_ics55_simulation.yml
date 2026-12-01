@@ -31,6 +31,10 @@ jobs:
           iverilog -V
           verilator --version
 
+      # ==============================================
+      # CORE
+      # ==============================================
+
       - name: Compile N200 Core Testbench
         run: |
           iverilog -g2012 \
@@ -42,6 +46,10 @@ jobs:
       - name: Run N200 Core Testbench
         run: |
           vvp core_test
+
+      # ==============================================
+      # TILE
+      # ==============================================
 
       - name: Compile N200 Tile Testbench
         run: |
@@ -55,6 +63,28 @@ jobs:
       - name: Run N200 Tile Testbench
         run: |
           vvp tile_test
+
+      # ==============================================
+      # SYSTOLIC 2X2
+      # ==============================================
+
+      - name: Compile N200 Systolic 2x2 Testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_systolic_2x2_ics55 \
+            -o systolic_2x2_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_2X2.sv \
+            verification/ics55/tb_n200_systolic_2x2_ics55.sv
+
+      - name: Run N200 Systolic 2x2 Testbench
+        run: |
+          vvp systolic_2x2_test
+
+      # ==============================================
+      # VERILATOR LINT
+      # ==============================================
 
       - name: Verilator lint - N200 Core
         run: |
@@ -70,4 +100,13 @@ jobs:
             --top-module AINeuronX_TILE_XY \
             src/AINeuronX_N200_CORE.SV \
             src/tiles/AINeuronX_TILE_XY.sv
+
+      - name: Verilator lint - N200 Systolic 2x2
+        run: |
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module AINeuronX_N200_SYSTOLIC_2X2 \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_2X2.sv
             
