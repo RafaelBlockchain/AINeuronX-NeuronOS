@@ -3,39 +3,39 @@
 
 module tb_n200_systolic_8x8_ics55;
 
-    localparam int ARRAY_SIZE   = 8;
-    localparam int DATA_WIDTH   = 16;
-    localparam int VECTOR_LANES = 4;
-    localparam int VECTOR_WIDTH = DATA_WIDTH * VECTOR_LANES;
-    localparam int TILE_COUNT   = ARRAY_SIZE * ARRAY_SIZE;
-    localparam int TOTAL_WIDTH  = TILE_COUNT * VECTOR_WIDTH;
+    localparam integer ARRAY_SIZE   = 8;
+    localparam integer DATA_WIDTH   = 16;
+    localparam integer VECTOR_LANES = 4;
+    localparam integer VECTOR_WIDTH = DATA_WIDTH * VECTOR_LANES;
+    localparam integer TILE_COUNT   = ARRAY_SIZE * ARRAY_SIZE;
+    localparam integer TOTAL_WIDTH  = TILE_COUNT * VECTOR_WIDTH;
 
-    logic clk;
-    logic rst_n;
+    reg clk;
+    reg rst_n;
 
-    logic [ARRAY_SIZE-1:0] a_west_valid;
-    logic [ARRAY_SIZE-1:0] a_west_ready;
-    logic [ARRAY_SIZE*VECTOR_WIDTH-1:0] a_west_data;
+    reg  [ARRAY_SIZE-1:0] a_west_valid;
+    wire [ARRAY_SIZE-1:0] a_west_ready;
+    reg  [ARRAY_SIZE*VECTOR_WIDTH-1:0] a_west_data;
 
-    logic [ARRAY_SIZE-1:0] b_north_valid;
-    logic [ARRAY_SIZE-1:0] b_north_ready;
-    logic [ARRAY_SIZE*VECTOR_WIDTH-1:0] b_north_data;
+    reg  [ARRAY_SIZE-1:0] b_north_valid;
+    wire [ARRAY_SIZE-1:0] b_north_ready;
+    reg  [ARRAY_SIZE*VECTOR_WIDTH-1:0] b_north_data;
 
-    logic [ARRAY_SIZE-1:0] a_east_valid;
-    logic [ARRAY_SIZE-1:0] a_east_ready;
-    logic [ARRAY_SIZE*VECTOR_WIDTH-1:0] a_east_data;
+    wire [ARRAY_SIZE-1:0] a_east_valid;
+    reg  [ARRAY_SIZE-1:0] a_east_ready;
+    wire [ARRAY_SIZE*VECTOR_WIDTH-1:0] a_east_data;
 
-    logic [ARRAY_SIZE-1:0] b_south_valid;
-    logic [ARRAY_SIZE-1:0] b_south_ready;
-    logic [ARRAY_SIZE*VECTOR_WIDTH-1:0] b_south_data;
+    wire [ARRAY_SIZE-1:0] b_south_valid;
+    reg  [ARRAY_SIZE-1:0] b_south_ready;
+    wire [ARRAY_SIZE*VECTOR_WIDTH-1:0] b_south_data;
 
-    logic [TILE_COUNT-1:0] result_valid;
-    logic [TILE_COUNT-1:0] result_ready;
-    logic [TOTAL_WIDTH-1:0] result_data;
+    wire [TILE_COUNT-1:0] result_valid;
+    reg  [TILE_COUNT-1:0] result_ready;
+    wire [TOTAL_WIDTH-1:0] result_data;
 
-    logic [VECTOR_WIDTH-1:0] expected_a [0:ARRAY_SIZE-1];
-    logic [VECTOR_WIDTH-1:0] expected_b [0:ARRAY_SIZE-1];
-    logic [VECTOR_WIDTH-1:0] expected_result [0:TILE_COUNT-1];
+    reg [VECTOR_WIDTH-1:0] expected_a [0:ARRAY_SIZE-1];
+    reg [VECTOR_WIDTH-1:0] expected_b [0:ARRAY_SIZE-1];
+    reg [VECTOR_WIDTH-1:0] expected_result [0:TILE_COUNT-1];
 
     integer transaction_count;
 
@@ -81,7 +81,7 @@ module tb_n200_systolic_8x8_ics55;
 
     // =====================================================
     // REFERENCIA ARITMETICA
-    // Suma modular independiente de 4 lanes de 16 bits.
+    // Suma modular de cuatro lanes de 16 bits.
     // =====================================================
 
     function automatic [VECTOR_WIDTH-1:0] reference_add;
@@ -102,8 +102,6 @@ module tb_n200_systolic_8x8_ics55;
                 lane_a = a[k*DATA_WIDTH +: DATA_WIDTH];
                 lane_b = b[k*DATA_WIDTH +: DATA_WIDTH];
 
-                // La asignacion de 16 bits conserva
-                // el resultado modular, sin saturacion.
                 lane_result = lane_a + lane_b;
 
                 result[k*DATA_WIDTH +: DATA_WIDTH] =
@@ -115,15 +113,15 @@ module tb_n200_systolic_8x8_ics55;
     endfunction
 
     // =====================================================
-    // PREPARACION DE DATOS PARA CADA TRANSACCION
+    // PREPARACION DE DATOS POR TRANSACCION
     // =====================================================
 
     task automatic prepare_transaction;
         input integer tx;
 
-        integer k;
         integer row;
         integer col;
+        integer k;
         integer tile_idx;
 
         reg [15:0] va;
@@ -134,7 +132,6 @@ module tb_n200_systolic_8x8_ics55;
                 expected_a[row] = {VECTOR_WIDTH{1'b0}};
 
                 for (k = 0; k < VECTOR_LANES; k = k + 1) begin
-
                     if (tx == 0 && k == 0)
                         va = 16'hFFF0 + row;
                     else
@@ -151,7 +148,6 @@ module tb_n200_systolic_8x8_ics55;
                 expected_b[col] = {VECTOR_WIDTH{1'b0}};
 
                 for (k = 0; k < VECTOR_LANES; k = k + 1) begin
-
                     if (tx == 0 && k == 0)
                         vb = 16'h0030 + col;
                     else
@@ -166,7 +162,6 @@ module tb_n200_systolic_8x8_ics55;
 
             for (row = 0; row < ARRAY_SIZE; row = row + 1) begin
                 for (col = 0; col < ARRAY_SIZE; col = col + 1) begin
-
                     tile_idx = row * ARRAY_SIZE + col;
 
                     expected_result[tile_idx] =
@@ -177,10 +172,10 @@ module tb_n200_systolic_8x8_ics55;
     endtask
 
     // =====================================================
-    // ENVIO DE LOS 8 CANALES A Y 8 CANALES B
+    // ENVIO DE LOS 8 CANALES A Y LOS 8 CANALES B
     //
-    // Cada canal mantiene valid hasta completar handshake.
-    // No se utiliza break ni reduccion sobre arrays unpacked.
+    // Se captura READY en el flanco activo antes de NBA.
+    // VALID se retira despues de confirmar el handshake.
     // =====================================================
 
     task automatic send_inputs;
@@ -192,6 +187,9 @@ module tb_n200_systolic_8x8_ics55;
 
         reg a_done [0:ARRAY_SIZE-1];
         reg b_done [0:ARRAY_SIZE-1];
+
+        reg [ARRAY_SIZE-1:0] a_ready_sample;
+        reg [ARRAY_SIZE-1:0] b_ready_sample;
 
         begin
             a_remaining = ARRAY_SIZE;
@@ -220,17 +218,22 @@ module tb_n200_systolic_8x8_ics55;
                    (a_remaining > 0 || b_remaining > 0)) begin
 
                 @(posedge clk);
+
+                // Captura del handshake antes de las actualizaciones NBA.
+                a_ready_sample = a_west_ready;
+                b_ready_sample = b_north_ready;
+
                 #1;
 
                 for (ch = 0; ch < ARRAY_SIZE; ch = ch + 1) begin
 
-                    if (!a_done[ch] && a_west_ready[ch]) begin
+                    if (!a_done[ch] && a_ready_sample[ch]) begin
                         a_done[ch] = 1'b1;
                         a_west_valid[ch] = 1'b0;
                         a_remaining = a_remaining - 1;
                     end
 
-                    if (!b_done[ch] && b_north_ready[ch]) begin
+                    if (!b_done[ch] && b_ready_sample[ch]) begin
                         b_done[ch] = 1'b1;
                         b_north_valid[ch] = 1'b0;
                         b_remaining = b_remaining - 1;
@@ -248,33 +251,32 @@ module tb_n200_systolic_8x8_ics55;
     endtask
 
     // =====================================================
-    // ESPERAR LOS 64 RESULTADOS Y LAS SALIDAS DE BORDE
+    // ESPERAR LOS 64 RESULTADOS Y LAS 16 SALIDAS DE BORDE
     // =====================================================
 
     task automatic wait_for_outputs;
 
         integer timeout;
+        reg outputs_complete;
 
         begin
             timeout = 0;
+            outputs_complete = 1'b0;
 
-            while (timeout < 30000 &&
-                   !((&result_valid) &&
-                     (&a_east_valid) &&
-                     (&b_south_valid))) begin
-
+            while (timeout < 30000 && !outputs_complete) begin
                 @(posedge clk);
                 #1;
+
+                outputs_complete =
+                    (&result_valid) &&
+                    (&a_east_valid) &&
+                    (&b_south_valid);
 
                 timeout = timeout + 1;
             end
 
-            if (!( (&result_valid) &&
-                   (&a_east_valid) &&
-                   (&b_south_valid) )) begin
-
+            if (!outputs_complete)
                 $fatal(1, "TIMEOUT: outputs did not become valid");
-            end
 
             $display("PASS: All 64 results and border outputs valid");
         end
@@ -291,12 +293,10 @@ module tb_n200_systolic_8x8_ics55;
 
         begin
             for (tile = 0; tile < TILE_COUNT; tile = tile + 1) begin
-
                 actual =
                     result_data[tile*VECTOR_WIDTH +: VECTOR_WIDTH];
 
                 if (actual !== expected_result[tile]) begin
-
                     $display(
                         "ERROR: tile=%0d y=%0d x=%0d",
                         tile,
@@ -316,7 +316,7 @@ module tb_n200_systolic_8x8_ics55;
     endtask
 
     // =====================================================
-    // VERIFICAR PROPAGACION A Y B
+    // VERIFICAR PROPAGACION DE A Y B
     // =====================================================
 
     task automatic check_borders;
@@ -325,9 +325,7 @@ module tb_n200_systolic_8x8_ics55;
         reg [VECTOR_WIDTH-1:0] actual;
 
         begin
-            // Flujo A: oeste hacia este.
             for (ch = 0; ch < ARRAY_SIZE; ch = ch + 1) begin
-
                 actual =
                     a_east_data[ch*VECTOR_WIDTH +: VECTOR_WIDTH];
 
@@ -337,9 +335,7 @@ module tb_n200_systolic_8x8_ics55;
 
             $display("PASS: A propagation across eight rows");
 
-            // Flujo B: norte hacia sur.
             for (ch = 0; ch < ARRAY_SIZE; ch = ch + 1) begin
-
                 actual =
                     b_south_data[ch*VECTOR_WIDTH +: VECTOR_WIDTH];
 
@@ -353,7 +349,7 @@ module tb_n200_systolic_8x8_ics55;
 
     // =====================================================
     // CONTRAPRESION
-    // Verificar retencion de resultados y datos de borde.
+    // Verificar retencion durante cinco ciclos.
     // =====================================================
 
     task automatic check_backpressure;
@@ -370,7 +366,6 @@ module tb_n200_systolic_8x8_ics55;
             saved_south = b_south_data;
 
             for (n = 0; n < 5; n = n + 1) begin
-
                 @(posedge clk);
                 #1;
 
@@ -399,9 +394,6 @@ module tb_n200_systolic_8x8_ics55;
 
     // =====================================================
     // VACIADO COMPLETO Y RECUPERACION
-    //
-    // Esperar que todos los resultados y bordes se vacien,
-    // y que los 16 canales de entrada vuelvan a ready.
     // =====================================================
 
     task automatic wait_for_recovery;
@@ -420,7 +412,6 @@ module tb_n200_systolic_8x8_ics55;
             recovered = 1'b0;
 
             while (timeout < 30000 && !recovered) begin
-
                 @(posedge clk);
                 #1;
 
@@ -439,7 +430,7 @@ module tb_n200_systolic_8x8_ics55;
             if (!recovered)
                 $fatal(1, "TIMEOUT: array did not recover");
 
-            // Confirmar que la recuperacion permanece estable.
+            // Confirmar estabilidad en el siguiente ciclo.
             @(posedge clk);
             #1;
 
@@ -457,7 +448,7 @@ module tb_n200_systolic_8x8_ics55;
     endtask
 
     // =====================================================
-    // EJECUTAR UNA TRANSACCION COMPLETA
+    // UNA TRANSACCION COMPLETA
     // =====================================================
 
     task automatic run_transaction;
@@ -471,7 +462,6 @@ module tb_n200_systolic_8x8_ics55;
 
             prepare_transaction(tx);
 
-            // Mantener bloqueadas todas las salidas.
             @(negedge clk);
 
             result_ready = {TILE_COUNT{1'b0}};
@@ -516,174 +506,10 @@ module tb_n200_systolic_8x8_ics55;
         @(negedge clk);
         rst_n = 1'b1;
 
-        // Cuatro transacciones consecutivas.
-        // No se aplica reset entre transacciones.
-        for (transaction_count = 0;
-             transaction_count < 4;
-             transaction_count = transaction_count + 1) begin
-
-            run_transaction(transaction_count);
-        end
-
-        $display("");
-        $display("========================================");
-        $display("ALL 8X8 TESTS PASSED: 4");
-        $display("64 TILES VERIFIED");
-        $display("========================================");
-
-        $finish;
-    end
-
-    // =====================================================
-    // WATCHDOG GLOBAL
-    // =====================================================
-
-    initial begin
-        #500000;
-        $fatal(1, "GLOBAL WATCHDOG TIMEOUT");
-    end
-
-    endmodule
-    repeat (5) begin
-                @(posedge clk);
-                #1;
-
-                if (result_valid !== {TILE_COUNT{1'b1}})
-                    $fatal(1, "Result valid dropped under backpressure");
-
-                if (a_east_valid !== {ARRAY_SIZE{1'b1}})
-                    $fatal(1, "A east valid dropped under backpressure");
-
-                if (b_south_valid !== {ARRAY_SIZE{1'b1}})
-                    $fatal(1, "B south valid dropped under backpressure");
-
-                if (result_data !== saved_results)
-                    $fatal(1, "Result data changed under backpressure");
-
-                if (a_east_data !== saved_east)
-                    $fatal(1, "A east data changed under backpressure");
-
-                if (b_south_data !== saved_south)
-                    $fatal(1, "B south data changed under backpressure");
-            end
-
-            $display("PASS: Result and border retention under backpressure");
-        end
-    endtask
-
-    // =====================================================
-    // ESPERAR VACIADO COMPLETO Y RECUPERACIÓN DE READY
-    // =====================================================
-
-    task automatic wait_for_recovery;
-        int timeout;
-        bit recovered;
-
-        begin
-            @(negedge clk);
-
-            result_ready = '1;
-            a_east_ready = '1;
-            b_south_ready = '1;
-
-            timeout = 0;
-            recovered = 0;
-
-            while (timeout < 30000) begin
-                @(posedge clk);
-                #1;
-
-                if (result_valid == '0 &&
-                    a_east_valid == '0 &&
-                    b_south_valid == '0 &&
-                    a_west_ready == {ARRAY_SIZE{1'b1}} &&
-                    b_north_ready == {ARRAY_SIZE{1'b1}}) begin
-                    recovered = 1;
-                    break;
-                end
-
-                timeout++;
-            end
-
-            if (!recovered)
-                $fatal(1, "TIMEOUT: array did not recover");
-
-            // Confirmar estabilidad de la recuperación.
-            @(posedge clk);
-            #1;
-
-            if (result_valid != '0 ||
-                a_east_valid != '0 ||
-                b_south_valid != '0 ||
-                a_west_ready != {ARRAY_SIZE{1'b1}} ||
-                b_north_ready != {ARRAY_SIZE{1'b1}}) begin
-                $fatal(1, "Array recovery was not stable");
-            end
-
-            $display("PASS: All channels recovered and buffers empty");
-        end
-    endtask
-
-    // =====================================================
-    // UNA TRANSACCIÓN COMPLETA
-    // =====================================================
-
-    task automatic run_transaction(input int tx);
-        begin
-            $display("");
-            $display("========================================");
-            $display("START TRANSACTION %0d", tx + 1);
-            $display("========================================");
-
-            prepare_transaction(tx);
-
-            // Mantener todas las salidas bloqueadas.
-            @(negedge clk);
-            result_ready = '0;
-            a_east_ready = '0;
-            b_south_ready = '0;
-
-            send_inputs();
-            wait_for_outputs();
-
-            check_results();
-            check_borders();
-            check_backpressure();
-
-            wait_for_recovery();
-
-            $display("PASS: Transaction %0d completed", tx + 1);
-        end
-    endtask
-
-    // =====================================================
-    // PRUEBA PRINCIPAL
-    // =====================================================
-
-    initial begin
-        rst_n = 1'b0;
-
-        a_west_valid = '0;
-        a_west_data = '0;
-
-        b_north_valid = '0;
-        b_north_data = '0;
-
-        result_ready = '0;
-        a_east_ready = '0;
-        b_south_ready = '0;
-
-        transaction_count = 0;
-
-        repeat (5) @(posedge clk);
-
-        @(negedge clk);
-        rst_n = 1'b1;
-
         // Cuatro transacciones sin reset intermedio.
         for (transaction_count = 0;
              transaction_count < 4;
-             transaction_count++) begin
+             transaction_count = transaction_count + 1) begin
 
             run_transaction(transaction_count);
         end
