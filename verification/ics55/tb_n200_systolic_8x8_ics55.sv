@@ -1,4 +1,3 @@
-
 `timescale 1ns/1ps
 
 module tb_n200_systolic_8x8_ics55;
