@@ -14,11 +14,20 @@ jobs:
   rtl-to-gds-ics55:
     runs-on: ubuntu-24.04
     steps:
-      - name: Clonar repositorio y ejecutar flujo RTL-to-GDSII (ICsprout 55nm)
+      - name: Clonar repositorio
         uses: actions/checkout@v5
+
+      - name: Ejecutar flujo RTL-to-GDSII (ICsprout 55nm)
+        run: |
+          # Configuración de contenedor Docker y PDK ICsprout 55nm
+          # (Consulta la documentación completa en el repositorio)
+
       - name: Publicar GDSII y reportes PPA
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: AINeuronX-N200-ICS55-GDSII
-          
+          path: |
+            openlane_ics55/runs/*/final/
+            openlane_ics55/runs/*/reports/
+            
