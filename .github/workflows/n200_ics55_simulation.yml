@@ -1,5 +1,6 @@
+
 name: N200 ICS55 Simulation
-   
+
 on:
   push:
     branches:
@@ -36,7 +37,7 @@ jobs:
           verilator --version
 
       # ==============================================
-      # ISA DIFFERENTIAL CONFORMANCE (PYTHON <-> RTL)
+      # ISA DIFFERENTIAL CONFORMANCE
       # ==============================================
 
       - name: Run ISA Differential Conformance
@@ -139,6 +140,24 @@ jobs:
           vvp systolic_8x8_test
 
       # ==============================================
+      # SYSTOLIC 16X16 - 256 TILES
+      # ==============================================
+
+      - name: Compile N200 Systolic 16x16 Testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_systolic_16x16_ics55 \
+            -o systolic_16x16_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+            verification/ics55/tb_n200_systolic_16x16_ics55.sv
+
+      - name: Run N200 Systolic 16x16 Testbench
+        run: |
+          vvp systolic_16x16_test
+
+      # ==============================================
       # VERILATOR LINT
       # ==============================================
 
@@ -183,10 +202,20 @@ jobs:
             src/tiles/AINeuronX_TILE_XY.sv \
             src/array/AINeuronX_N200_SYSTOLIC_4X4.sv
 
-      - name: Verilator lint - N200 Systolic NXN
+      - name: Verilator lint - N200 Systolic NXN 8x8
         run: |
           verilator --lint-only -Wall \
             -Wno-fatal \
+            --top-module AINeuronX_N200_SYSTOLIC_NXN \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+      - name: Verilator lint - N200 Systolic NXN 16x16
+        run: |
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            -GARRAY_SIZE=16 \
             --top-module AINeuronX_N200_SYSTOLIC_NXN \
             src/AINeuronX_N200_CORE.SV \
             src/tiles/AINeuronX_TILE_XY.sv \
