@@ -1,4 +1,3 @@
-
 name: N200 ICS55 Simulation
 
 on:
@@ -7,14 +6,18 @@ on:
       - main
     paths:
       - 'src/**'
+      - 'RTL/**'
+      - 'compiler/**'
+      - 'emulator/**'
       - 'verification/ics55/**'
+      - 'Docs/architecture/N200_ISA_SPEC.md'
       - '.github/workflows/n200_ics55_simulation.yml'
 
   workflow_dispatch:
 
 jobs:
   simulation:
-    name: N200 RTL Verification
+    name: N200 RTL & ISA Verification
     runs-on: ubuntu-24.04
 
     steps:
@@ -28,8 +31,25 @@ jobs:
 
       - name: Check tool versions
         run: |
+          python3 --version
           iverilog -V
           verilator --version
+
+      # ==============================================
+      # ISA DIFFERENTIAL CONFORMANCE (PYTHON <-> RTL)
+      # ==============================================
+
+      - name: Run ISA Differential Conformance
+        run: |
+          python3 verification/ics55/test_isa_conformance.py
+          iverilog -g2012 \
+            -s tb_isa_conformance \
+            -o isa_conformance_test \
+            src/isa/ax_isa_defs.sv \
+            src/isa/ax_instruction.sv \
+            RTL/decoder/isa_decoder.sv \
+            verification/ics55/tb_isa_conformance.sv
+          vvp isa_conformance_test
 
       # ==============================================
       # CORE
@@ -121,6 +141,14 @@ jobs:
       # ==============================================
       # VERILATOR LINT
       # ==============================================
+
+      - name: Verilator lint - ISA Decoder
+        run: |
+          verilator --lint-only -Wall \
+            --top-module isa_decoder \
+            src/isa/ax_isa_defs.sv \
+            src/isa/ax_instruction.sv \
+            RTL/decoder/isa_decoder.sv
 
       - name: Verilator lint - N200 Core
         run: |
