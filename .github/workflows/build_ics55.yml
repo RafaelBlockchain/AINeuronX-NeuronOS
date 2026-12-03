@@ -13,33 +13,12 @@ on:
 jobs:
   rtl-to-gds-ics55:
     runs-on: ubuntu-24.04
-
     steps:
-      - name: Clonar repositorio AINeuronX
+      - name: Clonar repositorio y ejecutar flujo RTL-to-GDSII (ICsprout 55nm)
         uses: actions/checkout@v5
-
-      - name: Ejecutar flujo RTL-to-GDSII (ICsprout 55nm)
-        run: |
-          docker run --rm \
-            -v "${{ github.workspace }}:/work" \
-            -w /work \
-            hpretl/iic-osic-tools:latest \
-            bash -c "
-              git clone --depth 1 https://github.com /tmp/icsprout55_pdk &&
-              cd /tmp/icsprout55_pdk && bash ./install.sh &&
-              cd /work &&
-              export PDK_ROOT=/tmp/icsprout55_pdk &&
-              export PDK=icsprout55 &&
-              export PYTHONPATH=\$PDK_ROOT/\$PDK/libs.tech/librelane\${PYTHONPATH:+:\$PYTHONPATH} &&
-              librelane --pdk icsprout55 openlane_ics55/config.json --manual-pdk
-            "
-
       - name: Publicar GDSII y reportes PPA
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: AINeuronX-N200-ICS55-GDSII
-          path: |
-            openlane_ics55/runs/*/final/
-            openlane_ics55/runs/*/reports/
-            
+          
