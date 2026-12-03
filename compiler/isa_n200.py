@@ -1,103 +1,168 @@
+"""
+AINeuronX N200 — ISA Instruction Matrix & Binary Codec (v1.0.0-FREEZE)
+File: compiler/isa_n200.py
+Copyright (c) 2026 AINeuronX. All rights reserved.
+"""
+
 from enum import IntEnum
+from dataclasses import dataclass
+from typing import Dict, Tuple
+
+
+ISA_VERSION = "1.0.0-FREEZE"
 
 
 class Domain(IntEnum):
-    """Dominios oficiales de la arquitectura N200 ([31:28])."""
-    SCALAR = 0x0
-    VECTOR = 0x1
-    TENSOR = 0x2
-    DMA    = 0x3
-    SYNC   = 0x4
-    RSVD   = 0xF
-
-
-class ISA(IntEnum):
-    """Opcodes canonicos de 6 bits ([27:22]) alineados con ax_isa_defs.sv."""
-    # --- SCALAR (0x00 - 0x0F) ---
-    SC_NOP    = 0x00
-    SC_ADD    = 0x01
-    SC_SUB    = 0x02
-    SC_BRANCH = 0x03
-
-    # --- VECTOR (0x10 - 0x1F) ---
-    V_LOAD    = 0x10
-    V_STORE   = 0x11
-    V_ADD     = 0x12
-    V_MUL     = 0x13
-    V_MAC     = 0x14
-    V_REDUCE  = 0x15
-
-    # --- TENSOR (0x20 - 0x2F) ---
-    T_LOAD    = 0x20
-    T_STORE   = 0x21
-    T_MATMUL  = 0x22
-    T_CONV    = 0x23
-    T_ACT     = 0x24
-
-    # --- DMA (0x30 - 0x37) ---
-    DMA_LOAD  = 0x30  # Reemplaza LD_LOCAL
-    DMA_STORE = 0x31  # Reemplaza ST_LOCAL
-    DMA_WAIT  = 0x32
-    DMA_SEND  = 0x33
-    DMA_RECV  = 0x34
-
-    # --- SYNCHRONIZATION (0x38 - 0x3F) ---
-    SYNC      = 0x38
-    BARRIER   = 0x39
-    SYNC_DMA  = 0x3A
-    SEND      = 0x3B
-    RECV      = 0x3C
+    SCALAR = 0b000  # 0x0
+    VECTOR = 0b001  # 0x1
+    TENSOR = 0b010  # 0x2
+    DMA    = 0b011  # 0x3
+    SYNC   = 0b100  # 0x4
 
 
 class DType(IntEnum):
-    """Tipos de datos soportados en flags [2:0]."""
-    INT8  = 0b000
-    INT16 = 0b001
-    FP8   = 0b010
-    FP16  = 0b011
-    FP32  = 0b100
+    FP16     = 0b00
+    FP8_E4M3 = 0b01
+    FP8_E5M2 = 0b10
+    INT32    = 0b11
 
 
-# Mapa automatico de Opcode -> Dominio
-OPCODE_DOMAIN: dict[ISA, Domain] = {
-    ISA.SC_NOP: Domain.SCALAR, ISA.SC_ADD: Domain.SCALAR,
-    ISA.SC_SUB: Domain.SCALAR, ISA.SC_BRANCH: Domain.SCALAR,
-    ISA.V_LOAD: Domain.VECTOR, ISA.V_STORE: Domain.VECTOR,
-    ISA.V_ADD: Domain.VECTOR, ISA.V_MUL: Domain.VECTOR,
-    ISA.V_MAC: Domain.VECTOR, ISA.V_REDUCE: Domain.VECTOR,
-    ISA.T_LOAD: Domain.TENSOR, ISA.T_STORE: Domain.TENSOR,
-    ISA.T_MATMUL: Domain.TENSOR, ISA.T_CONV: Domain.TENSOR,
-    ISA.T_ACT: Domain.TENSOR,
-    ISA.DMA_LOAD: Domain.DMA, ISA.DMA_STORE: Domain.DMA,
-    ISA.DMA_WAIT: Domain.DMA, ISA.DMA_SEND: Domain.DMA,
-    ISA.DMA_RECV: Domain.DMA,
-    ISA.SYNC: Domain.SYNC, ISA.BARRIER: Domain.SYNC,
-    ISA.SYNC_DMA: Domain.SYNC, ISA.SEND: Domain.SYNC,
-    ISA.RECV: Domain.SYNC,
+class ErrorCode(IntEnum):
+    NONE          = 0x00
+    ILLEGAL_INST  = 0x01
+    UNALIGNED_MEM = 0x02
+    TILE_OVERFLOW = 0x03
+    DMA_TIMEOUT   = 0x04
+
+
+# Instruction Table: Mnemonic -> (Domain, Opcode)
+ISA_MATRIX: Dict[str, Tuple[Domain, int]] = {
+    # SCALAR Domain (0x0)
+    "S.NOP":   (Domain.SCALAR, 0x00),
+    "S.ADD":   (Domain.SCALAR, 0x01),
+    "S.SUB":   (Domain.SCALAR, 0x02),
+    "S.MUL":   (Domain.SCALAR, 0x03),
+    "S.ADDI":  (Domain.SCALAR, 0x04),
+    "S.LDW":   (Domain.SCALAR, 0x05),
+    "S.STW":   (Domain.SCALAR, 0x06),
+    "S.BEQ":   (Domain.SCALAR, 0x07),
+    "S.BLT":   (Domain.SCALAR, 0x08),
+    "S.JMP":   (Domain.SCALAR, 0x09),
+    "S.CSRR":  (Domain.SCALAR, 0x0A),
+    "S.CSRW":  (Domain.SCALAR, 0x0B),
+    "S.HALT":  (Domain.SCALAR, 0x1F),
+
+    # VECTOR Domain (0x1)
+    "V.ADD":    (Domain.VECTOR, 0x01),
+    "V.SUB":    (Domain.VECTOR, 0x02),
+    "V.MUL":    (Domain.VECTOR, 0x03),
+    "V.FMA":    (Domain.VECTOR, 0x04),
+    "V.RELU":   (Domain.VECTOR, 0x05),
+    "V.GELU":   (Domain.VECTOR, 0x06),
+    "V.EXP":    (Domain.VECTOR, 0x07),
+    "V.RSQRT":  (Domain.VECTOR, 0x08),
+    "V.REDUCE": (Domain.VECTOR, 0x09),
+    "V.CVT":    (Domain.VECTOR, 0x0A),
+
+    # TENSOR Domain (0x2)
+    "T.CFG":    (Domain.TENSOR, 0x01),
+    "T.LOAD.A": (Domain.TENSOR, 0x02),
+    "T.LOAD.B": (Domain.TENSOR, 0x03),
+    "T.GEMM":   (Domain.TENSOR, 0x04),
+    "T.STORE":  (Domain.TENSOR, 0x05),
+    "T.ZERO":   (Domain.TENSOR, 0x06),
+    "T.TRANS":  (Domain.TENSOR, 0x07),
+
+    # DMA Domain (0x3)
+    "D.COPY.IN":  (Domain.DMA, 0x01),
+    "D.COPY.OUT": (Domain.DMA, 0x02),
+    "D.PREFETCH": (Domain.DMA, 0x03),
+    "D.FENCE":    (Domain.DMA, 0x04),
+
+    # SYNC Domain (0x4)
+    "Y.WAIT.T":  (Domain.SYNC, 0x01),
+    "Y.WAIT.D":  (Domain.SYNC, 0x02),
+    "Y.BARRIER": (Domain.SYNC, 0x03),
+    "Y.SIGNAL":  (Domain.SYNC, 0x04),
+}
+
+# Reverse lookup: (Domain, Opcode) -> Mnemonic
+REVERSE_ISA_MATRIX: Dict[Tuple[int, int], str] = {
+    (int(dom), op): name for name, (dom, op) in ISA_MATRIX.items()
 }
 
 
-def encode_r(op: ISA, dst: int = 0, src0: int = 0, src1: int = 0, flags: int = 0) -> int:
-    """Empaqueta una instruccion Formato R (registros) en una palabra de 32 bits."""
-    domain = OPCODE_DOMAIN[op]
-    return (
-        ((domain & 0xF) << 28)
-        | ((op & 0x3F) << 22)
-        | ((dst & 0x1F) << 17)
-        | ((src0 & 0x1F) << 12)
-        | ((src1 & 0x1F) << 7)
-        | (flags & 0x7F)
-    )
+@dataclass(frozen=True)
+class DecodedInstruction:
+    mnemonic: str
+    domain: Domain
+    opcode: int
+    rd: int
+    rs1: int
+    rs2: int
+    flags_imm: int
 
 
-def encode_m(op: ISA, reg: int = 0, base: int = 0, imm: int = 0) -> int:
-    """Empaqueta una instruccion Formato M (memoria/DMA con inmediato de 12 bits) en 32 bits."""
-    domain = OPCODE_DOMAIN[op]
-    return (
-        ((domain & 0xF) << 28)
-        | ((op & 0x3F) << 22)
-        | ((reg & 0x1F) << 17)
-        | ((base & 0x1F) << 12)
-        | (imm & 0xFFF)
+def build_flags(dtype: DType = DType.FP16, acc_en: bool = False, sat_en: bool = False) -> int:
+    """Packs DType and execution flags into the 6-bit FLAGS field [5:0]."""
+    flags = int(dtype) & 0x3
+    if acc_en:
+        flags |= (1 << 2)
+    if sat_en:
+        flags |= (1 << 3)
+    return flags
+
+
+def encode_inst(mnemonic: str, rd: int = 0, rs1: int = 0, rs2: int = 0, flags_imm: int = 0) -> int:
+    """Encodes an N200 instruction into a 32-bit unsigned integer."""
+    key = mnemonic.upper().strip()
+    if key not in ISA_MATRIX:
+        raise ValueError(f"Unknown N200 mnemonic: {mnemonic}")
+
+    domain, opcode = ISA_MATRIX[key]
+    if not (0 <= rd <= 63 and 0 <= rs1 <= 63 and 0 <= rs2 <= 63 and 0 <= flags_imm <= 63):
+        raise ValueError("Operand or flags_imm out of 6-bit range (0..63)")
+
+    word = (
+        ((int(domain) & 0x7) << 29)
+        | ((opcode & 0x1F) << 24)
+        | ((rd & 0x3F) << 18)
+        | ((rs1 & 0x3F) << 12)
+        | ((rs2 & 0x3F) << 6)
+        | (flags_imm & 0x3F)
     )
+    return word & 0xFFFFFFFF
+
+
+def decode_inst(word: int) -> DecodedInstruction:
+    """Decodes a 32-bit unsigned word into a structured N200 instruction."""
+    raw_dom = (word >> 29) & 0x7
+    opcode = (word >> 24) & 0x1F
+    rd = (word >> 18) & 0x3F
+    rs1 = (word >> 12) & 0x3F
+    rs2 = (word >> 6) & 0x3F
+    flags_imm = word & 0x3F
+
+    if raw_dom > Domain.SYNC:
+        raise RuntimeError(f"ERR_ILLEGAL_INST (0x{ErrorCode.ILLEGAL_INST:02X}): Reserved domain {raw_dom}")
+
+    mnemonic = REVERSE_ISA_MATRIX.get((raw_dom, opcode))
+    if mnemonic is None:
+        raise RuntimeError(
+            f"ERR_ILLEGAL_INST (0x{ErrorCode.ILLEGAL_INST:02X}): Undefined opcode 0x{opcode:02X} in domain {raw_dom}"
+        )
+
+    # Check reserved bits [5:4] for Vector and Tensor domains
+    if raw_dom in (Domain.VECTOR, Domain.TENSOR) and ((flags_imm >> 4) & 0x3) != 0:
+        raise RuntimeError(f"ERR_ILLEGAL_INST (0x{ErrorCode.ILLEGAL_INST:02X}): Non-zero reserved flag bits")
+
+    return DecodedInstruction(
+        mnemonic=mnemonic,
+        domain=Domain(raw_dom),
+        opcode=opcode,
+        rd=rd,
+        rs1=rs1,
+        rs2=rs2,
+        flags_imm=flags_imm,
+)
     
