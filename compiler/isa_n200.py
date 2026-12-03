@@ -1,13 +1,13 @@
 """
 AINeuronX N200 — ISA Instruction Matrix & Binary Codec (v1.0.0-FREEZE)
 File: compiler/isa_n200.py
-Synced 1:1 with RTL/decoder/isa_decoder.sv
+Synced 1:1 with RTL/decoder/isa_decoder.sv and verification/ics55/test_isa_conformance.py
 Copyright (c) 2026 AINeuronX. All rights reserved.
 """
 
 from enum import IntEnum
 from dataclasses import dataclass
-from typing import Dict, Tuple, Optional
+from typing import Dict, Tuple
 
 
 ISA_VERSION = "1.0.0-FREEZE"
@@ -29,7 +29,7 @@ class DType(IntEnum):
     INT32    = 0b11
 
 
-ISA_MATRIX: Dict[str, Tuple[Domain, int]] = {
+ISA: Dict[str, Tuple[Domain, int]] = {
     # SCALAR (0x0)
     "S.NOP":   (Domain.SCALAR, 0x00),
     "S.ADD":   (Domain.SCALAR, 0x01),
@@ -79,8 +79,11 @@ ISA_MATRIX: Dict[str, Tuple[Domain, int]] = {
     "Y.SIGNAL":  (Domain.SYNC, 0x04),
 }
 
+# Alias for v1.0 documentation consistency
+ISA_MATRIX = ISA
+
 REVERSE_ISA_MATRIX: Dict[Tuple[int, int], str] = {
-    (int(dom), op): name for name, (dom, op) in ISA_MATRIX.items()
+    (int(dom), op): name for name, (dom, op) in ISA.items()
 }
 
 
@@ -107,13 +110,13 @@ def build_flags(dtype: DType = DType.FP16, acc_en: bool = False, sat_en: bool = 
     return flags & 0x7F
 
 
-def encode_r_type(mnemonic: str, dst: int = 0, src0: int = 0, src1: int = 0, flags: int = 0) -> int:
+def encode_r(mnemonic: str, dst: int = 0, src0: int = 0, src1: int = 0, flags: int = 0) -> int:
     """Encodes a register-type instruction matching isa_decoder.sv."""
     key = mnemonic.upper().strip()
-    if key not in ISA_MATRIX:
+    if key not in ISA:
         raise ValueError(f"Unknown N200 mnemonic: {mnemonic}")
 
-    domain, opcode = ISA_MATRIX[key]
+    domain, opcode = ISA[key]
     if not (0 <= dst <= 31 and 0 <= src0 <= 31 and 0 <= src1 <= 31 and 0 <= flags <= 127):
         raise ValueError("Register (0..31) or flags (0..127) out of range")
 
@@ -127,13 +130,13 @@ def encode_r_type(mnemonic: str, dst: int = 0, src0: int = 0, src1: int = 0, fla
     ) & 0xFFFFFFFF
 
 
-def encode_i_type(mnemonic: str, dst: int = 0, src0: int = 0, imm: int = 0) -> int:
-    """Encodes an immediate-type instruction (12-bit imm [11:0]) matching isa_decoder.sv."""
+def encode_m(mnemonic: str, dst: int = 0, src0: int = 0, imm: int = 0) -> int:
+    """Encodes a memory/immediate-type instruction (12-bit imm [11:0]) matching isa_decoder.sv."""
     key = mnemonic.upper().strip()
-    if key not in ISA_MATRIX:
+    if key not in ISA:
         raise ValueError(f"Unknown N200 mnemonic: {mnemonic}")
 
-    domain, opcode = ISA_MATRIX[key]
+    domain, opcode = ISA[key]
     if not (0 <= dst <= 31 and 0 <= src0 <= 31 and -2048 <= imm <= 4095):
         raise ValueError("Register (0..31) or imm12 (-2048..4095) out of range")
 
@@ -144,6 +147,11 @@ def encode_i_type(mnemonic: str, dst: int = 0, src0: int = 0, imm: int = 0) -> i
         | ((src0 & 0x1F) << 12)
         | (imm & 0xFFF)
     ) & 0xFFFFFFFF
+
+
+# Aliases for v1.0 specification naming
+encode_r_type = encode_r
+encode_i_type = encode_m
 
 
 def decode_inst(instr: int) -> DecodedInstruction:
@@ -169,5 +177,5 @@ def decode_inst(instr: int) -> DecodedInstruction:
         flags=flags,
         imm=imm,
         illegal_instr=illegal_instr,
-    )
+)
     
