@@ -19,8 +19,7 @@ jobs:
 
       - name: Ejecutar flujo RTL-to-GDSII (ICsprout 55nm)
         run: |
-          # Configuración de contenedor Docker y PDK ICsprout 55nm
-          # (Consulta la documentación completa en el repositorio)
+          docker run --rm -v "${{ github.workspace }}:/work" -w /work hpretl/iic-osic-tools:latest bash -c "git clone --depth 1 https://github.com /tmp/icsprout55_pdk && cd /tmp/icsprout55_pdk && bash ./install.sh && cd /work && PDK_ROOT=/tmp/icsprout55_pdk PDK=icsprout55 PYTHONPATH=/tmp/icsprout55_pdk/icsprout55/libs.tech/librelane librelane --pdk icsprout55 openlane_ics55/config.json --manual-pdk"
 
       - name: Publicar GDSII y reportes PPA
         uses: actions/upload-artifact@v4
