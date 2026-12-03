@@ -8,7 +8,7 @@ typedef struct packed {
     logic [21:0] payload;  // [21:0]  Operandos (Registros / Flags / Inmediato)
 } ax_instr_t;
 
-// Funciones auxiliares sintetizables (operan sobre payload[21:0] sin bits sin usar)
+/* verilator lint_off UNUSEDSIGNAL */
 function automatic logic [4:0] ax_get_dst(input logic [21:0] payload);
     return payload[21:17];
 endfunction
@@ -28,5 +28,6 @@ endfunction
 function automatic logic [11:0] ax_get_imm(input logic [21:0] payload);
     return payload[11:0];
 endfunction
+/* verilator lint_on UNUSEDSIGNAL */
 
 `endif
