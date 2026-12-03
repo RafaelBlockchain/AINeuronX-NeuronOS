@@ -1,1 +1,19 @@
-Reservado para el proyecto AINeuronX—NeuroOS. Todos los derechos reservados.
+ACUERDO DE LICENCIA DE SOFTWARE Y ARQUITECTURA PROPIETARIA
+AINeuronX N200 Virtual — Local Edition (v1.0)
+Copyright (c) 2026 Rafael González Cortés / AINeuronX. Todos los derechos reservados.
+
+1. PROPIEDAD INTELECTUAL
+El software, emulador, compilador, entorno NeuronOS, documentación técnica y las especificaciones de arquitectura de hardware (ISA N200) son propiedad exclusiva de AINeuronX y están protegidos por las leyes de derechos de autor de la República de Colombia (Decisión Andina 351 y Ley 23 de 1982) y tratados internacionales.
+
+2. CONCESIÓN DE LICENCIA
+Se otorga al licenciatario una licencia limitada, no exclusiva, intransferible y revocable para instalar y ejecutar el Software localmente, estrictamente dentro de los límites de instancias virtuales concurrentes y edición (Standard o Research) establecidos en su clave de licencia adquirida.
+
+3. RESTRICCIONES
+Queda estrictamente prohibido:
+a) Copiar, redistribuir, sublicenciar, alquilar o vender el Software o las claves de licencia a terceros.
+b) Realizar ingeniería inversa, descompilar o desensamblar los binarios del motor de emulación o el License Manager.
+c) Extraer la arquitectura interna para fabricar hardware físico (ASIC/FPGA) sin un acuerdo comercial separado de licenciamiento de silicio (IP Core License).
+
+4. LIMITACIÓN DE GARANTÍA
+El Software se proporciona "tal cual" para fines de desarrollo, simulación, investigación o docencia. El rendimiento de simulación depende del hardware anfitrión del usuario y no garantiza equivalencia de tiempos reales con silicio fabricado.
+Todos los derechos reservados.
