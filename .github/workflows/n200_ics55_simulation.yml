@@ -164,9 +164,8 @@ jobs:
       
 
       - name: Verilator lint - ISA Decoder
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal /
+        run: verilator --lint-only -Wall \
+            -Wno-fatal \
             --top-module isa_decoder \
             src/isa/ax_isa_defs.sv \
             src/isa/ax_instruction.sv \
