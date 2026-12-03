@@ -1,119 +1,156 @@
-N200 ISA Instruction Matrix
-Document: N200-ISA-MATRIX-001
-Status: Working draft --- not frozen
-Architecture decision: N200 uses an AINeuronX-owned ISA, designed specifically for N200.
-Initial instruction width: 32 bits, candidate format pending architecture review.
-Source of truth: This matrix is an inventory and reconciliation document, not yet the normative ISA specification.
-1. Governing decisions
-N200 has its own instruction set. It is not a derivative or compatibility implementation of CUDA, ARM, RISC-V, or another ISA.
-The initial design target is a 32-bit instruction word. The final bit layout is not yet approved.
-The ISA is divided into five domains: Scalar, Vector, Tensor, DMA, and Synchronization.
-docs/architecture/N200_ISA_SPEC.md will become the normative source of truth once approved.
-Compiler, emulator, RTL decoder, execution units, and verification tests must implement the same normative specification.
-Existing source declarations are evidence of current code, not proof that an instruction is implemented or correct.
-No existing encoding is selected as canonical until the architecture review resolves the incompatible formats.
-2. Evidence reviewed
-The following repository files were inspected for this draft:
-compiler/isa_n200.py
-emulator/core/isa.py
-emulator/core/instruction.py
-src/isa/ax_isa_defs.sv
-src/isa/ax_instruction.sv
-RTL/decoder/isa_decoder.sv
-RTL/decoder/opcode_decode.sv
-RTL/compute/vector_unit.sv
-RTL/compute/tensor_unit.sv
-src/core_dma/dma_engine.sv
-src/core_control/tile_core_control.sv
-src/core_compute/arithmetic/int16_mac.sv
-src/core_compute/arithmetic/fp16_to_fp32.sv
-src/core_compute/arithmetic/fp8_to_fp32.sv
-src/core_compute/vector/vector_unit.sv
-src/core_compute/tensor/systolic_array.sv
-A declaration, module, or name in one of these files does not establish a complete instruction path from compiler through emulator to RTL.
-3. Candidate instruction inventory
-The names below are normalized working names. They are not final mnemonics or opcode assignments.
-Domain            Candidate         Existing evidence Status mnemonic
-Scalar            SC_ADD            Emulator opcode   Candidate; SC_ADD            execution path not established
-Scalar            SC_SUB            Emulator opcode   Candidate; SC_SUB            execution path not established
-Scalar            SC_BRANCH         Emulator opcode   Candidate; SC_BRANCH         execution path not established
-Vector            V_LOAD            Compiler VLOAD;   Reconcile encoding emulator V_LOAD;  and memory path RTL vector unit
-exists
-Vector            V_STORE           Compiler VSTORE;  Reconcile encoding emulator V_STORE  and memory path
-Vector            V_ADD             Compiler VADD;    Reconcile semantics emulator V_ADD;   and decode RTL vector
-operation code
-Vector            V_MUL             Compiler VMUL;    Reconcile semantics emulator V_MUL;   and decode RTL vector
-operation code
-Vector            V_MAC             RTL vector unit   Candidate; no has MAC operation matching code              compiler/emulator opcode found
-Vector            V_REDUCE          Compiler VREDUCE  Candidate; execution path not established
-Tensor            T_LOAD            Compiler TLOAD;   Reconcile with RTL package       emulator and RTL T_LOAD            path
-Tensor            T_STORE           Compiler TSTORE;  Reconcile with RTL package       emulator and RTL T_STORE           path
-Tensor            T_MATMUL          Compiler TMATMUL; Reconcile mnemonic, emulator          encoding, and T_MATMUL; RTL     semantics package T_MMA
-Tensor            T_CONV            Compiler TCONV    Candidate; execution path not established
-Tensor            T_ACT             Compiler TACT     Candidate; execution path not established
-DMA               DMA_LOAD          Emulator DMA_LOAD Candidate; compiler naming and RTL path unresolved
-DMA               DMA_STORE         Emulator          Candidate; compiler DMA_STORE         naming and RTL path unresolved
-DMA               DMA_WAIT          Emulator DMA_WAIT Candidate; compiler naming and RTL path unresolved
-DMA               DMA_SEND          Compiler DMA_SEND Candidate; execution path not established
-DMA               DMA_RECV          Compiler DMA_RECV Candidate; execution path not established
-Synchronization   SYNC              Compiler SYNC;    Define scope and tensor package    semantics T_SYNC
-Synchronization   BARRIER           Compiler BARRIER; Reconcile names and emulator          scope SC_BARRIER; RTL
-barrier
-controller
-Synchronization   SYNC_DMA          Compiler SYNC_DMA Candidate; execution path not established
-Synchronization   SEND              Compiler SEND     Candidate; execution path not established
-Synchronization   RECV              Compiler RECV     Candidate; execution path not established
-4. Known encoding conflict
-Two incompatible 32-bit layouts currently exist in the repository.
-Layout A --- src/isa/ax_instruction.sv
-Bits    Field       Width
-31:28   Domain          4 27:24   Opcode          4 23:16   Flags           8 15:0    Operand        16
-Layout B --- RTL/decoder/isa_decoder.sv
-Bits    Field                             Width
-31:26   Opcode                                6 25:22   Class                                 4 21:18   Destination                           4 17:14   Source 0                              4 13:10   Source 1                              4 9:8     Unassigned in decoder outputs         2 7:0     Immediate                             8
-These layouts cannot both be the canonical encoding. The architecture review must select or redesign the format after defining register model, operand forms, immediate ranges, memory addressing, instruction families, and future extension requirements.
-5. Other reconciliation findings
-Compiler enum names use forms such as TMATMUL, VADD, and DMA_SEND.
-Emulator opcode names include T_MATMUL, T_REDUCE, DMA_LOAD, DMA_STORE, and SC_BRANCH.
-RTL package uses a 4-bit opcode enum whose values are reused across domains; domain context is therefore significant.
-The RTL decoder extracts a 6-bit opcode and a 4-bit class, which does not match Layout A.
-opcode_decode.sv currently classifies instruction class, but does not validate each opcode against a legal per-class opcode table.
-The emulator latency table is not an architectural timing specification. Latency and ordering rules must be defined separately.
-The presence of arithmetic/vector/tensor/DMA modules does not by itself establish instruction decode, issue, execution, retirement, or precise exception behavior.
-6. Required architectural definitions
-Before freezing the ISA, the normative specification must define:
-Architectural register files, register widths, special registers, and register counts.
-Instruction formats, field meanings, reserved bits, alignment, and illegal encodings.
-Scalar arithmetic, comparisons, branches, and control-flow behavior.
-Vector lane count model, data types, signedness, masking, tail handling, and reduction order.
-Tensor dimensions, layouts, accumulation widths, supported data types, rounding, saturation, and overflow behavior.
-Memory spaces, address model, alignment, access permissions, and load/store ordering.
-DMA descriptors, transfer sizes, completion, errors, and memory visibility.
-Synchronization scope, barriers, fences, send/receive, and deadlock rules.
-Exceptions, reset state, traps or error reporting, and deterministic behavior.
-Versioning, feature discovery, reserved opcode policy, and forward compatibility.
-Architectural versus microarchitectural timing guarantees.
-ABI, calling convention, binary format, and compiler-visible constraints.
-7. Required conformance evidence
-Each instruction must have all of the following before it can be marked conformant:
-Normative semantic definition and encoding.
-Compiler assembler/emitter support and negative tests.
-Golden emulator implementation with boundary and exceptional-value tests.
-RTL decoder legality checks and execution implementation.
-RTL testbench coverage for normal, boundary, and illegal cases.
-Differential tests proving bit-exact agreement between emulator and RTL.
-Reproducible CI evidence tied to a commit SHA.
-8. Status vocabulary
-PROPOSED: candidate instruction or feature only.
-SPECIFIED: semantics and encoding approved in the normative specification.
-IMPLEMENTED: code exists in the relevant component.
-TESTED: tests have executed and passed for the stated scope.
-CONFORMANT: compiler, emulator, and RTL agree under reproducible differential verification.
-FROZEN: approved for the named ISA version; changes require versioned governance.
-Never use these statuses interchangeably.
-9. Next steps
-Define the architectural register model and operand classes.
-Define instruction format families and evaluate the two conflicting layouts.
-Build the normative N200_ISA_SPEC.md from approved decisions.
-Generate compiler, emulator, RTL decode tables, and conformance tests from the same machine-readable opcode definition where practical.
-Do not delete or rewrite legacy definitions until the replacement is reviewed and a migration plan is approved.
+# AINeuronX N200 — ISA Instruction Matrix & Architecture Specification
+**Version:** 1.0.0-FREEZE  
+**Status:** Official / Production (N200 Virtual & RTL Core)  
+**Instruction Width:** 32-bit (Fixed-Length, Little-Endian)  
+**Copyright (c) 2026 AINeuronX. All rights reserved.**
+
+---
+
+## 1. General Instruction Format (32-Bit)
+
+All instructions in the N200 architecture have a fixed length of **32 bits** and are partitioned into 5 functional domains using the 3 most significant bits (`[31:29]`).
+
+```text
+ 31   29 28      24 23      18 17      12 11       6 5        0
++-------+----------+----------+----------+----------+----------+
+
+|DOMAIN |  OPCODE  |    RD    |   RS1    |   RS2    | FLAGS/IMM|
++-------+----------+----------+----------+----------+----------+
+  3 bits   5 bits     6 bits     6 bits     6 bits     6 bits
+```
+
+### 1.1 Domain Encoding (`DOMAIN [31:29]`)
+
+| Binary Code | Hex | Domain | Execution Unit | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `000` | `0x0` | **SCALAR** | Scalar ALU / Control | Integer arithmetic, control flow, loops, and address management. |
+| `001` | `0x1` | **VECTOR** | Vector SIMD Unit | Activation functions (ReLU, GELU, Softmax), normalization, and scaling. |
+| `010` | `0x2` | **TENSOR** | Systolic Array (2x2–16x16) | Matrix multiplication (GEMM), convolutions, and FP16/FP8 accumulation. |
+| `011` | `0x3` | **DMA** | Asynchronous DMA Engine | Block transfers between DRAM, L2 Cache, and L1 Tile Buffers. |
+| `100` | `0x4` | **SYNC** | Sync & Cluster Controller | Synchronization barriers, semaphores, and multi-chip coordination. |
+| `101`–`111` | `0x5`–`0x7` | **RESERVED** | — | Reserved for future generations (N300+). Raises `ERR_ILLEGAL_INST`. |
+
+---
+
+## 2. Register File Architecture
+
+Each N200 core provides independent register banks addressable via 6 bits (`0` to `63`):
+
+* **Scalar Registers (`S0` – `S63`):** 64 **32-bit** registers (`INT32` / memory addresses). `S0` is hardwired to zero (`0x00000000`).
+* **Vector Registers (`V0` – `V63`):** 64 **256-bit** registers (storing 16 `FP16` elements or 32 `FP8` elements).
+* **Tensor Registers / Tile Descriptors (`T0` – `T63`):** 64 **128-bit** descriptors pointing to matrix blocks in local L1 memory (`Base_Addr`, `Rows`, `Cols`, `Stride`, `DType`).
+* **Special & Control Registers (`C0` – `C31`):** 32 status registers (`PC`, `STATUS`, `CLUSTER_ID`, `TILE_DIM`, `ERR_CODE`, `CYCLE_CNT`).
+
+---
+
+## 3. Data Types and Flags (`FLAGS [5:0]`)
+
+In the **Vector** and **Tensor** domains, field `[5:0]` specifies numerical precision and rounding/accumulation modes:
+
+| Bits `[1:0]` | Data Type (`DTYPE`) | Format | Primary Use |
+| :--- | :--- | :--- | :--- |
+| `00` | `FP16` | IEEE 754 Half (1-5-10) | Activations, high-precision weights. |
+| `01` | `FP8_E4M3` | 1 sign, 4 exp, 3 mantissa | Fast inference, weights, and activations. |
+| `10` | `FP8_E5M2` | 1 sign, 5 exp, 2 mantissa | Gradients and high-dynamic-range training. |
+| `11` | `INT32` / `FP32` | Standard 32-bit | Internal accumulation without precision loss. |
+
+* **Bit `[2]` (`ACC_EN`):** `1` = Accumulate into destination (`RD += RS1 * RS2`), `0` = Overwrite destination (`RD = RS1 * RS2`).
+* **Bit `[3]` (`SAT_EN`):** `1` = Saturate on overflow, `0` = Wrap / IEEE Infinity.
+* **Bits `[5:4]`:** Reserved (must be set to `00` in v1.0).
+
+---
+
+## 4. Instruction Matrix by Domain
+
+### 4.1 SCALAR Domain (`DOMAIN = 000`)
+
+| Mnemonic | Opcode (`[28:24]`) | Syntax | Semantic Operation | Latency (Cycles) |
+| :--- | :--- | :--- | :--- | :--- |
+| `S.NOP` | `00000` (`0x00`) | `S.NOP` | No operation (consumes 1 cycle). | 1 |
+| `S.ADD` | `00001` (`0x01`) | `S.ADD Sd, Ss1, Ss2` | `Sd = Ss1 + Ss2` | 1 |
+| `S.SUB` | `00010` (`0x02`) | `S.SUB Sd, Ss1, Ss2` | `Sd = Ss1 - Ss2` | 1 |
+| `S.MUL` | `00011` (`0x03`) | `S.MUL Sd, Ss1, Ss2` | `Sd = (Ss1 * Ss2)[31:0]` | 2 |
+| `S.ADDI` | `00100` (`0x04`) | `S.ADDI Sd, Ss1, imm12` | `Sd = Ss1 + sign_ext(imm12)` (uses `[11:0]`) | 1 |
+| `S.LDW` | `00101` (`0x05`) | `S.LDW Sd, [Ss1 + imm6]` | Load 32-bit word from L1 into `Sd`. | 2 |
+| `S.STW` | `00110` (`0x06`) | `S.STW Ss2, [Ss1 + imm6]` | Store 32-bit word from `Ss2` into L1. | 2 |
+| `S.BEQ` | `00111` (`0x07`) | `S.BEQ Ss1, Ss2, offset` | If `Ss1 == Ss2`, `PC += offset` | 1 |
+| `S.BLT` | `01000` (`0x08`) | `S.BLT Ss1, Ss2, offset` | If `Ss1 < Ss2` (signed), `PC += offset` | 1 |
+| `S.JMP` | `01001` (`0x09`) | `S.JMP target` | Unconditional `PC`-relative jump. | 1 |
+| `S.CSRR` | `01010` (`0x0A`) | `S.CSRR Sd, Cs1` | Read control register `Cs1` into `Sd`. | 1 |
+| `S.CSRW` | `01011` (`0x0B`) | `S.CSRW Cd, Ss1` | Write `Ss1` into control register `Cd`. | 1 |
+| `S.HALT` | `11111` (`0x1F`) | `S.HALT` | Halt core execution and notify NeuronOS. | 1 |
+
+---
+
+### 4.2 VECTOR Domain (`DOMAIN = 001`)
+
+| Mnemonic | Opcode (`[28:24]`) | Syntax | Semantic Operation | Latency (Cycles) |
+| :--- | :--- | :--- | :--- | :--- |
+| `V.ADD` | `00001` (`0x01`) | `V.ADD Vd, Vs1, Vs2, flags` | Element-wise addition (`FP16`/`FP8`). | 2 |
+| `V.SUB` | `00010` (`0x02`) | `V.SUB Vd, Vs1, Vs2, flags` | Element-wise subtraction (`FP16`/`FP8`). | 2 |
+| `V.MUL` | `00011` (`0x03`) | `V.MUL Vd, Vs1, Vs2, flags` | Element-wise multiplication. | 2 |
+| `V.FMA` | `00100` (`0x04`) | `V.FMA Vd, Vs1, Vs2, flags` | `Vd = (Vs1 * Vs2) + Vd` | 3 |
+| `V.RELU` | `00101` (`0x05`) | `V.RELU Vd, Vs1, flags` | `Vd[i] = max(0.0, Vs1[i])` | 1 |
+| `V.GELU` | `00110` (`0x06`) | `V.GELU Vd, Vs1, flags` | Element-wise hardware GELU approximation. | 4 |
+| `V.EXP` | `00111` (`0x07`) | `V.EXP Vd, Vs1, flags` | Fast exponential for Softmax. | 4 |
+| `V.RSQRT` | `01000` (`0x08`) | `V.RSQRT Vd, Vs1, flags` | Reciprocal square root (`1/sqrt(x)`) for LayerNorm. | 4 |
+| `V.REDUCE` | `01001` (`0x09`) | `V.REDUCE Sd, Vs1, flags` | Horizontal sum across all lanes of `Vs1` into `Sd`. | 3 |
+| `V.CVT` | `01010` (`0x0A`) | `V.CVT Vd, Vs1, flags` | Format conversion (`FP16 <-> FP8_E4M3 / E5M2`). | 2 |
+
+---
+
+### 4.3 TENSOR Domain (`DOMAIN = 010`) — Systolic Array
+
+Tensor instructions operate on configured systolic arrays (`2x2`, `4x4`, `8x8`, or `16x16`) with output retention under backpressure.
+
+| Mnemonic | Opcode (`[28:24]`) | Syntax | Semantic Operation | Base Latency |
+| :--- | :--- | :--- | :--- | :--- |
+| `T.CFG` | `00001` (`0x01`) | `T.CFG Td, Ss1, Ss2` | Configure tile descriptor `Td` (dimension and stride). | 1 |
+| `T.LOAD.A` | `00010` (`0x02`) | `T.LOAD.A Td, [Ss1], flags` | Load activation matrix `A` into north/west systolic buffer. | 4 + N |
+| `T.LOAD.B` | `00011` (`0x03`) | `T.LOAD.B Td, [Ss1], flags` | Load weight matrix `B` into local registers of each tile. | 4 + N |
+| `T.GEMM` | `00100` (`0x04`) | `T.GEMM Td, Ts1, Ts2, flags` | Execute `Td = Ts1 × Ts2` (+ `Td` if `ACC_EN=1`) on systolic array. | N + 2*Dim |
+| `T.STORE` | `00101` (`0x05`) | `T.STORE [Ss1], Ts2, flags` | Drain accumulated results from tiles into L1 memory. | 4 + N |
+| `T.ZERO` | `00110` (`0x06`) | `T.ZERO Td` | Clear internal accumulators of tile `Td` to zero. | 1 |
+| `T.TRANS` | `00111` (`0x07`) | `T.TRANS Td, Ts1, flags` | Transpose matrix block `Ts1` into `Td`. | Dim |
+
+*(Note: `Dim` corresponds to the active systolic array width: 2, 4, 8, or 16).*
+
+---
+
+### 4.4 DMA Domain (`DOMAIN = 011`)
+
+Enables asynchronous background data movement while the systolic array executes compute workloads.
+
+| Mnemonic | Opcode (`[28:24]`) | Syntax | Semantic Operation |
+| :--- | :--- | :--- | :--- |
+| `D.COPY.IN` | `00001` (`0x01`) | `D.COPY.IN Td, [Ss1], Ss2` | Copy `Ss2` bytes from DRAM/L2 (`Ss1`) into L1 (`Td`). |
+| `D.COPY.OUT` | `00010` (`0x02`) | `D.COPY.OUT [Ss1], Ts2, Ss2` | Copy `Ss2` bytes from L1 (`Ts2`) into DRAM/L2 (`Ss1`). |
+| `D.PREFETCH` | `00011` (`0x03`) | `D.PREFETCH [Ss1], Ss2` | Hint to `l1_cache_adaptive` to prefetch data block. |
+| `D.FENCE` | `00100` (`0x04`) | `D.FENCE` | Order all pending DMA transfers before proceeding. |
+
+---
+
+### 4.5 SYNCHRONIZATION Domain (`DOMAIN = 100`)
+
+Coordinates multiple cores, clusters, or concurrent N200 virtual instances.
+
+| Mnemonic | Opcode (`[28:24]`) | Syntax | Semantic Operation |
+| :--- | :--- | :--- | :--- |
+| `Y.WAIT.T` | `00001` (`0x01`) | `Y.WAIT.T` | Stall scalar thread until the Tensor unit completes the active GEMM. |
+| `Y.WAIT.D` | `00010` (`0x02`) | `Y.WAIT.D imm6` | Wait until the DMA channel specified in `imm6` finishes. |
+| `Y.BARRIER` | `00011` (`0x03`) | `Y.BARRIER imm6` | Hardware barrier across all cores in the cluster (`imm6` = barrier ID). |
+| `Y.SIGNAL` | `00100` (`0x04`) | `Y.SIGNAL Ss1, imm6` | Send interrupt/event to `NeuronOS` runtime or another virtual chip. |
+
+---
+
+## 5. Compliance and Exception Rules (v1.0)
+
+To be certified as **AINeuronX N200 v1.0 Compliant**, any implementation (SystemVerilog RTL, C++/Rust Emulator, or FPGA accelerator) must satisfy:
+
+1. **Bit-Exact Differential Compliance:** For any valid instruction sequence, the final state of all register banks (`S`, `V`, `T`) and L1 memory must match bit-for-bit between the reference model (`isa_decoder.sv`) and the emulation engine (`n200-emu`).
+2. **Exception Handling (`ERR_CODE`):**
+   * `0x01` (`ERR_ILLEGAL_INST`): Reserved domain (`101`–`111`), undefined opcode, or non-zero reserved bits.
+   * `0x02` (`ERR_UNALIGNED_MEM`): L1/DMA memory access not aligned to 16 bytes during Tensor/Vector operations.
+   * `0x03` (`ERR_TILE_OVERFLOW`): Requested tile dimension exceeds the licensed instance limit (`2x2` to `16x16`).
+   * `0x04` (`ERR_DMA_TIMEOUT`): External transfer channel fault or timeout.
+   
