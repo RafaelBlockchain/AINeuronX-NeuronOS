@@ -1,5 +1,8 @@
+
 name: N200 ICS55 v2 Environment Diagnostic
-   
+
+run-name: ICS55 v2 Diagnostic - ${{ github.ref_name }}
+
 on:
   workflow_dispatch:
 
@@ -8,6 +11,7 @@ permissions:
 
 jobs:
   diagnostic:
+    name: Verify ICS55 v2 and N200 RTL
     runs-on: ubuntu-24.04
     timeout-minutes: 90
 
@@ -19,76 +23,122 @@ jobs:
       CLOCK_PERIOD_NS: "13.333"
 
     steps:
-      - name: Checkout repository
+      - name: Checkout AINeuronX repository
         uses: actions/checkout@v5
 
-      - name: Check tools
+      - name: Check runner tools
+        shell: bash
         run: |
           set -eu
+          echo "Runner: $RUNNER_OS"
+          uname -a
+          df -h .
           git --version
           make --version
           python3 --version
+
           for tool in git make curl bzip2 tar sha256sum; do
             command -v "$tool"
           done
-          df -h .
 
-      - name: Download official ICS55 PDK
+      - name: Clone official ICS55 PDK
+        shell: bash
         run: |
           set -eu
-          git clone --depth 1 --branch "$PDK_TAG" \
-            "$PDK_REPOSITORY" "$RUNNER_TEMP/ics55"
+
+          git clone --depth 1 \
+            --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" \
+            "$RUNNER_TEMP/ics55"
+
           cd "$RUNNER_TEMP/ics55"
+
+          echo "PDK tag: $PDK_TAG"
+          echo "PDK commit:"
           git rev-parse HEAD
+
           test -f Makefile
           test -f release-assets.sha256
           test -f release-files.sha256
-          make unzip RELEASE_TAG="$PDK_TAG"
 
-      - name: Check SVT library
+      - name: Download and verify PDK release
+        shell: bash
         run: |
           set -eu
           cd "$RUNNER_TEMP/ics55"
+
+          make unzip RELEASE_TAG="$PDK_TAG"
+
+          echo "PDK extraction command completed."
+
+      - name: Inspect SVT library
+        shell: bash
+        run: |
+          set -eu
+
+          cd "$RUNNER_TEMP/ics55"
           LIB="IP/STD_cell/$TARGET_LIBRARY"
+
           test -d "$LIB"
+
+          echo "Library: $LIB"
+
+          echo "Liberty files:"
           find "$LIB" -type f \
             \( -iname '*.lib' -o -iname '*.lib.gz' \) -print
+
+          echo "GDS files:"
           find "$LIB" -type f -iname '*.gds' -print
+
           LIB_COUNT=$(find "$LIB" -type f \
             \( -iname '*.lib' -o -iname '*.lib.gz' \) | wc -l)
-          GDS_COUNT=$(find "$LIB" -type f -iname '*.gds' | wc -l)
-          echo "Liberty files: $LIB_COUNT"
-          echo "GDS files: $GDS_COUNT"
+
+          GDS_COUNT=$(find "$LIB" -type f \
+            -iname '*.gds' | wc -l)
+
+          echo "Liberty count: $LIB_COUNT"
+          echo "GDS count: $GDS_COUNT"
+
           test "$LIB_COUNT" -gt 0
           test "$GDS_COUNT" -gt 0
 
-      - name: Check N200 RTL
+      - name: Verify N200 RTL sources
+        shell: bash
         run: |
           set -eu
+
           test -f src/AINeuronX_N200_CORE.SV
           test -f src/tiles/AINeuronX_TILE_XY.sv
           test -f src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
-          grep -Eq 'parameter int ARRAY_SIZE[[:space:]]*=[[:space:]]*8' \
+
+          grep -Eq \
+            'parameter int ARRAY_SIZE[[:space:]]*=[[:space:]]*8' \
             src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
-          echo "RTL files found."
-          echo "Target array: $ARRAY_SIZE x $ARRAY_SIZE"
+
+          echo "RTL source files found."
+          echo "Target array: ${ARRAY_SIZE}x${ARRAY_SIZE}"
+          echo "Tile count: 256"
           echo "Data width: 16"
           echo "Vector lanes: 4"
-          echo "Target clock period: $CLOCK_PERIOD_NS ns"
+          echo "Clock period: $CLOCK_PERIOD_NS ns"
 
-      - name: Report physical-flow status
+      - name: Report physical flow limitations
+        shell: bash
         run: |
           echo "SDC: pending approval"
           echo "Synthesis: NOT EXECUTED"
           echo "Placement: NOT EXECUTED"
           echo "Routing: NOT EXECUTED"
           echo "GDS: NOT GENERATED"
+          echo "Physical sign-off: NOT CLAIMED"
 
-      - name: Create diagnostic report
+      - name: Generate diagnostic report
         if: always()
+        shell: bash
         run: |
           {
             echo "# N200 ICS55 v2 Environment Diagnostic"
+            echo
             echo "- PDK tag: $PDK_TAG"
             echo "- Library: $TARGET_LIBRARY"
             echo "- Array: 16x16"
@@ -97,8 +147,12 @@ jobs:
             echo "- Clock period: $CLOCK_PERIOD_NS ns"
             echo "- SDC: pending"
             echo "- Synthesis: NOT EXECUTED"
+            echo "- Placement: NOT EXECUTED"
+            echo "- Routing: NOT EXECUTED"
+            echo "- GDS: NOT GENERATED"
             echo "- Physical sign-off: NOT CLAIMED"
           } > "$RUNNER_TEMP/ics55-report.md"
+
           cat "$RUNNER_TEMP/ics55-report.md"
 
       - name: Upload diagnostic report
@@ -109,3 +163,4 @@ jobs:
           path: ${{ runner.temp }}/ics55-report.md
           if-no-files-found: warn
           retention-days: 14
+          
