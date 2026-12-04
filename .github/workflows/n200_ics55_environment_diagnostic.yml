@@ -1,5 +1,5 @@
 name: N200 ICS55 v2 Environment Diagnostic
-   
+
 on:
 workflow_dispatch:
 
@@ -60,17 +60,16 @@ steps:
       test -f release-assets.sha256
       test -f release-files.sha256
 
-  - name: Download and verify official PDK release
+  - name: Download, extract and verify official PDK release
     shell: bash
     run: |
       set -euo pipefail
 
       cd "$RUNNER_TEMP/icsprout55-pdk"
 
-      make verify RELEASE_TAG="$PDK_TAG"
       make unzip RELEASE_TAG="$PDK_TAG"
 
-      echo "Official PDK release archives verified and extracted."
+      echo "Official PDK archives and extracted files verified."
 
   - name: Inspect SVT library files
     shell: bash
