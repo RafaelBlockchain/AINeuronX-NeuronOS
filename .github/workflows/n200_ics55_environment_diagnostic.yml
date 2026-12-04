@@ -1,9 +1,17 @@
-
 name: N200 ICS55 v2 Environment Diagnostic
 
 run-name: ICS55 v2 Diagnostic - ${{ github.ref_name }}
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/n200_ics55_environment_diagnostic.yml'
+      - 'src/AINeuronX_N200_CORE.SV'
+      - 'src/tiles/AINeuronX_TILE_XY.sv'
+      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+
   workflow_dispatch:
 
 permissions:
