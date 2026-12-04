@@ -1,0 +1,174 @@
+name: N200 ICS55 v2 Environment Diagnostic
+
+on:
+workflow_dispatch:
+
+permissions:
+contents: read
+
+jobs:
+environment-diagnostic:
+name: Verify ICS55 v2 environment
+runs-on: ubuntu-24.04
+timeout-minutes: 90
+
+env:
+  PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+  PDK_TAG: v2-2026.10.28
+  TARGET_LIBRARY: ICsprout55_SC9T_BASIC_SVT
+  ARRAY_SIZE: "16"
+  CLOCK_PERIOD_NS: "13.333"
+
+steps:
+  - name: Checkout AINeuronX repository
+    uses: actions/checkout@v5
+
+  - name: Identify runner and dependencies
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      echo "Runner: $RUNNER_OS"
+      uname -a
+      df -h .
+      git --version
+      make --version
+      python3 --version
+
+      for tool in git make curl bzip2 tar sha256sum; do
+        command -v "$tool"
+      done
+
+  - name: Clone official ICS55 PDK at fixed tag
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      git clone \
+        --depth 1 \
+        --branch "$PDK_TAG" \
+        "$PDK_REPOSITORY" \
+        "$RUNNER_TEMP/icsprout55-pdk"
+
+      cd "$RUNNER_TEMP/icsprout55-pdk"
+
+      echo "PDK_TAG=$PDK_TAG"
+      echo "PDK_COMMIT=$(git rev-parse HEAD)"
+      echo "PDK_ORIGIN=$(git remote get-url origin)"
+
+      test -f Makefile
+      test -f release-assets.sha256
+      test -f release-files.sha256
+
+  - name: Download and verify official PDK release
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      cd "$RUNNER_TEMP/icsprout55-pdk"
+
+      make verify RELEASE_TAG="$PDK_TAG"
+      make unzip RELEASE_TAG="$PDK_TAG"
+
+      echo "Official PDK release archives verified and extracted."
+
+  - name: Inspect SVT library files
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      cd "$RUNNER_TEMP/icsprout55-pdk"
+
+      LIB_DIR="IP/STD_cell/$TARGET_LIBRARY"
+
+      test -d "$LIB_DIR"
+
+      echo "Library directory: $LIB_DIR"
+
+      echo "Liberty files:"
+      find "$LIB_DIR" -type f \
+        \( -iname '*.lib' -o -iname '*.lib.gz' \) \
+        -print
+
+      echo "GDS files:"
+      find "$LIB_DIR" -type f \
+        -iname '*.gds' \
+        -print
+
+      LIBERTY_COUNT=$(find "$LIB_DIR" -type f \
+        \( -iname '*.lib' -o -iname '*.lib.gz' \) | wc -l)
+
+      GDS_COUNT=$(find "$LIB_DIR" -type f \
+        -iname '*.gds' | wc -l)
+
+      echo "Liberty count: $LIBERTY_COUNT"
+      echo "GDS count: $GDS_COUNT"
+
+      test "$LIBERTY_COUNT" -gt 0
+      test "$GDS_COUNT" -gt 0
+
+  - name: Verify N200 16x16 RTL sources
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      test -f src/AINeuronX_N200_CORE.SV
+      test -f src/tiles/AINeuronX_TILE_XY.sv
+      test -f src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+      grep -Eq 'parameter int ARRAY_SIZE[[:space:]]*=[[:space:]]*8' \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+      echo "RTL sources found."
+      echo "RTL default ARRAY_SIZE is 8."
+      echo "Physical evaluation must override ARRAY_SIZE=16."
+
+      echo "Target ARRAY_SIZE=$ARRAY_SIZE"
+      echo "Target DATA_WIDTH=16"
+      echo "Target VECTOR_LANES=4"
+      echo "Target tile count=256"
+      echo "Target clock period=$CLOCK_PERIOD_NS ns"
+
+  - name: Check physical constraints status
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      echo "No final ICS55 16x16 SDC has been approved yet."
+      echo "SDC validation remains pending."
+      echo "No historical IHP or legacy SDC will be reused."
+
+  - name: Generate diagnostic report
+    if: always()
+    shell: bash
+    run: |
+      {
+        echo "# N200 ICS55 v2 Environment Diagnostic"
+        echo
+        echo "- PDK tag: $PDK_TAG"
+        echo "- Target library: $TARGET_LIBRARY"
+        echo "- Array size: $ARRAY_SIZE"
+        echo "- Data width: 16"
+        echo "- Vector lanes: 4"
+        echo "- Tile count: 256"
+        echo "- Target frequency: 75 MHz"
+        echo "- Target period: $CLOCK_PERIOD_NS ns"
+        echo "- SDC: pending final approved file"
+        echo "- Synthesis: NOT EXECUTED"
+        echo "- Placement: NOT EXECUTED"
+        echo "- Routing: NOT EXECUTED"
+        echo "- GDS: NOT GENERATED"
+        echo
+        echo "This report does not represent physical sign-off."
+      } > "$RUNNER_TEMP/n200_ics55_environment_report.md"
+
+      cat "$RUNNER_TEMP/n200_ics55_environment_report.md"
+
+  - name: Upload diagnostic report
+    if: always()
+    uses: actions/upload-artifact@v4
+    with:
+      name: N200-ICS55-v2-Environment-Diagnostic
+      path: ${{ runner.temp }}/n200_ics55_environment_report.md
+      if-no-files-found: warn
+      retention-days: 14
