@@ -1,5 +1,6 @@
+
 name: N200 ICS55 Simulation
-            
+
 on:
   push:
     branches:
@@ -121,7 +122,7 @@ jobs:
           vvp systolic_4x4_test
 
       # ==============================================
-      # SYSTOLIC 8X8 - PARAMETRIZABLE NXN
+      # SYSTOLIC 8X8
       # ==============================================
 
       - name: Compile N200 Systolic 8x8 Testbench
@@ -157,9 +158,26 @@ jobs:
           vvp systolic_16x16_test
 
       # ==============================================
-      # VERILATOR LINT
+      # SYSTOLIC 32X32 - 1024 TILES
       # ==============================================
 
+      - name: Compile N200 Systolic 32x32 Testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_systolic_32x32_ics55 \
+            -o systolic_32x32_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+            verification/ics55/tb_n200_systolic_32x32_ics55.sv
+
+      - name: Run N200 Systolic 32x32 Testbench
+        run: |
+          vvp systolic_32x32_test
+
+      # ==============================================
+      # VERILATOR LINT
+      # ==============================================
 
       - name: Verilator lint - ISA Decoder
         run: |
@@ -217,6 +235,16 @@ jobs:
           verilator --lint-only -Wall \
             -Wno-fatal \
             -GARRAY_SIZE=16 \
+            --top-module AINeuronX_N200_SYSTOLIC_NXN \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+      - name: Verilator lint - N200 Systolic NXN 32x32
+        run: |
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            -GARRAY_SIZE=32 \
             --top-module AINeuronX_N200_SYSTOLIC_NXN \
             src/AINeuronX_N200_CORE.SV \
             src/tiles/AINeuronX_TILE_XY.sv \
