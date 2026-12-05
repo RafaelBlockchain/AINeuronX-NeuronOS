@@ -1,7 +1,7 @@
 AINeuronX N200 — Especificación de interfaz entre clusters
 
 Archivo: "N200_CLUSTER_INTERFACE_SPECIFICATION.md"
-Versión: 0.2
+Versión: 0.3
 Estado: Propuesta técnica revisada
 Proyecto: AINeuronX N200
 Arquitectura objetivo: 1024×1024
@@ -23,7 +23,8 @@ La interfaz contempla:
 - Identificación de transacciones y secuencias.
 - Control de backpressure.
 - Transferencia de resultados por ventanas.
-- Inicio, procesamiento y finalización de transacciones.
+- Inicio y seguimiento de transacciones.
+- Separación entre cálculo, entrega de resultados y liberación.
 - Señalización de errores.
 - Recuperación controlada.
 - Integración y verificación progresivas.
@@ -69,7 +70,7 @@ Identificador global:
 
 Rango: 0–1.048.575. Ancho: 20 bits.
 
-El identificador local del tile será:
+Identificador local:
 
 "LOCAL_TILE_ID = TILE_Y * 32 + TILE_X"
 
@@ -121,7 +122,7 @@ La aceptación de un dato A no dependerá de la aceptación de un dato B, ni vic
 
 Los canales A y B pueden llegar en ciclos diferentes.
 
-Para asociar correctamente los datos que pertenecen a una misma operación, cada elemento deberá identificarse mediante la combinación:
+Cada elemento deberá identificarse mediante la combinación:
 
 "(transaction_id, sequence_id)"
 
@@ -139,33 +140,94 @@ En esta versión, cada canal deberá conservar el orden de secuencia dentro de u
 
 La profundidad de las colas de recepción y la cantidad de operaciones pendientes todavía deberán dimensionarse.
 
-7. Interfaz de control
+7. Interfaz de control y ciclo de vida de transacciones
+
+El controlador global coordinará el inicio de las transacciones y recopilará los estados de los clusters.
+
+Señales de control ya contempladas:
 
 Señal| Ancho| Función
 "cluster_enable"| 1| Habilitación del cluster
 "transaction_start"| 1| Solicitud de inicio
 "transaction_id"| 8| Identificador de transacción
 "transaction_busy"| 1| Procesamiento activo
-"transaction_done"| 1| Transacción completada
 "cluster_error"| 1| Error detectado
 "cluster_reset"| 1| Reset local
 
-El controlador global coordinará el inicio y recopilará los estados de finalización.
+7.1 Tres hitos independientes
 
-7.1 Condición de finalización
+El ciclo de vida de una transacción deberá distinguir tres estados.
 
-"transaction_done" no podrá activarse únicamente porque se hayan recibido todos los datos de entrada.
+A. "COMPUTE_DONE"
 
-La finalización deberá comprobar que:
+Indica que el cálculo correspondiente a la transacción terminó.
+
+Solo podrá alcanzarse cuando:
 
 - Todos los elementos A y B requeridos fueron recibidos.
 - Todas las operaciones correspondientes fueron procesadas.
 - Todos los resultados exigidos fueron generados.
-- Todas las transferencias de resultados requeridas fueron aceptadas.
-- No quedan elementos pendientes asociados a esa transacción.
-- No existe un error que impida declarar la finalización satisfactoria.
+- Los resultados quedaron almacenados de forma válida.
+- No quedan operaciones de cálculo pendientes.
 
-La semántica exacta del estado de error y de una transacción abortada deberá conservarse diferenciada de una finalización satisfactoria.
+Este estado no significa que los resultados ya hayan sido entregados al controlador global.
+
+B. "RESULTS_DRAINED"
+
+Indica que los resultados correspondientes a la transacción fueron entregados y aceptados conforme a los requisitos de lectura establecidos.
+
+Se deberá comprobar que:
+
+- Las transferencias de resultados requeridas fueron aceptadas mediante handshake.
+- No quedan respuestas de resultados pendientes.
+- No existe una transferencia bloqueada por backpressure.
+- No se confunden resultados de transacciones diferentes.
+
+La lectura de una ventana individual no deberá interpretarse automáticamente como finalización de todos los resultados de la transacción.
+
+La política para permitir lecturas parciales, descartar resultados no solicitados o declarar agotado el conjunto completo deberá definirse antes de implementar el almacenamiento definitivo.
+
+C. "TRANSACTION_RELEASED"
+
+Indica que la transacción liberó sus recursos y que su identificador puede volver a utilizarse.
+
+La liberación deberá comprobar que:
+
+- El cálculo terminó.
+- Se completó la entrega de resultados exigidos o se ejecutó una política de cancelación o descarte autorizada.
+- No existen datos A/B pendientes.
+- No existen operaciones pendientes.
+- No existen respuestas pendientes.
+- Se liberaron los recursos asociados a la transacción.
+- El identificador quedó disponible para una nueva asignación.
+
+La liberación no podrá producirse solamente porque "COMPUTE_DONE" esté activo.
+
+7.2 Relación entre los tres estados
+
+La secuencia normal será:
+
+"COMPUTE_DONE → RESULTS_DRAINED → TRANSACTION_RELEASED"
+
+Los tres hitos representan condiciones distintas y no deberán tratarse como señales equivalentes.
+
+El sistema podrá mantener resultados almacenados después de "COMPUTE_DONE", mientras espera solicitudes de lectura.
+
+Un error o una cancelación deberá seguir una ruta diferenciada. Una transacción abortada no podrá declararse como completada satisfactoriamente.
+
+La representación definitiva de estos estados —flags, registros de estado, eventos o combinación de ellos— se definirá durante el diseño RTL.
+
+7.3 Inicio y aceptación de transacciones
+
+"transaction_start" representa la solicitud de inicio, pero todavía deberá definirse el handshake de aceptación y rechazo.
+
+Antes del RTL se deberá establecer:
+
+- Cuándo se considera aceptada una solicitud.
+- Cómo se informa un identificador ocupado.
+- Cómo se informa falta de recursos.
+- Cómo se comunica el estado inicial de la transacción.
+- Cómo se diferencia una solicitud rechazada de una transacción abortada.
 
 8. Resultados por ventanas
 
@@ -182,7 +244,7 @@ Señal| Ancho| Función
 "result_window_count"| 11| Cantidad solicitada
 "result_transaction_id"| 8| Transacción solicitada
 
-Corrección importante: "result_window_count" requiere 11 bits porque debe representar valores de 1 a 1.024. Un campo de 10 bits solamente representa hasta 1.023.
+"result_window_count" requiere 11 bits porque debe representar valores de 1 a 1.024.
 
 8.2 Respuesta de lectura
 
@@ -192,7 +254,7 @@ Señal| Ancho| Función
 "result_data"| 64| Resultado del tile
 "result_tile_id"| 10| Identificador local del tile
 "result_rsp_transaction_id"| 8| Identificador de transacción
-"result_last"| 1| Último elemento de la ventana
+"result_last"| 1| Último elemento de la ventana satisfactoria
 "result_rsp_error"| 1| Respuesta de error
 "result_error_code"| 4| Código de error
 
@@ -206,6 +268,7 @@ Señal| Ancho| Función
 6. "result_last" identifica el último dato de una respuesta de ventana satisfactoria.
 7. Cada dato conserva su identificador de transacción.
 8. Una respuesta de error no deberá confundirse con un resultado válido.
+9. La política de solicitudes simultáneas y la identificación de cada solicitud deberán definirse antes del RTL.
 
 8.4 Validación de rango
 
@@ -231,6 +294,8 @@ Código| Significado
 
 La codificación deberá mantenerse estable durante la implementación y las pruebas.
 
+La semántica del handshake de error, el valor de "result_last" en una respuesta de error y el tratamiento de solicitudes ya aceptadas deberán cerrarse antes del RTL.
+
 9. Ciclo de vida de los identificadores
 
 El identificador de transacción tiene 8 bits y permite representar 256 valores.
@@ -240,7 +305,7 @@ Reglas:
 1. El controlador global asignará los identificadores.
 2. Un identificador no podrá asignarse a una nueva transacción mientras siga existiendo trabajo pendiente asociado al mismo identificador.
 3. Un identificador permanecerá reservado mientras existan datos de entrada, operaciones, resultados o respuestas pendientes.
-4. La reutilización solamente será válida después de la finalización o cancelación controlada y de la liberación de todos los recursos asociados.
+4. La reutilización solamente será válida después de "TRANSACTION_RELEASED".
 5. Un identificador desconocido o reutilizado prematuramente deberá generar un error de protocolo.
 6. El identificador de secuencia de 16 bits deberá respetar el orden definido dentro de cada transacción.
 
@@ -294,6 +359,7 @@ También deberán analizarse:
 - Almacenamiento de resultados.
 - Colas de respuestas.
 - Metadatos de transacciones activas.
+- Recursos necesarios para mantener resultados entre "COMPUTE_DONE" y "TRANSACTION_RELEASED".
 
 La profundidad de cada estructura queda pendiente de dimensionamiento.
 
@@ -329,6 +395,7 @@ La recuperación durante una transacción activa deberá definir:
 - Cómo se notifican los errores.
 - Cómo se liberan los identificadores.
 - Cómo se evita que resultados antiguos se confundan con una transacción nueva.
+- Cómo se actualizan los tres hitos del ciclo de vida.
 
 Un reset local no deberá dejar inconsistentes los estados globales de transacción.
 
@@ -366,6 +433,7 @@ Prueba 4 — Emparejamiento
 - Datos duplicados.
 - Datos incompletos.
 - Backpressure en un solo canal.
+- Secuencias faltantes e inesperadas.
 
 Prueba 5 — Direccionamiento
 
@@ -387,13 +455,17 @@ Prueba 6 — Resultados por ventanas
 - Backpressure durante lectura.
 - Identificación del último resultado.
 - Respuesta de error.
+- Solicitudes simultáneas, una vez definida su política.
 
 Prueba 7 — Ciclo de vida de transacciones
 
 - Asignación.
-- Uso.
-- Finalización.
-- Liberación.
+- Inicio y aceptación.
+- Procesamiento.
+- "COMPUTE_DONE".
+- Lectura de resultados.
+- "RESULTS_DRAINED".
+- "TRANSACTION_RELEASED".
 - Reutilización válida.
 - Reutilización prematura.
 - Identificador desconocido.
@@ -403,7 +475,9 @@ Prueba 8 — Control y reset
 
 - Inicio.
 - Estado busy.
-- Finalización.
+- Fin del cálculo.
+- Entrega de resultados.
+- Liberación.
 - Error.
 - Reset global.
 - Reset local.
@@ -434,7 +508,10 @@ La interfaz no se considerará aprobada para integración RTL hasta cumplir:
 - [ ] Ventanas de hasta 1.024 resultados verificadas.
 - [ ] Errores de lectura verificados.
 - [ ] Ciclo de vida de identificadores verificado.
-- [ ] Condición de finalización verificada.
+- [ ] "COMPUTE_DONE" verificado.
+- [ ] "RESULTS_DRAINED" verificado.
+- [ ] "TRANSACTION_RELEASED" verificado.
+- [ ] Separación de los tres hitos demostrada.
 - [ ] Backpressure verificado.
 - [ ] Buffers dimensionados.
 - [ ] Reset y recuperación definidos.
@@ -453,10 +530,13 @@ Todavía requieren análisis y cierre:
 5. Cantidad de transacciones simultáneas.
 6. Cantidad de ventanas simultáneas.
 7. Capacidad y organización del almacenamiento de resultados.
-8. Política de cancelación y recuperación.
-9. Distribución física del reloj.
-10. Arquitectura definitiva de routing.
-11. Dimensionamiento de recursos para la integración jerárquica.
+8. Política de lectura parcial, descarte y cancelación.
+9. Handshake de inicio y aceptación de transacciones.
+10. Semántica completa de respuestas de error.
+11. Política de secuencias iniciales, incrementos y detección de faltantes.
+12. Distribución física del reloj.
+13. Arquitectura definitiva de routing.
+14. Dimensionamiento de recursos para la integración jerárquica.
 
 No se fijarán valores arbitrarios para estos parámetros.
 
@@ -471,7 +551,7 @@ Una vez revisada y aprobada esta especificación:
 5. Verificar emparejamiento.
 6. Verificar direccionamiento.
 7. Verificar lectura de resultados.
-8. Verificar ciclo de vida de transacciones.
+8. Verificar los tres hitos del ciclo de vida.
 9. Verificar control y recuperación.
 10. Implementar y verificar routing entre dos clusters.
 11. Ejecutar regresión del cluster 32×32.
@@ -482,4 +562,4 @@ Una vez revisada y aprobada esta especificación:
 
 AINeuronX N200
 Especificación de interfaz entre clusters
-Versión 0.2 — Propuesta técnica revisada
+Versión 0.3 — Propuesta técnica revisada
