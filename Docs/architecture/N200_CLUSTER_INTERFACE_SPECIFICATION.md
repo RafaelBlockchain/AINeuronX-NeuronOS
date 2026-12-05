@@ -1,7 +1,8 @@
 AINeuronX N200 — Especificación de interfaz entre clusters
 
 Archivo: "N200_CLUSTER_INTERFACE_SPECIFICATION.md"
-Estado: Propuesta técnica para revisión
+Versión: 0.2
+Estado: Propuesta técnica revisada
 Proyecto: AINeuronX N200
 Arquitectura objetivo: 1024×1024
 Cluster: 32×32 tiles
@@ -12,24 +13,24 @@ Total de tiles: 1.048.576
 
 1. Propósito
 
-Definir una interfaz jerárquica estandarizada para comunicar los clusters 32×32 que conformarán la arquitectura global AINeuronX N200 1024×1024.
+Definir el contrato de comunicación jerárquica entre los clusters 32×32 que conformarán la arquitectura global AINeuronX N200 1024×1024.
 
-La interfaz deberá permitir:
+La interfaz contempla:
 
-- Transferencia independiente de los canales A y B.
-- Control de flujo mediante "valid/ready".
-- Identificación de clusters de origen y destino.
+- Canales A y B independientes.
+- Handshake "valid/ready".
+- Identificación de origen y destino.
+- Identificación de transacciones y secuencias.
 - Control de backpressure.
 - Transferencia de resultados por ventanas.
-- Inicio y finalización de transacciones.
+- Inicio, procesamiento y finalización de transacciones.
+- Señalización de errores.
 - Recuperación controlada.
 - Integración y verificación progresivas.
 
-Esta especificación no modifica la implementación funcional del cluster 32×32. Define el contrato de comunicación que deberá implementar una capa de integración.
+Esta especificación no modifica el RTL funcional del cluster 32×32. Define el contrato que deberá implementar la capa jerárquica de integración.
 
 2. Jerarquía del sistema
-
-La arquitectura propuesta contiene:
 
 Nivel| Cantidad
 Tiles por cluster| 1.024
@@ -38,263 +39,314 @@ Clusters verticales| 32
 Clusters totales| 1.024
 Tiles globales| 1.048.576
 
-Cada cluster se identifica mediante dos coordenadas:
+Cada cluster se identifica mediante:
 
 - "CLUSTER_X": 0–31.
 - "CLUSTER_Y": 0–31.
 
-El identificador lineal de cluster será:
+Identificador lineal:
 
 "CLUSTER_ID = CLUSTER_Y * 32 + CLUSTER_X"
 
-El identificador tendrá 10 bits.
+Ancho: 10 bits.
 
-3. Direccionamiento global de tiles
+3. Direccionamiento global
 
 Cada tile tendrá coordenadas locales:
 
 - "TILE_X": 0–31.
 - "TILE_Y": 0–31.
 
-Las coordenadas globales se calcularán mediante:
+Coordenadas globales:
 
 "GLOBAL_X = CLUSTER_X * 32 + TILE_X"
 
 "GLOBAL_Y = CLUSTER_Y * 32 + TILE_Y"
 
-El identificador global será:
+Identificador global:
 
 "GLOBAL_TILE_ID = GLOBAL_Y * 1024 + GLOBAL_X"
 
-El rango será de 0 a 1.048.575.
+Rango: 0–1.048.575. Ancho: 20 bits.
 
-Por tanto, el identificador global requerirá 20 bits.
-
-La representación propuesta es:
-
-Campo| Ancho
-CLUSTER_ID| 10 bits
-TILE_X| 5 bits
-TILE_Y| 5 bits
-GLOBAL_TILE_ID| 20 bits
-
-La conversión entre coordenadas y dirección lineal deberá verificarse con pruebas de límites y casos aleatorios.
-
-4. Contrato de transferencia A
-
-Cada enlace de entrada A utilizará un canal independiente con handshake.
-
-Señales propuestas:
-
-Señal| Ancho| Función
-"a_valid"| 1| El emisor presenta un dato válido
-"a_ready"| 1| El receptor puede aceptar el dato
-"a_data"| 64| Vector de cuatro lanes de 16 bits
-"a_src_cluster"| 10| Cluster de origen
-"a_dst_cluster"| 10| Cluster de destino
-"a_transaction_id"| 8| Identificador de transacción
-
-La transferencia ocurre únicamente cuando:
-
-"a_valid && a_ready"
-
-El emisor deberá mantener estables los datos y metadatos mientras "a_valid" esté activo y "a_ready" permanezca inactivo.
-
-El canal A no dependerá de la aceptación del canal B.
-
-5. Contrato de transferencia B
-
-El canal B tendrá un contrato equivalente, pero independiente.
-
-Señal| Ancho| Función
-"b_valid"| 1| El emisor presenta un dato válido
-"b_ready"| 1| El receptor puede aceptar el dato
-"b_data"| 64| Vector de cuatro lanes de 16 bits
-"b_src_cluster"| 10| Cluster de origen
-"b_dst_cluster"| 10| Cluster de destino
-"b_transaction_id"| 8| Identificador de transacción
-
-La transferencia ocurre únicamente cuando:
-
-"b_valid && b_ready"
-
-La independencia de A y B es obligatoria.
-
-No se permitirá que una condición de backpressure de A bloquee innecesariamente B, ni viceversa.
-
-La sincronización necesaria para alimentar los tiles se resolverá dentro de la lógica de recepción del cluster.
-
-6. Interfaz de control de cluster
-
-Se propone una interfaz de control independiente de los canales de datos.
-
-Señal| Ancho| Función
-"cluster_enable"| 1| Habilitación del cluster
-"transaction_start"| 1| Inicio de una transacción
-"transaction_id"| 8| Identificador de transacción
-"transaction_busy"| 1| El cluster está procesando
-"transaction_done"| 1| El cluster completó la transacción
-"cluster_error"| 1| Existe una condición de error
-"cluster_reset"| 1| Reset local del cluster
-
-La lógica global será responsable de coordinar el inicio y de recopilar los estados de finalización.
-
-La señal "transaction_done" deberá indicar finalización real de los resultados y transferencias correspondientes, no solamente que se recibió el último dato de entrada.
-
-La semántica exacta de errores y recuperación se establecerá antes de implementar el controlador global.
-
-7. Interfaz de resultados por ventanas
-
-Cada cluster contiene 1.024 tiles y genera un resultado local de 64 bits por tile.
-
-No se conectarán directamente todos los resultados individuales a un bus global monolítico.
-
-Se propone un mecanismo de lectura por ventanas.
-
-7.1 Señales propuestas
-
-Señal| Ancho| Función
-"result_req_valid"| 1| Solicitud de lectura válida
-"result_req_ready"| 1| El cluster acepta la solicitud
-"result_window_start"| 10| Primer índice local de tile
-"result_window_count"| 10| Cantidad de resultados solicitados
-"result_rsp_valid"| 1| Resultado disponible
-"result_rsp_ready"| 1| Receptor puede aceptar el resultado
-"result_data"| 64| Resultado de un tile
-"result_tile_id"| 10| Identificador local de tile
-"result_transaction_id"| 8| Identificador de transacción
-"result_last"| 1| Último resultado de la ventana
-
-El índice local de tile se define como:
+El identificador local del tile será:
 
 "LOCAL_TILE_ID = TILE_Y * 32 + TILE_X"
 
-Rango: 0–1023.
+Rango: 0–1023. Ancho: 10 bits.
 
-7.2 Reglas de transferencia
+La conversión entre coordenadas e identificadores deberá verificarse en los límites y mediante casos aleatorios.
+
+4. Contrato del canal A
+
+El canal A utiliza handshake independiente.
+
+Señal| Ancho| Función
+"a_valid"| 1| Dato disponible
+"a_ready"| 1| Receptor disponible
+"a_data"| 64| Cuatro lanes de 16 bits
+"a_src_cluster"| 10| Cluster de origen
+"a_dst_cluster"| 10| Cluster de destino
+"a_transaction_id"| 8| Identificador de transacción
+"a_sequence_id"| 16| Identificador de posición dentro de la transacción
+
+La transferencia ocurre cuando:
+
+"a_valid && a_ready"
+
+Mientras "a_valid" permanezca activo y "a_ready" esté inactivo, el emisor deberá mantener estables todos los campos del canal.
+
+5. Contrato del canal B
+
+El canal B es independiente del canal A.
+
+Señal| Ancho| Función
+"b_valid"| 1| Dato disponible
+"b_ready"| 1| Receptor disponible
+"b_data"| 64| Cuatro lanes de 16 bits
+"b_src_cluster"| 10| Cluster de origen
+"b_dst_cluster"| 10| Cluster de destino
+"b_transaction_id"| 8| Identificador de transacción
+"b_sequence_id"| 16| Identificador de posición dentro de la transacción
+
+La transferencia ocurre cuando:
+
+"b_valid && b_ready"
+
+El emisor mantendrá estables todos los campos durante el backpressure.
+
+La aceptación de un dato A no dependerá de la aceptación de un dato B, ni viceversa.
+
+6. Emparejamiento de A y B
+
+Los canales A y B pueden llegar en ciclos diferentes.
+
+Para asociar correctamente los datos que pertenecen a una misma operación, cada elemento deberá identificarse mediante la combinación:
+
+"(transaction_id, sequence_id)"
+
+Reglas:
+
+1. Los datos A y B correspondientes a una misma operación deberán llevar el mismo "transaction_id".
+2. También deberán llevar el mismo "sequence_id".
+3. El receptor podrá aceptar A y B independientemente.
+4. La lógica de recepción asociará los elementos que tengan ambos identificadores coincidentes.
+5. No se ejecutará una operación que requiera ambos operandos hasta disponer de los dos elementos correspondientes.
+6. Un dato recibido sin su pareja deberá conservarse hasta que llegue el elemento correspondiente, sujeto a la capacidad de almacenamiento.
+7. Los datos duplicados, secuencias inesperadas y datos correspondientes a transacciones desconocidas deberán producir un error de protocolo definido.
+
+En esta versión, cada canal deberá conservar el orden de secuencia dentro de una misma transacción. No se presupone reordenamiento arbitrario.
+
+La profundidad de las colas de recepción y la cantidad de operaciones pendientes todavía deberán dimensionarse.
+
+7. Interfaz de control
+
+Señal| Ancho| Función
+"cluster_enable"| 1| Habilitación del cluster
+"transaction_start"| 1| Solicitud de inicio
+"transaction_id"| 8| Identificador de transacción
+"transaction_busy"| 1| Procesamiento activo
+"transaction_done"| 1| Transacción completada
+"cluster_error"| 1| Error detectado
+"cluster_reset"| 1| Reset local
+
+El controlador global coordinará el inicio y recopilará los estados de finalización.
+
+7.1 Condición de finalización
+
+"transaction_done" no podrá activarse únicamente porque se hayan recibido todos los datos de entrada.
+
+La finalización deberá comprobar que:
+
+- Todos los elementos A y B requeridos fueron recibidos.
+- Todas las operaciones correspondientes fueron procesadas.
+- Todos los resultados exigidos fueron generados.
+- Todas las transferencias de resultados requeridas fueron aceptadas.
+- No quedan elementos pendientes asociados a esa transacción.
+- No existe un error que impida declarar la finalización satisfactoria.
+
+La semántica exacta del estado de error y de una transacción abortada deberá conservarse diferenciada de una finalización satisfactoria.
+
+8. Resultados por ventanas
+
+Cada cluster contiene 1.024 tiles y genera un resultado local de 64 bits por tile.
+
+Los resultados no se conectarán directamente a un bus global monolítico. Se utilizará lectura por ventanas.
+
+8.1 Solicitud de lectura
+
+Señal| Ancho| Función
+"result_req_valid"| 1| Solicitud válida
+"result_req_ready"| 1| Solicitud aceptada
+"result_window_start"| 10| Índice inicial
+"result_window_count"| 11| Cantidad solicitada
+"result_transaction_id"| 8| Transacción solicitada
+
+Corrección importante: "result_window_count" requiere 11 bits porque debe representar valores de 1 a 1.024. Un campo de 10 bits solamente representa hasta 1.023.
+
+8.2 Respuesta de lectura
+
+Señal| Ancho| Función
+"result_rsp_valid"| 1| Resultado o respuesta disponible
+"result_rsp_ready"| 1| Receptor disponible
+"result_data"| 64| Resultado del tile
+"result_tile_id"| 10| Identificador local del tile
+"result_rsp_transaction_id"| 8| Identificador de transacción
+"result_last"| 1| Último elemento de la ventana
+"result_rsp_error"| 1| Respuesta de error
+"result_error_code"| 4| Código de error
+
+8.3 Reglas de lectura
 
 1. El solicitante presenta una petición con "result_req_valid".
-2. El cluster acepta la petición mediante "result_req_ready".
-3. El cluster presenta los resultados solicitados mediante "result_rsp_valid".
-4. El receptor acepta cada resultado mediante "result_rsp_ready".
+2. El cluster acepta la petición cuando "result_req_valid && result_req_ready".
+3. Una petición aceptada genera una respuesta de datos o una respuesta de error.
+4. Cada dato se transfiere mediante "result_rsp_valid && result_rsp_ready".
 5. El emisor mantiene estables los campos mientras exista backpressure.
-6. "result_last" identifica el último resultado de la ventana.
-7. Cada resultado conserva el identificador de transacción.
+6. "result_last" identifica el último dato de una respuesta de ventana satisfactoria.
+7. Cada dato conserva su identificador de transacción.
+8. Una respuesta de error no deberá confundirse con un resultado válido.
 
-La política de almacenamiento de resultados y la capacidad de atender solicitudes simultáneas deberán definirse en la arquitectura del controlador de resultados.
+8.4 Validación de rango
 
-7.3 Restricción de rango
+Se aplicarán estas reglas:
 
-Las ventanas deberán permanecer dentro del rango de 0 a 1023.
+- "result_window_count" no podrá ser cero.
+- "result_window_start" deberá estar entre 0 y 1023.
+- La suma de "result_window_start + result_window_count" deberá calcularse con al menos 11 bits.
+- La suma deberá ser menor o igual a 1024.
+- Una solicitud que incumpla estas condiciones deberá producir una respuesta de error.
+- Una solicitud inválida no deberá provocar lecturas fuera de rango ni modificar los resultados almacenados.
 
-Las solicitudes que excedan el rango deberán rechazarse o generar una respuesta de error definida por el protocolo.
+8.5 Códigos de error propuestos
 
-8. Interconexión entre clusters
+Código| Significado
+0| Sin error
+1| Ventana fuera de rango
+2| Cantidad de resultados igual a cero
+3| Identificador de transacción desconocido
+4| Transacción todavía no disponible para lectura
+5| Solicitud no admitida por recursos ocupados
+6–15| Reservados
 
-La topología inicial de evaluación será una malla bidimensional de clusters.
+La codificación deberá mantenerse estable durante la implementación y las pruebas.
 
-Cada cluster podrá comunicarse con sus vecinos:
+9. Ciclo de vida de los identificadores
+
+El identificador de transacción tiene 8 bits y permite representar 256 valores.
+
+Reglas:
+
+1. El controlador global asignará los identificadores.
+2. Un identificador no podrá asignarse a una nueva transacción mientras siga existiendo trabajo pendiente asociado al mismo identificador.
+3. Un identificador permanecerá reservado mientras existan datos de entrada, operaciones, resultados o respuestas pendientes.
+4. La reutilización solamente será válida después de la finalización o cancelación controlada y de la liberación de todos los recursos asociados.
+5. Un identificador desconocido o reutilizado prematuramente deberá generar un error de protocolo.
+6. El identificador de secuencia de 16 bits deberá respetar el orden definido dentro de cada transacción.
+
+La cantidad de transacciones simultáneas no queda fijada en esta versión. Se determinará a partir de la capacidad real de buffers, almacenamiento y control.
+
+Las ocho transacciones requeridas para validación representan ocho transacciones completadas, no ocho transacciones simultáneas.
+
+10. Interconexión entre clusters
+
+La topología inicial será una malla bidimensional de clusters.
+
+Cada cluster podrá comunicarse con vecinos:
 
 - Norte.
 - Sur.
 - Este.
 - Oeste.
 
-Las señales de comunicación deberán conservar los contratos A y B.
+La capa de routing deberá:
 
-La capa de routing será responsable de:
-
-- Seleccionar el enlace de salida.
-- Mantener el destino.
+- Seleccionar enlaces de salida.
+- Conservar el destino.
 - Evitar duplicación de transferencias.
 - Respetar backpressure.
-- Garantizar transferencia íntegra.
+- Mantener integridad de datos y metadatos.
 - Evitar bloqueos permanentes.
+- Gestionar arbitraje entre entradas concurrentes.
 
-La política de arbitraje y la prevención de deadlock deberán especificarse antes de desarrollar el router RTL.
+10.1 Routing
 
-No se considera aprobada todavía una implementación concreta de routing.
+Se evaluará inicialmente el routing por orden de dimensiones XY:
 
-9. Buffers
+1. Resolver primero el desplazamiento horizontal.
+2. Resolver después el desplazamiento vertical.
+3. No utilizar enlaces de wrap-around en la malla inicial.
 
-Se propone utilizar buffers independientes para los canales A y B.
+Esta política constituye una propuesta de partida, no una garantía automática de ausencia de deadlock.
 
-La profundidad de los buffers no queda fijada en esta versión.
+Antes de aprobar el router RTL deberán analizarse las dependencias entre canales, los buffers, el arbitraje y las condiciones de congestión.
 
-Deberá determinarse mediante análisis de:
+La verificación deberá incluir tráfico simultáneo y escenarios de backpressure prolongado.
 
-- Latencia de enlace.
-- Backpressure.
-- Tráfico simultáneo.
-- Frecuencia objetivo.
-- Recursos de memoria disponibles.
-- Congestión entre clusters.
+11. Buffers y almacenamiento
 
-La implementación deberá evitar pérdidas de datos cuando un receptor deje de aceptar transferencias.
+Se utilizarán estructuras independientes para A y B.
 
-No se asumirá que los buffers necesarios caben en recursos de memoria existentes sin una evaluación de síntesis.
+También deberán analizarse:
 
-10. Reloj y reset
+- Colas de emparejamiento A/B.
+- Buffers de routing.
+- Almacenamiento de resultados.
+- Colas de respuestas.
+- Metadatos de transacciones activas.
 
-10.1 Reloj
+La profundidad de cada estructura queda pendiente de dimensionamiento.
 
-Objetivo inicial:
+No se asumirán capacidades de memoria ni recursos físicos sin una evaluación de síntesis y arquitectura.
+
+12. Reloj y reset
+
+12.1 Reloj
+
+Objetivos iniciales:
 
 - Frecuencia: 75 MHz.
 - Periodo: 13.333 ns.
 - Tensión nominal del núcleo: 1.2 V.
 
-La distribución del reloj podrá ser jerárquica, pero deberá conservar una referencia temporal coherente para las transferencias síncronas.
+La distribución del reloj podrá ser jerárquica. La arquitectura definitiva del clock tree queda pendiente de evaluación física.
 
-No se define todavía una arquitectura de clock tree.
+Estos valores son objetivos de diseño, no resultados de timing sign-off.
 
-10.2 Reset
+12.2 Reset
 
 Se propone separar:
 
 - Reset global de sistema.
 - Reset local de cluster.
 
-La liberación del reset deberá estar sincronizada con el dominio de reloj correspondiente.
+La liberación del reset deberá sincronizarse con el dominio de reloj correspondiente.
 
-El comportamiento de recuperación durante una transacción activa deberá definirse expresamente.
+La recuperación durante una transacción activa deberá definir:
 
-No se debe introducir un reset local que deje inconsistentes los identificadores o los estados globales de una transacción.
+- Qué datos pendientes se descartan.
+- Cómo se invalidan las operaciones parciales.
+- Cómo se notifican los errores.
+- Cómo se liberan los identificadores.
+- Cómo se evita que resultados antiguos se confundan con una transacción nueva.
 
-11. Identificación de transacciones
+Un reset local no deberá dejar inconsistentes los estados globales de transacción.
 
-Se propone un identificador de transacción de 8 bits.
+13. Verificación de la interfaz
 
-El identificador permitirá asociar:
-
-- Datos A.
-- Datos B.
-- Estado de procesamiento.
-- Resultados.
-- Respuestas.
-- Finalización.
-
-El sistema objetivo deberá completar ocho transacciones de validación.
-
-La política de reutilización del identificador, la concurrencia permitida y el comportamiento ante identificadores repetidos deberán quedar definidos en el controlador global.
-
-No se asumirá que ocho transacciones simultáneas son necesarias: ocho transacciones completadas es el requisito de validación, no una especificación de concurrencia.
-
-12. Verificación de la interfaz
-
-La verificación se realizará en etapas.
+La verificación se realizará progresivamente.
 
 Prueba 1 — Canal A
 
 - Transferencia válida.
-- Receptor no disponible.
-- Retención de datos.
+- Backpressure.
+- Estabilidad de datos y metadatos.
 - Aceptación posterior.
 - Ausencia de duplicación.
 
 Prueba 2 — Canal B
 
-Los mismos escenarios, de manera independiente.
+Los mismos escenarios de forma independiente.
 
 Prueba 3 — Independencia A/B
 
@@ -304,9 +356,18 @@ Prueba 3 — Independencia A/B
 - Ambos bloqueados.
 - Recuperación independiente.
 
-Prueba 4 — Direccionamiento
+Prueba 4 — Emparejamiento
 
-Verificar:
+- A antes que B.
+- B antes que A.
+- Coincidencia de transaction ID.
+- Coincidencia de sequence ID.
+- Identificadores diferentes.
+- Datos duplicados.
+- Datos incompletos.
+- Backpressure en un solo canal.
+
+Prueba 5 — Direccionamiento
 
 - Cluster (0,0).
 - Cluster (31,31).
@@ -316,82 +377,109 @@ Verificar:
 - Identificador global máximo.
 - Casos aleatorios.
 
-Prueba 5 — Resultados por ventanas
+Prueba 6 — Resultados por ventanas
 
-- Ventana de un resultado.
+- Una unidad.
 - Ventana completa de 1.024 resultados.
-- Backpressure durante lectura.
-- Lectura interrumpida y recuperación.
-- Identificación de último resultado.
+- Inicio y final de rango.
+- Cantidad cero.
 - Solicitud fuera de rango.
+- Backpressure durante lectura.
+- Identificación del último resultado.
+- Respuesta de error.
 
-Prueba 6 — Control
+Prueba 7 — Ciclo de vida de transacciones
+
+- Asignación.
+- Uso.
+- Finalización.
+- Liberación.
+- Reutilización válida.
+- Reutilización prematura.
+- Identificador desconocido.
+- Cancelación y recuperación.
+
+Prueba 8 — Control y reset
 
 - Inicio.
 - Estado busy.
 - Finalización.
 - Error.
-- Reset.
+- Reset global.
+- Reset local.
 - Recuperación.
 
-Prueba 7 — Dos clusters
+Prueba 9 — Routing entre dos clusters
 
-Verificar transferencia bidireccional entre dos clusters y conservar la integridad de A y B.
+- Transferencia bidireccional.
+- A y B independientes.
+- Backpressure.
+- Integridad de metadatos.
+- Congestión.
+- Arbitraje.
 
-Prueba 8 — Integración progresiva
+Prueba 10 — Integración progresiva
 
-Ampliar el número de clusters conforme se aprueben las etapas anteriores.
+Ampliar la cantidad de clusters solamente después de aprobar las pruebas anteriores.
 
-13. Criterios de aceptación
+14. Criterios de aceptación
 
 La interfaz no se considerará aprobada para integración RTL hasta cumplir:
 
-- [ ] Contrato A documentado.
-- [ ] Contrato B documentado.
+- [ ] Contratos A y B implementados.
 - [ ] Independencia de canales verificada.
-- [ ] Direccionamiento de 10 bits de cluster verificado.
-- [ ] Direccionamiento global de 20 bits verificado.
-- [ ] Control de transacciones definido.
-- [ ] Protocolo de resultados por ventanas verificado.
+- [ ] Emparejamiento por transaction ID y sequence ID verificado.
+- [ ] Direccionamiento de cluster verificado.
+- [ ] Direccionamiento global de tiles verificado.
+- [ ] Ventanas de hasta 1.024 resultados verificadas.
+- [ ] Errores de lectura verificados.
+- [ ] Ciclo de vida de identificadores verificado.
+- [ ] Condición de finalización verificada.
 - [ ] Backpressure verificado.
-- [ ] Estrategia de buffers definida.
+- [ ] Buffers dimensionados.
 - [ ] Reset y recuperación definidos.
+- [ ] Routing y arbitraje verificados.
 - [ ] Comunicación entre dos clusters verificada.
-- [ ] Regresión 32×32 conservada.
+- [ ] Regresión funcional 32×32 conservada.
 
-14. Decisiones que requieren cierre antes del RTL
+15. Decisiones pendientes antes del RTL
 
-Los siguientes parámetros quedan pendientes de resultados técnicos:
+Todavía requieren análisis y cierre:
 
 1. Profundidad de buffers A y B.
-2. Política de arbitraje.
-3. Prevención de deadlock.
-4. Cantidad de ventanas simultáneas.
-5. Capacidad de almacenamiento de resultados.
-6. Política de concurrencia de transacciones.
-7. Estrategia definitiva de reset.
-8. Distribución física de reloj.
-9. Arquitectura definitiva de routing.
+2. Profundidad de colas de emparejamiento.
+3. Política de arbitraje.
+4. Implementación y demostración de prevención de deadlock.
+5. Cantidad de transacciones simultáneas.
+6. Cantidad de ventanas simultáneas.
+7. Capacidad y organización del almacenamiento de resultados.
+8. Política de cancelación y recuperación.
+9. Distribución física del reloj.
+10. Arquitectura definitiva de routing.
+11. Dimensionamiento de recursos para la integración jerárquica.
 
-No se deben fijar valores arbitrarios para estos parámetros.
+No se fijarán valores arbitrarios para estos parámetros.
 
-15. Secuencia de implementación
+16. Secuencia de implementación
 
-Una vez aprobada esta especificación:
+Una vez revisada y aprobada esta especificación:
 
-1. Crear el módulo RTL de interfaz de cluster.
-2. Crear testbench independiente de interfaz.
-3. Verificar canales A y B.
-4. Verificar direccionamiento.
-5. Verificar lectura de resultados por ventanas.
-6. Verificar control y recuperación.
-7. Integrar dos clusters.
-8. Ejecutar regresión del cluster 32×32.
-9. Integrar grupos progresivos.
-10. Continuar hacia la arquitectura global 1024×1024.
+1. Cerrar las decisiones pendientes que afectan el contrato.
+2. Crear el RTL de interfaz de cluster.
+3. Crear testbench independiente.
+4. Verificar canales A y B.
+5. Verificar emparejamiento.
+6. Verificar direccionamiento.
+7. Verificar lectura de resultados.
+8. Verificar ciclo de vida de transacciones.
+9. Verificar control y recuperación.
+10. Implementar y verificar routing entre dos clusters.
+11. Ejecutar regresión del cluster 32×32.
+12. Integrar grupos progresivos.
+13. Avanzar hacia la arquitectura global 1024×1024.
 
 ---
 
 AINeuronX N200
 Especificación de interfaz entre clusters
-Versión 0.1 — Propuesta para revisión técnica
+Versión 0.2 — Propuesta técnica revisada
