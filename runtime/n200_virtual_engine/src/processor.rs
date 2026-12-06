@@ -48,6 +48,13 @@ impl N200Processor {
         self.execution_state.finish()
     }
 
+    /// Marks the processor as faulted.
+    ///
+    /// Recovery requires an explicit reset.
+    pub fn fault(&mut self) {
+        self.execution_state.fault();
+    }
+
     /// Resets processor execution state.
     pub fn reset(&mut self) {
         self.execution_state.reset();
