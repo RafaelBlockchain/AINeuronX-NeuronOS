@@ -40,6 +40,10 @@ module tb_n200_cluster_grid_16x16;
 
     logic [TOTAL_TILES*VECTOR_WIDTH-1:0] result_data;
 
+    // Handshake samples captured before sequential updates.
+    logic [CHANNELS_A-1:0] a_accept_sample;
+    logic [CHANNELS_B-1:0] b_accept_sample;
+
     integer a_expected [0:CHANNELS_A-1][0:VECTOR_LANES-1];
     integer b_expected [0:CHANNELS_B-1][0:VECTOR_LANES-1];
 
@@ -91,31 +95,34 @@ module tb_n200_cluster_grid_16x16;
     always #5 clk = ~clk;
 
     initial begin
-        rst_n         = 1'b0;
-        a_west_valid  = '0;
-        b_north_valid = '0;
-        a_west_data   = '0;
-        b_north_data  = '0;
 
-        // Hold all outputs to test result retention.
-        result_ready = '0;
-        a_east_ready = '0;
-        b_south_ready = '0;
+        rst_n          = 1'b0;
+        a_west_valid   = '0;
+        b_north_valid  = '0;
+        a_west_data    = '0;
+        b_north_data   = '0;
+
+        result_ready   = '0;
+        a_east_ready   = '0;
+        b_south_ready  = '0;
+
+        a_accept_sample = '0;
+        b_accept_sample = '0;
 
         verified_results = 0;
-        verified_a = 0;
-        verified_b = 0;
-        cycles = 0;
+        verified_a       = 0;
+        verified_b       = 0;
+        cycles           = 0;
 
         $display("==================================================");
         $display(" AINeuronX N200 - 16x16 CLUSTER GRID TEST");
         $display("==================================================");
-        $display("GRID:             %0d x %0d", GRID_ROWS, GRID_COLS);
-        $display("CLUSTERS:         %0d", CLUSTERS);
-        $display("TILES PER CLUSTER:%0d", TILE_COUNT);
-        $display("TOTAL TILES:      %0d", TOTAL_TILES);
-        $display("VECTOR LANES:     %0d", VECTOR_LANES);
-        $display("VECTOR WIDTH:     %0d bits", VECTOR_WIDTH);
+        $display("GRID:              %0d x %0d", GRID_ROWS, GRID_COLS);
+        $display("CLUSTERS:          %0d", CLUSTERS);
+        $display("TILES PER CLUSTER: %0d", TILE_COUNT);
+        $display("TOTAL TILES:       %0d", TOTAL_TILES);
+        $display("VECTOR LANES:      %0d", VECTOR_LANES);
+        $display("VECTOR WIDTH:      %0d bits", VECTOR_WIDTH);
 
         repeat (5) @(posedge clk);
         #1;
@@ -131,6 +138,7 @@ module tb_n200_cluster_grid_16x16;
             a_west_valid[channel_index] = 1'b1;
 
             for (lane = 0; lane < VECTOR_LANES; lane = lane + 1) begin
+
                 a_expected[channel_index][lane] =
                     ((channel_index * 13) + (lane * 7) + 101)
                     & 16'hFFFF;
@@ -139,6 +147,7 @@ module tb_n200_cluster_grid_16x16;
                     channel_index*VECTOR_WIDTH + lane*DATA_WIDTH
                     +: DATA_WIDTH
                 ] = a_expected[channel_index][lane];
+
             end
         end
 
@@ -152,6 +161,7 @@ module tb_n200_cluster_grid_16x16;
             b_north_valid[channel_index] = 1'b1;
 
             for (lane = 0; lane < VECTOR_LANES; lane = lane + 1) begin
+
                 b_expected[channel_index][lane] =
                     ((channel_index * 17) + (lane * 11) + 53)
                     & 16'hFFFF;
@@ -160,57 +170,58 @@ module tb_n200_cluster_grid_16x16;
                     channel_index*VECTOR_WIDTH + lane*DATA_WIDTH
                     +: DATA_WIDTH
                 ] = b_expected[channel_index][lane];
+
             end
         end
 
         // ------------------------------------------------
         // PHASE 1: Accept every external input channel.
-        // Each valid bit is removed only after handshake.
+        //
+        // READY is sampled at the active clock edge,
+        // before nonblocking sequential updates.
         // ------------------------------------------------
         $display("[1/5] Sending all A and B input channels...");
 
         cycles = 0;
 
+        a_accept_sample = '0;
+        b_accept_sample = '0;
+
         while ((|a_west_valid) || (|b_north_valid)) begin
+
             @(posedge clk);
+
+            // Capture actual handshakes at this edge.
+            a_accept_sample = a_west_valid & a_west_ready;
+            b_accept_sample = b_north_valid & b_north_ready;
+
+            // Allow DUT sequential updates to complete.
             #1;
+
+            // Deassert only channels accepted at this edge.
+            a_west_valid = a_west_valid & ~a_accept_sample;
+            b_north_valid = b_north_valid & ~b_accept_sample;
 
             cycles = cycles + 1;
 
-            for (channel_index = 0;
-                 channel_index < CHANNELS_A;
-                 channel_index = channel_index + 1) begin
-
-                if (a_west_valid[channel_index] &&
-                    a_west_ready[channel_index])
-                    a_west_valid[channel_index] = 1'b0;
-            end
-
-            for (channel_index = 0;
-                 channel_index < CHANNELS_B;
-                 channel_index = channel_index + 1) begin
-
-                if (b_north_valid[channel_index] &&
-                    b_north_ready[channel_index])
-                    b_north_valid[channel_index] = 1'b0;
-            end
-
             if (cycles > 20000)
                 $fatal(1, "TIMEOUT: external input acceptance");
+
         end
 
         $display("    All 512 A and 512 B channels accepted.");
         $display("    Input acceptance cycles: %0d", cycles);
 
         // ------------------------------------------------
-        // PHASE 2: Wait until every tile has a valid result.
-        // result_ready remains LOW to test output retention.
+        // PHASE 2: Wait for every tile result.
+        // Outputs remain blocked to test retention.
         // ------------------------------------------------
         $display("[2/5] Waiting for all 262144 tile results...");
 
         cycles = 0;
 
         while (!( &result_valid )) begin
+
             @(posedge clk);
             #1;
 
@@ -218,6 +229,7 @@ module tb_n200_cluster_grid_16x16;
 
             if (cycles > 20000)
                 $fatal(1, "TIMEOUT: waiting for all tile results");
+
         end
 
         $display("    All tile results are valid.");
@@ -226,24 +238,26 @@ module tb_n200_cluster_grid_16x16;
         // ------------------------------------------------
         // PHASE 3: Verify all 262144 vector results.
         //
-        // Result ordering:
         // cluster = r*GRID_COLS+c
         // tile    = y*ARRAY_SIZE+x
         // offset  = (cluster*TILE_COUNT+tile)*VECTOR_WIDTH
         //
-        // Expected operation:
+        // Expected:
         // result = A[row][lane] + B[column][lane]
+        // Arithmetic is modular 16-bit addition.
         // ------------------------------------------------
         $display("[3/5] Verifying every vector result...");
 
         verified_results = 0;
 
         for (r = 0; r < GRID_ROWS; r = r + 1) begin
+
             for (c = 0; c < GRID_COLS; c = c + 1) begin
 
                 cluster_index = r * GRID_COLS + c;
 
                 for (y = 0; y < ARRAY_SIZE; y = y + 1) begin
+
                     for (x = 0; x < ARRAY_SIZE; x = x + 1) begin
 
                         tile_index = y * ARRAY_SIZE + x;
@@ -267,6 +281,7 @@ module tb_n200_cluster_grid_16x16;
                             ];
 
                             if (actual_value !== expected_value) begin
+
                                 $display("RESULT MISMATCH:");
                                 $display("  Cluster: (%0d,%0d)", r, c);
                                 $display("  Tile:    (%0d,%0d)", y, x);
@@ -274,11 +289,17 @@ module tb_n200_cluster_grid_16x16;
                                 $display("  Expected: 0x%04h", expected_value);
                                 $display("  Actual:   0x%04h", actual_value);
 
-                                $fatal(1, "N200 16x16 result verification failed");
+                                $fatal(
+                                    1,
+                                    "N200 16x16 result verification failed"
+                                );
+
                             end
+
                         end
 
                         verified_results = verified_results + 1;
+
                     end
                 end
             end
@@ -293,7 +314,7 @@ module tb_n200_cluster_grid_16x16;
 
         // ------------------------------------------------
         // PHASE 4: Verify A east and B south propagation.
-        // Boundary outputs are still held by ready = 0.
+        // Boundary outputs remain blocked.
         // ------------------------------------------------
         $display("[4/5] Verifying external A/B propagation...");
 
@@ -305,8 +326,11 @@ module tb_n200_cluster_grid_16x16;
              channel_index = channel_index + 1) begin
 
             if (!a_east_valid[channel_index])
-                $fatal(1, "A east output missing at channel %0d",
-                       channel_index);
+                $fatal(
+                    1,
+                    "A east output missing at channel %0d",
+                    channel_index
+                );
 
             for (lane = 0; lane < VECTOR_LANES; lane = lane + 1) begin
 
@@ -318,11 +342,17 @@ module tb_n200_cluster_grid_16x16;
                 expected_value = a_expected[channel_index][lane];
 
                 if (actual_value !== expected_value)
-                    $fatal(1, "A propagation mismatch at channel %0d lane %0d",
-                           channel_index, lane);
+                    $fatal(
+                        1,
+                        "A propagation mismatch at channel %0d lane %0d",
+                        channel_index,
+                        lane
+                    );
+
             end
 
             verified_a = verified_a + 1;
+
         end
 
         for (channel_index = 0;
@@ -330,8 +360,11 @@ module tb_n200_cluster_grid_16x16;
              channel_index = channel_index + 1) begin
 
             if (!b_south_valid[channel_index])
-                $fatal(1, "B south output missing at channel %0d",
-                       channel_index);
+                $fatal(
+                    1,
+                    "B south output missing at channel %0d",
+                    channel_index
+                );
 
             for (lane = 0; lane < VECTOR_LANES; lane = lane + 1) begin
 
@@ -343,11 +376,17 @@ module tb_n200_cluster_grid_16x16;
                 expected_value = b_expected[channel_index][lane];
 
                 if (actual_value !== expected_value)
-                    $fatal(1, "B propagation mismatch at channel %0d lane %0d",
-                           channel_index, lane);
+                    $fatal(
+                        1,
+                        "B propagation mismatch at channel %0d lane %0d",
+                        channel_index,
+                        lane
+                    );
+
             end
 
             verified_b = verified_b + 1;
+
         end
 
         $display("    A EAST CHANNELS VERIFIED: %0d", verified_a);
@@ -358,8 +397,8 @@ module tb_n200_cluster_grid_16x16;
         // ------------------------------------------------
         $display("[5/5] Releasing outputs and checking recovery...");
 
-        result_ready = '1;
-        a_east_ready = '1;
+        result_ready  = '1;
+        a_east_ready  = '1;
         b_south_ready = '1;
 
         cycles = 0;
@@ -375,12 +414,16 @@ module tb_n200_cluster_grid_16x16;
 
             if (cycles > 100)
                 $fatal(1, "TIMEOUT: output recovery");
+
         end
 
         $display("    All result channels released.");
         $display("    A east boundary recovered.");
         $display("    B south boundary recovered.");
 
+        // ------------------------------------------------
+        // FINAL REPORT
+        // ------------------------------------------------
         $display("");
         $display("==================================================");
         $display(" ALL TESTS PASSED");
@@ -398,6 +441,7 @@ module tb_n200_cluster_grid_16x16;
         $display("==================================================");
 
         $finish;
+
     end
 
 endmodule
