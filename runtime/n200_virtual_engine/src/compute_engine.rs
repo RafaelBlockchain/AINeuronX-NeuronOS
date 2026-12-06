@@ -150,19 +150,14 @@ mod tests {
 
     #[test]
     fn vector_mac_processes_four_lanes() {
-        let result = engine().vector_mac_i16(
-            [10, 20, 30, 40],
-            [2, 3, 4, 5],
-            [10, 20, 30, 40],
-        );
+        let result = engine().vector_mac_i16([10, 20, 30, 40], [2, 3, 4, 5], [10, 20, 30, 40]);
 
         assert_eq!(result, [30, 80, 150, 240]);
     }
 
     #[test]
     fn vector_operations_wrap_independently_per_lane() {
-        let result =
-            engine().vector_add_i16([i16::MAX, 10, i16::MIN, 100], [1, 20, -1, 200]);
+        let result = engine().vector_add_i16([i16::MAX, 10, i16::MIN, 100], [1, 20, -1, 200]);
 
         assert_eq!(result, [i16::MIN, 30, i16::MAX, 300]);
     }
