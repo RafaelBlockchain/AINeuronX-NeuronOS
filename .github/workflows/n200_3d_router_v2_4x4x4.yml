@@ -1,0 +1,104 @@
+
+name: AINeuronX N200 3D Router V2 - 4x4x4 Verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/3d/AINeuronX_N200_3D_ROUTER.sv'
+      - 'verification/3d/tb_n200_3d_router_v2_4x4x4.sv'
+      - '.github/workflows/n200_3d_router_v2_4x4x4.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/3d/AINeuronX_N200_3D_ROUTER.sv'
+      - 'verification/3d/tb_n200_3d_router_v2_4x4x4.sv'
+      - '.github/workflows/n200_3d_router_v2_4x4x4.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-4x4x4:
+    name: Verify 64 Routers - 4x4x4 Network
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Display simulator version
+        run: |
+          iverilog -V
+
+      - name: Create build directory
+        run: |
+          mkdir -p build
+
+      - name: Compile N200 3D Router V2 4x4x4
+        run: |
+          set -o pipefail
+
+          iverilog -g2012 \
+            -s tb_n200_3d_router_v2_4x4x4 \
+            -o build/n200_3d_router_v2_4x4x4.vvp \
+            src/3d/AINeuronX_N200_3D_ROUTER.sv \
+            verification/3d/tb_n200_3d_router_v2_4x4x4.sv \
+            2>&1 | tee build/compile.log
+
+      - name: Run 4x4x4 network simulation
+        run: |
+          set -o pipefail
+
+          vvp build/n200_3d_router_v2_4x4x4.vvp \
+            2>&1 | tee build/cluster_4x4x4.log
+
+      - name: Validate verification results
+        run: |
+          set -euo pipefail
+
+          grep -q \
+            "ALL N200 3D ROUTER V2 4X4X4 TESTS PASSED" \
+            build/cluster_4x4x4.log
+
+          grep -q "Network:.*4 x 4 x 4" \
+            build/cluster_4x4x4.log
+
+          grep -q "Total routers:.*64" \
+            build/cluster_4x4x4.log
+
+          grep -q "Total source/dest pairs:.*4096" \
+            build/cluster_4x4x4.log
+
+          grep -q "Non-local routes:.*4032" \
+            build/cluster_4x4x4.log
+
+          grep -q "Local routes:.*64" \
+            build/cluster_4x4x4.log
+
+          echo "N200 3D ROUTER V2 4X4X4 VERIFICATION SUCCESSFUL"
+
+      - name: Upload simulation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-3d-router-v2-4x4x4-simulation-log
+          path: |
+            build/compile.log
+            build/cluster_4x4x4.log
+          if-no-files-found: warn
+          retention-days: 30
+          
