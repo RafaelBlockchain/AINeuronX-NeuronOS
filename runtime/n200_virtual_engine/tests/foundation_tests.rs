@@ -1,4 +1,3 @@
-
 use n200_virtual_engine::{
     ExecutionMode, ExecutionState, N200Error, N200Processor, ProcessorConfig, ProcessorStatus,
     N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION, N200_MAX_MESH_TILES,
@@ -302,4 +301,4 @@ fn reset_recovers_faulted_execution_state() {
     assert_eq!(state.completed_operations(), 0);
 
     assert!(state.start().is_ok());
-        }
+}
