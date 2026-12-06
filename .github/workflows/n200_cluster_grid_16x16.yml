@@ -1,0 +1,86 @@
+
+name: N200 Cluster Grid 16x16 Simulation
+
+on:
+  push:
+    paths:
+      - 'src/AINeuronX_N200_CORE.SV'
+      - 'src/tiles/AINeuronX_TILE_XY.sv'
+      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+      - 'src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv'
+      - 'verification/ics55/tb_n200_cluster_grid_16x16.sv'
+      - '.github/workflows/n200_cluster_grid_16x16.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: Simulate 256 Clusters / 262144 Tiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Display simulation configuration
+        run: |
+          echo "N200 CLUSTER GRID 16x16"
+          echo "Clusters: 256"
+          echo "Tiles per cluster: 1024"
+          echo "Total tiles: 262144"
+          echo "Vector lanes per tile: 4"
+          echo "Total vector lanes: 1048576"
+
+      - name: Compile 16x16 cluster grid
+        run: |
+          mkdir -p build
+
+          iverilog -g2012 \
+            -s tb_n200_cluster_grid_16x16 \
+            -o build/n200_cluster_grid_16x16.vvp \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+            src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv \
+            verification/ics55/tb_n200_cluster_grid_16x16.sv
+
+      - name: Run full functional verification
+        run: |
+          set -o pipefail
+
+          vvp build/n200_cluster_grid_16x16.vvp \
+            | tee build/n200_cluster_grid_16x16.log
+
+          grep -q "ALL TESTS PASSED" build/n200_cluster_grid_16x16.log
+          grep -q "VERIFIED RESULTS:.*262144" build/n200_cluster_grid_16x16.log
+          grep -q "VERIFIED LANES:.*1048576" build/n200_cluster_grid_16x16.log
+          grep -q "OUTPUT RECOVERY:.*PASS" build/n200_cluster_grid_16x16.log
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-cluster-grid-16x16-simulation-log
+          path: build/n200_cluster_grid_16x16.log
+          if-no-files-found: ignore
+
+      - name: Verification summary
+        if: success()
+        run: |
+          echo "=========================================="
+          echo "N200 16x16 CLUSTER GRID: PASS"
+          echo "Clusters: 256"
+          echo "Tiles: 262144"
+          echo "Verified vector lanes: 1048576"
+          echo "Boundary propagation: PASS"
+          echo "Output recovery: PASS"
+          echo "=========================================="
+          
