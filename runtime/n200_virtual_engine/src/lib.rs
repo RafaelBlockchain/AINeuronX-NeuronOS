@@ -15,21 +15,13 @@ pub mod execution_state;
 pub mod processor;
 
 pub use config::{
-    ExecutionMode,
-    ProcessorConfig,
-    N200_ACC_WIDTH,
-    N200_DATA_WIDTH,
-    N200_MAX_MESH_DIMENSION,
-    N200_MAX_MESH_TILES,
-    N200_VECTOR_LANES,
+    ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION,
+    N200_MAX_MESH_TILES, N200_VECTOR_LANES,
 };
 
 pub use error::{N200Error, N200Result};
 
-pub use execution_state::{
-    ExecutionState,
-    ProcessorStatus,
-};
+pub use execution_state::{ExecutionState, ProcessorStatus};
 
 pub use processor::N200Processor;
 
@@ -45,10 +37,7 @@ mod tests {
 
     #[test]
     fn runtime_metadata_is_available() {
-        assert_eq!(
-            N200_RUNTIME_NAME,
-            "AINeuronX N200 Virtual Runtime"
-        );
+        assert_eq!(N200_RUNTIME_NAME, "AINeuronX N200 Virtual Runtime");
 
         assert!(!N200_RUNTIME_VERSION.is_empty());
     }
