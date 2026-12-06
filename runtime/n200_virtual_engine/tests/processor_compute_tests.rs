@@ -1,10 +1,7 @@
-use n200_virtual_engine::{
-    N200Error, N200Processor, ProcessorConfig, ProcessorStatus,
-};
+use n200_virtual_engine::{N200Error, N200Processor, ProcessorConfig, ProcessorStatus};
 
 fn processor() -> N200Processor {
-    N200Processor::new(ProcessorConfig::default())
-        .expect("default configuration should be valid")
+    N200Processor::new(ProcessorConfig::default()).expect("default configuration should be valid")
 }
 
 #[test]
@@ -96,11 +93,7 @@ fn processor_executes_vector_mac() {
     processor.start().unwrap();
 
     let result = processor
-        .execute_vector_mac_i16(
-            [10, 20, 30, 40],
-            [2, 3, 4, 5],
-            [10, 20, 30, 40],
-        )
+        .execute_vector_mac_i16([10, 20, 30, 40], [2, 3, 4, 5], [10, 20, 30, 40])
         .unwrap();
 
     assert_eq!(result, [30, 80, 150, 240]);
@@ -156,7 +149,10 @@ fn arithmetic_is_rejected_after_fault() {
         Err(N200Error::InvalidExecutionState)
     );
 
-    assert_eq!(processor.execution_state().status(), ProcessorStatus::Faulted);
+    assert_eq!(
+        processor.execution_state().status(),
+        ProcessorStatus::Faulted
+    );
     assert_eq!(processor.execution_state().completed_operations(), 0);
 }
 
