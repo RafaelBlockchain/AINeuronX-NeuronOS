@@ -40,32 +40,20 @@ module tb_n200_cluster_grid_2x2;
     wire [GRID_DATA_WIDTH-1:0] b_south_data;
 
     // =====================================================
-    // CLUSTER 00
+    // CLUSTER RESULTS
     // =====================================================
 
     wire [TILE_COUNT-1:0] result_00_valid;
     reg  [TILE_COUNT-1:0] result_00_ready;
     wire [TOTAL_WIDTH-1:0] result_00_data;
 
-    // =====================================================
-    // CLUSTER 10
-    // =====================================================
-
     wire [TILE_COUNT-1:0] result_10_valid;
     reg  [TILE_COUNT-1:0] result_10_ready;
     wire [TOTAL_WIDTH-1:0] result_10_data;
 
-    // =====================================================
-    // CLUSTER 01
-    // =====================================================
-
     wire [TILE_COUNT-1:0] result_01_valid;
     reg  [TILE_COUNT-1:0] result_01_ready;
     wire [TOTAL_WIDTH-1:0] result_01_data;
-
-    // =====================================================
-    // CLUSTER 11
-    // =====================================================
 
     wire [TILE_COUNT-1:0] result_11_valid;
     reg  [TILE_COUNT-1:0] result_11_ready;
@@ -81,7 +69,7 @@ module tb_n200_cluster_grid_2x2;
     integer transaction_count;
 
     // =====================================================
-    // DUT
+    // DEVICE UNDER TEST
     // =====================================================
 
     AINeuronX_N200_CLUSTER_GRID_2X2 #(
@@ -152,6 +140,7 @@ module tb_n200_cluster_grid_2x2;
             result = {VECTOR_WIDTH{1'b0}};
 
             for (k = 0; k < VECTOR_LANES; k = k + 1) begin
+
                 lane_a = a[k*DATA_WIDTH +: DATA_WIDTH];
                 lane_b = b[k*DATA_WIDTH +: DATA_WIDTH];
 
@@ -159,6 +148,7 @@ module tb_n200_cluster_grid_2x2;
 
                 result[k*DATA_WIDTH +: DATA_WIDTH] =
                     lane_result;
+
             end
 
             reference_add = result;
@@ -180,6 +170,7 @@ module tb_n200_cluster_grid_2x2;
         reg [15:0] value_b;
 
         begin
+
             for (group_id = 0; group_id < 2; group_id = group_id + 1) begin
 
                 for (channel = 0; channel < ARRAY_SIZE; channel = channel + 1) begin
@@ -234,6 +225,7 @@ module tb_n200_cluster_grid_2x2;
         reg [GRID_WIDTH-1:0] b_ready_sample;
 
         begin
+
             timeout = 0;
             a_remaining = GRID_WIDTH;
             b_remaining = GRID_WIDTH;
@@ -261,6 +253,7 @@ module tb_n200_cluster_grid_2x2;
 
                 @(posedge clk);
 
+                // Sample handshake signals at the active edge.
                 a_ready_sample = a_west_ready;
                 b_ready_sample = b_north_ready;
 
@@ -283,6 +276,7 @@ module tb_n200_cluster_grid_2x2;
                 end
 
                 timeout = timeout + 1;
+
             end
 
             if (a_remaining != 0)
@@ -293,6 +287,7 @@ module tb_n200_cluster_grid_2x2;
 
             $display("PASS: All 64 A channels accepted");
             $display("PASS: All 64 B channels accepted");
+
         end
     endtask
 
@@ -306,6 +301,7 @@ module tb_n200_cluster_grid_2x2;
         reg outputs_complete;
 
         begin
+
             timeout = 0;
             outputs_complete = 1'b0;
 
@@ -323,6 +319,7 @@ module tb_n200_cluster_grid_2x2;
                     (&b_south_valid);
 
                 timeout = timeout + 1;
+
             end
 
             if (!outputs_complete)
@@ -331,6 +328,7 @@ module tb_n200_cluster_grid_2x2;
             $display("PASS: 4096 local results are valid");
             $display("PASS: All 64 A east outputs are valid");
             $display("PASS: All 64 B south outputs are valid");
+
         end
     endtask
 
@@ -356,8 +354,9 @@ module tb_n200_cluster_grid_2x2;
         reg [VECTOR_WIDTH-1:0] expected;
 
         begin
+
             a_group = (cluster_id < 2) ? 0 : 1;
-            b_group = (cluster_id % 2);
+            b_group = cluster_id % 2;
 
             for (row = 0; row < ARRAY_SIZE; row = row + 1) begin
 
@@ -399,12 +398,14 @@ module tb_n200_cluster_grid_2x2;
                         $display("Actual:   %h", actual);
 
                         $fatal(1, "Cluster local result mismatch");
+
                     end
 
                 end
             end
 
             $display("PASS: Cluster %0d - 1024 local results", cluster_id);
+
         end
     endtask
 
@@ -414,12 +415,14 @@ module tb_n200_cluster_grid_2x2;
 
     task automatic check_all_results;
         begin
+
             check_cluster(0);
             check_cluster(1);
             check_cluster(2);
             check_cluster(3);
 
             $display("PASS: All 4096 local results verified");
+
         end
     endtask
 
@@ -435,6 +438,7 @@ module tb_n200_cluster_grid_2x2;
         reg [VECTOR_WIDTH-1:0] actual;
 
         begin
+
             for (group_id = 0; group_id < 2; group_id = group_id + 1) begin
 
                 for (row = 0; row < ARRAY_SIZE; row = row + 1) begin
@@ -452,6 +456,7 @@ module tb_n200_cluster_grid_2x2;
             end
 
             $display("PASS: A propagated through both cluster rows");
+
         end
     endtask
 
@@ -467,6 +472,7 @@ module tb_n200_cluster_grid_2x2;
         reg [VECTOR_WIDTH-1:0] actual;
 
         begin
+
             for (group_id = 0; group_id < 2; group_id = group_id + 1) begin
 
                 for (col = 0; col < ARRAY_SIZE; col = col + 1) begin
@@ -484,6 +490,7 @@ module tb_n200_cluster_grid_2x2;
             end
 
             $display("PASS: B propagated through both cluster columns");
+
         end
     endtask
 
@@ -504,6 +511,7 @@ module tb_n200_cluster_grid_2x2;
         integer n;
 
         begin
+
             saved_00 = result_00_data;
             saved_10 = result_10_data;
             saved_01 = result_01_data;
@@ -544,6 +552,7 @@ module tb_n200_cluster_grid_2x2;
             end
 
             $display("PASS: All cluster outputs retained under backpressure");
+
         end
     endtask
 
@@ -557,6 +566,7 @@ module tb_n200_cluster_grid_2x2;
         reg recovered;
 
         begin
+
             @(negedge clk);
 
             result_00_ready = {TILE_COUNT{1'b1}};
@@ -586,11 +596,13 @@ module tb_n200_cluster_grid_2x2;
                     (b_north_ready == {GRID_WIDTH{1'b1}});
 
                 timeout = timeout + 1;
+
             end
 
             if (!recovered)
                 $fatal(1, "TIMEOUT: Cluster Grid did not recover");
 
+            // Confirm that the empty state remains stable.
             @(posedge clk);
             #1;
 
@@ -603,7 +615,8 @@ module tb_n200_cluster_grid_2x2;
                 $fatal(1, "Cluster Grid recovery was not stable");
 
             $display("PASS: All four clusters recovered");
-            $display("PASS: All input buffers available again");
+            $display("PASS: All external input channels available");
+
         end
     endtask
 
@@ -615,6 +628,7 @@ module tb_n200_cluster_grid_2x2;
         input integer tx;
 
         begin
+
             $display("");
             $display("========================================");
             $display("START GRID TRANSACTION %0d", tx + 1);
@@ -624,6 +638,7 @@ module tb_n200_cluster_grid_2x2;
 
             @(negedge clk);
 
+            // Hold all outputs to exercise backpressure.
             result_00_ready = {TILE_COUNT{1'b0}};
             result_10_ready = {TILE_COUNT{1'b0}};
             result_01_ready = {TILE_COUNT{1'b0}};
@@ -645,4 +660,11 @@ module tb_n200_cluster_grid_2x2;
 
             wait_for_recovery();
 
-            $display("PASS:
+            $display("PASS: GRID TRANSACTION %0d COMPLETED", tx + 1);
+            $display("========================================");
+
+        end
+    endtask
+
+    // =====================================================
+    
