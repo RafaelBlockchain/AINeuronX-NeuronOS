@@ -1,0 +1,869 @@
+
+`timescale 1ns/1ps
+
+// ============================================================
+// AINeuronX N200 3D ROUTER V2
+// 4x4x4 NETWORK VERIFICATION
+// ============================================================
+// Network:
+//   4 x 4 x 4 routers
+//   64 routers total
+//   6 face links per router
+//   1 local injection/ejection port
+//
+// Router indexing:
+//   index = X + 4*Y + 16*Z
+//
+// Routing:
+//   Deterministic XYZ dimension-order routing
+//   X first, then Y, then Z
+//
+// Tests:
+//   1. All 4096 source/destination combinations
+//   2. All 64 local routes
+//   3. Multi-hop XYZ routing
+//   4. Packet integrity
+//   5. Destination backpressure
+//   6. Simultaneous independent transfers
+//
+// Face ports:
+//   0 = +X
+//   1 = -X
+//   2 = +Y
+//   3 = -Y
+//   4 = +Z
+//   5 = -Z
+//   6..25 = unused diagonal ports
+//   26 = LOCAL
+//
+// ============================================================
+
+module tb_n200_3d_router_v2_4x4x4;
+
+    localparam int DATA_WIDTH   = 16;
+    localparam int VECTOR_LANES = 4;
+    localparam int COORD_WIDTH  = 8;
+
+    localparam int PAYLOAD_WIDTH =
+        DATA_WIDTH * VECTOR_LANES;
+
+    localparam int PACKET_WIDTH =
+        3 * COORD_WIDTH + PAYLOAD_WIDTH;
+
+    localparam int DIM = 4;
+    localparam int ROUTERS = DIM * DIM * DIM;
+
+    localparam int PORTS = 27;
+    localparam int LOCAL_PORT = 26;
+
+    // --------------------------------------------------------
+    // CLOCK AND RESET
+    // --------------------------------------------------------
+
+    logic clk;
+    logic rst_n;
+
+    initial clk = 1'b0;
+    always #5 clk = ~clk;
+
+    // --------------------------------------------------------
+    // NETWORK SIGNALS
+    // --------------------------------------------------------
+
+    logic [63:0][26:0] router_in_valid;
+    logic [63:0][26:0] router_in_ready;
+
+    logic [63:0][26:0][PACKET_WIDTH-1:0]
+        router_in_data;
+
+    logic [63:0][26:0] router_out_valid;
+    logic [63:0][26:0] router_out_ready;
+
+    logic [63:0][26:0][PACKET_WIDTH-1:0]
+        router_out_data;
+
+    // --------------------------------------------------------
+    // EXTERNAL LOCAL INTERFACES
+    // --------------------------------------------------------
+
+    logic [63:0] source_valid;
+    logic [63:0] source_ready;
+
+    logic [63:0][PACKET_WIDTH-1:0]
+        source_data;
+
+    logic [63:0] sink_valid;
+    logic [63:0] sink_ready;
+
+    logic [63:0][PACKET_WIDTH-1:0]
+        sink_data;
+
+    // --------------------------------------------------------
+    // NETWORK GENERATION
+    // --------------------------------------------------------
+
+    generate
+
+        for (genvar r = 0; r < ROUTERS; r++) begin : G_ROUTER
+
+            localparam int RX = r % DIM;
+            localparam int RY = (r / DIM) % DIM;
+            localparam int RZ = r / (DIM * DIM);
+
+            // ------------------------------------------------
+            // SIX-FACE CONNECTIVITY MASK
+            // ------------------------------------------------
+
+            localparam logic [25:0] ROUTER_MASK =
+
+                ((RX < DIM-1) ? 26'h0000001 : 26'h0000000) |
+                ((RX > 0)     ? 26'h0000002 : 26'h0000000) |
+
+                ((RY < DIM-1) ? 26'h0000004 : 26'h0000000) |
+                ((RY > 0)     ? 26'h0000008 : 26'h0000000) |
+
+                ((RZ < DIM-1) ? 26'h0000010 : 26'h0000000) |
+                ((RZ > 0)     ? 26'h0000020 : 26'h0000000);
+
+            // ------------------------------------------------
+            // ROUTER INSTANCE
+            // ------------------------------------------------
+
+            AINeuronX_N200_3D_ROUTER #(
+
+                .DATA_WIDTH(DATA_WIDTH),
+                .VECTOR_LANES(VECTOR_LANES),
+                .COORD_WIDTH(COORD_WIDTH),
+
+                .TILE_X(RX),
+                .TILE_Y(RY),
+                .TILE_Z(RZ),
+
+                .NEIGHBOR_MASK(ROUTER_MASK)
+
+            ) dut (
+
+                .clk(clk),
+                .rst_n(rst_n),
+
+                .in_valid(router_in_valid[r]),
+                .in_ready(router_in_ready[r]),
+                .in_data(router_in_data[r]),
+
+                .out_valid(router_out_valid[r]),
+                .out_ready(router_out_ready[r]),
+                .out_data(router_out_data[r])
+
+            );
+
+            // ------------------------------------------------
+            // LOCAL INJECTION AND EJECTION
+            // ------------------------------------------------
+
+            assign router_in_valid[r][26] =
+                source_valid[r];
+
+            assign router_in_data[r][26] =
+                source_data[r];
+
+            assign source_ready[r] =
+                router_in_ready[r][26];
+
+            assign router_out_ready[r][26] =
+                sink_ready[r];
+
+            assign sink_valid[r] =
+                router_out_valid[r][26];
+
+            assign sink_data[r] =
+                router_out_data[r][26];
+
+            // ------------------------------------------------
+            // UNUSED DIAGONAL PORTS
+            // ------------------------------------------------
+
+            assign router_in_valid[r][25:6] = '0;
+
+            assign router_in_data[r][25:6] = '0;
+
+            assign router_out_ready[r][25:6] = '0;
+
+            // ------------------------------------------------
+            // SIX FACE LINKS
+            // ------------------------------------------------
+
+            for (genvar d = 0; d < 6; d++) begin : G_LINK
+
+                localparam int NX =
+                    (d == 0) ? RX + 1 :
+                    (d == 1) ? RX - 1 : RX;
+
+                localparam int NY =
+                    (d == 2) ? RY + 1 :
+                    (d == 3) ? RY - 1 : RY;
+
+                localparam int NZ =
+                    (d == 4) ? RZ + 1 :
+                    (d == 5) ? RZ - 1 : RZ;
+
+                localparam int OPPOSITE = d ^ 1;
+
+                localparam int NEIGHBOR =
+                    NX + DIM*NY + DIM*DIM*NZ;
+
+                if (
+                    NX >= 0 && NX < DIM &&
+                    NY >= 0 && NY < DIM &&
+                    NZ >= 0 && NZ < DIM
+                ) begin : G_VALID_LINK
+
+                    // Router output -> neighbor input.
+
+                    assign router_in_valid[NEIGHBOR][OPPOSITE] =
+                        router_out_valid[r][d];
+
+                    assign router_in_data[NEIGHBOR][OPPOSITE] =
+                        router_out_data[r][d];
+
+                    // Neighbor readiness -> router output.
+
+                    assign router_out_ready[r][d] =
+                        router_in_ready[NEIGHBOR][OPPOSITE];
+
+                end
+
+                else begin : G_BOUNDARY
+
+                    assign router_in_valid[r][d] = 1'b0;
+
+                    assign router_in_data[r][d] = '0;
+
+                    assign router_out_ready[r][d] = 1'b0;
+
+                end
+
+            end
+
+        end
+
+    endgenerate
+
+    // --------------------------------------------------------
+    // PACKET GENERATION
+    // --------------------------------------------------------
+
+    function automatic logic [PACKET_WIDTH-1:0] make_packet(
+
+        input integer dx,
+        input integer dy,
+        input integer dz,
+
+        input logic [PAYLOAD_WIDTH-1:0] payload
+
+    );
+
+        begin
+
+            make_packet = {
+
+                dx[COORD_WIDTH-1:0],
+                dy[COORD_WIDTH-1:0],
+                dz[COORD_WIDTH-1:0],
+                payload
+
+            };
+
+        end
+
+    endfunction
+
+    // --------------------------------------------------------
+    // ROUTER INDEX TO COORDINATES
+    // --------------------------------------------------------
+
+    function automatic integer coord_x(input integer index);
+
+        coord_x = index % DIM;
+
+    endfunction
+
+    function automatic integer coord_y(input integer index);
+
+        coord_y = (index / DIM) % DIM;
+
+    endfunction
+
+    function automatic integer coord_z(input integer index);
+
+        coord_z = index / (DIM * DIM);
+
+    endfunction
+
+    // --------------------------------------------------------
+    // TEST COUNTERS
+    // --------------------------------------------------------
+
+    integer pair_tests;
+    integer local_tests;
+
+    integer backpressure_tests;
+    integer simultaneous_tests;
+
+    integer packet_sequence;
+
+    // --------------------------------------------------------
+    // SEND PACKET AND VERIFY DESTINATION
+    // --------------------------------------------------------
+
+    task automatic send_and_check(
+
+        input integer source,
+        input integer destination,
+
+        input logic [PAYLOAD_WIDTH-1:0] payload
+
+    );
+
+        logic [PACKET_WIDTH-1:0] expected_packet;
+
+        integer wait_cycles;
+
+        begin
+
+            expected_packet = make_packet(
+
+                coord_x(destination),
+                coord_y(destination),
+                coord_z(destination),
+
+                payload
+
+            );
+
+            // Inject packet.
+
+            @(negedge clk);
+
+            source_data[source] = expected_packet;
+
+            source_valid[source] = 1'b1;
+
+            wait_cycles = 0;
+
+            do begin
+
+                @(posedge clk);
+
+                wait_cycles = wait_cycles + 1;
+
+                if (wait_cycles > 1000)
+
+                    $fatal(
+                        1,
+                        "FAIL: SOURCE INJECTION TIMEOUT"
+                    );
+
+            end while (source_ready[source] !== 1'b1);
+
+            @(negedge clk);
+
+            source_valid[source] = 1'b0;
+
+            // Wait for destination.
+
+            wait_cycles = 0;
+
+            while (sink_valid[destination] !== 1'b1) begin
+
+                @(negedge clk);
+
+                wait_cycles = wait_cycles + 1;
+
+                if (wait_cycles > 1000) begin
+
+                    $display("Source: %0d", source);
+
+                    $display("Destination: %0d", destination);
+
+                    $display(
+                        "Coordinates: (%0d,%0d,%0d) -> (%0d,%0d,%0d)",
+                        coord_x(source),
+                        coord_y(source),
+                        coord_z(source),
+                        coord_x(destination),
+                        coord_y(destination),
+                        coord_z(destination)
+                    );
+
+                    $fatal(
+                        1,
+                        "FAIL: ROUTE DELIVERY TIMEOUT"
+                    );
+
+                end
+
+            end
+
+            #1;
+
+            // Verify packet integrity.
+
+            if (sink_data[destination] !== expected_packet) begin
+
+                $display("Source:      %0d", source);
+
+                $display("Destination: %0d", destination);
+
+                $display("Expected:    %h", expected_packet);
+
+                $display("Actual:      %h", sink_data[destination]);
+
+                $fatal(
+                    1,
+                    "FAIL: NETWORK PACKET MISMATCH"
+                );
+
+            end
+
+            // Consume packet.
+
+            @(negedge clk);
+
+            sink_ready[destination] = 1'b1;
+
+            @(posedge clk);
+
+            @(negedge clk);
+
+            sink_ready[destination] = 1'b0;
+
+        end
+
+    endtask
+
+    // --------------------------------------------------------
+    // MAIN VERIFICATION
+    // --------------------------------------------------------
+
+    initial begin
+
+        // ----------------------------------------------------
+        // INITIALIZATION
+        // ----------------------------------------------------
+
+        rst_n = 1'b0;
+
+        source_valid = '0;
+
+        source_data = '0;
+
+        sink_ready = '0;
+
+        pair_tests = 0;
+        local_tests = 0;
+
+        backpressure_tests = 0;
+        simultaneous_tests = 0;
+
+        packet_sequence = 0;
+
+        repeat (5) @(posedge clk);
+
+        @(negedge clk);
+
+        rst_n = 1'b1;
+
+        repeat (3) @(posedge clk);
+
+        $display("");
+
+        $display("==============================================");
+
+        $display(" AINeuronX N200 3D ROUTER V2");
+
+        $display(" 4x4x4 NETWORK VERIFICATION");
+
+        $display("==============================================");
+
+        $display("");
+
+        $display("NETWORK: 4 x 4 x 4");
+
+        $display("TOTAL ROUTERS: %0d", ROUTERS);
+
+        $display("FACE LINKS: 6");
+
+        $display("LOCAL PORT: 1");
+
+        $display("");
+
+        // ----------------------------------------------------
+        // TEST 1: COMPLETE 4x4x4 CONNECTIVITY
+        // ----------------------------------------------------
+
+        $display("TEST 1: COMPLETE 4x4x4 CONNECTIVITY");
+
+        $display("Testing all 4096 source/destination combinations");
+
+        for (int s = 0; s < ROUTERS; s++) begin
+
+            for (int d = 0; d < ROUTERS; d++) begin
+
+                send_and_check(
+
+                    s,
+                    d,
+
+                    64'hA100000000000000 + packet_sequence
+
+                );
+
+                packet_sequence = packet_sequence + 1;
+
+                if (s == d)
+
+                    local_tests = local_tests + 1;
+
+                else
+
+                    pair_tests = pair_tests + 1;
+
+            end
+
+        end
+
+        $display("PASS: 4032 non-local routes");
+
+        $display("PASS: 64 local routes");
+
+        // ----------------------------------------------------
+        // TEST 2: MULTI-HOP XYZ ROUTING
+        // ----------------------------------------------------
+
+        $display("");
+
+        $display("TEST 2: MULTI-HOP XYZ ROUTING");
+
+        // Corner to opposite corner.
+
+        send_and_check(
+
+            0,
+            63,
+
+            64'h3D00000000000001
+
+        );
+
+        // Opposite corner to origin.
+
+        send_and_check(
+
+            63,
+            0,
+
+            64'h3D00000000000002
+
+        );
+
+        // X, Y and Z traversal.
+
+        send_and_check(
+
+            3,
+            48,
+
+            64'h3D00000000000003
+
+        );
+
+        // Reverse XYZ traversal.
+
+        send_and_check(
+
+            48,
+            3,
+
+            64'h3D00000000000004
+
+        );
+
+        // Mixed-coordinate route.
+
+        send_and_check(
+
+            13,
+            42,
+
+            64'h3D00000000000005
+
+        );
+
+        $display("PASS: Multi-hop XYZ paths");
+
+        // ----------------------------------------------------
+        // TEST 3: DESTINATION BACKPRESSURE
+        // ----------------------------------------------------
+
+        $display("");
+
+        $display("TEST 3: DESTINATION BACKPRESSURE");
+
+        begin
+
+            logic [PACKET_WIDTH-1:0] expected_packet;
+
+            expected_packet = make_packet(
+
+                3, 3, 3,
+
+                64'hBACC000000000001
+
+            );
+
+            @(negedge clk);
+
+            source_data[0] = expected_packet;
+
+            source_valid[0] = 1'b1;
+
+            do begin
+
+                @(posedge clk);
+
+            end while (source_ready[0] !== 1'b1);
+
+            @(negedge clk);
+
+            source_valid[0] = 1'b0;
+
+            wait (sink_valid[63] === 1'b1);
+
+            #1;
+
+            repeat (5) begin
+
+                @(posedge clk);
+
+                #1;
+
+                if (sink_valid[63] !== 1'b1)
+
+                    $fatal(
+                        1,
+                        "FAIL: DESTINATION BACKPRESSURE LOST PACKET"
+                    );
+
+                if (sink_data[63] !== expected_packet)
+
+                    $fatal(
+                        1,
+                        "FAIL: PACKET CHANGED UNDER BACKPRESSURE"
+                    );
+
+            end
+
+            @(negedge clk);
+
+            sink_ready[63] = 1'b1;
+
+            @(posedge clk);
+
+            @(negedge clk);
+
+            sink_ready[63] = 1'b0;
+
+            backpressure_tests = 1;
+
+        end
+
+        $display("PASS: Packet remains stable under backpressure");
+
+        // ----------------------------------------------------
+        // TEST 4: SIMULTANEOUS INDEPENDENT TRANSFERS
+        // ----------------------------------------------------
+
+        $display("");
+
+        $display("TEST 4: SIMULTANEOUS NETWORK TRANSFERS");
+
+        begin
+
+            logic [PACKET_WIDTH-1:0] packet_a;
+            logic [PACKET_WIDTH-1:0] packet_b;
+
+            integer wait_cycles;
+
+            packet_a = make_packet(
+
+                1, 0, 0,
+
+                64'h1111000000000001
+
+            );
+
+            packet_b = make_packet(
+
+                2, 3, 3,
+
+                64'h2222000000000002
+
+            );
+
+            // Inject two independent packets.
+
+            @(negedge clk);
+
+            source_data[0] = packet_a;
+
+            source_data[63] = packet_b;
+
+            source_valid[0] = 1'b1;
+
+            source_valid[63] = 1'b1;
+
+            wait_cycles = 0;
+
+            do begin
+
+                @(posedge clk);
+
+                wait_cycles = wait_cycles + 1;
+
+                if (wait_cycles > 1000)
+
+                    $fatal(
+                        1,
+                        "FAIL: SIMULTANEOUS INJECTION TIMEOUT"
+                    );
+
+            end while (
+
+                source_ready[0] !== 1'b1 ||
+                source_ready[63] !== 1'b1
+
+            );
+
+            @(negedge clk);
+
+            source_valid[0] = 1'b0;
+
+            source_valid[63] = 1'b0;
+
+            // Wait for both independent destinations.
+
+            wait (
+
+                sink_valid[1] === 1'b1 &&
+                sink_valid[62] === 1'b1
+
+            );
+
+            #1;
+
+            if (sink_data[1] !== packet_a)
+
+                $fatal(
+                    1,
+                    "FAIL: SIMULTANEOUS TRANSFER A"
+                );
+
+            if (sink_data[62] !== packet_b)
+
+                $fatal(
+                    1,
+                    "FAIL: SIMULTANEOUS TRANSFER B"
+                );
+
+            // Consume both packets.
+
+            @(negedge clk);
+
+            sink_ready[1] = 1'b1;
+
+            sink_ready[62] = 1'b1;
+
+            @(posedge clk);
+
+            @(negedge clk);
+
+            sink_ready[1] = 1'b0;
+
+            sink_ready[62] = 1'b0;
+
+            simultaneous_tests = 1;
+
+        end
+
+        $display("PASS: Two independent transfers completed");
+
+        // ----------------------------------------------------
+        // FINAL VERIFICATION SUMMARY
+        // ----------------------------------------------------
+
+        $display("");
+
+        $display("==============================================");
+
+        $display(" N200 3D ROUTER V2 4X4X4 VERIFICATION SUMMARY");
+
+        $display("==============================================");
+
+        $display("Network:                  4 x 4 x 4");
+
+        $display("Total routers:            %0d", ROUTERS);
+
+        $display("Total source/dest pairs:  %0d", ROUTERS*ROUTERS);
+
+        $display("Non-local routes:         %0d", pair_tests);
+
+        $display("Local routes:             %0d", local_tests);
+
+        $display("Backpressure tests:       %0d", backpressure_tests);
+
+        $display("Simultaneous tests:       %0d", simultaneous_tests);
+
+        $display("----------------------------------------------");
+
+        if (pair_tests != 4032)
+
+            $fatal(1, "FAIL: NON-LOCAL ROUTE COUNT");
+
+        if (local_tests != 64)
+
+            $fatal(1, "FAIL: LOCAL ROUTE COUNT");
+
+        if (backpressure_tests != 1)
+
+            $fatal(1, "FAIL: BACKPRESSURE TEST COUNT");
+
+        if (simultaneous_tests != 1)
+
+            $fatal(1, "FAIL: SIMULTANEOUS TEST COUNT");
+
+        $display("");
+
+        $display("ALL N200 3D ROUTER V2 4X4X4 TESTS PASSED");
+
+        $display("");
+
+        $finish;
+
+    end
+
+    // --------------------------------------------------------
+    // GLOBAL SIMULATION TIMEOUT
+    // --------------------------------------------------------
+
+    initial begin
+
+        #2000000;
+
+        $fatal(
+            1,
+            "FAIL: N200 3D ROUTER V2 4X4X4 SIMULATION TIMEOUT"
+        );
+
+    end
+
+endmodule
