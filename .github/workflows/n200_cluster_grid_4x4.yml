@@ -1,0 +1,99 @@
+
+name: N200 Cluster Grid 4x4 Simulation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/AINeuronX_N200_CORE.SV'
+      - 'src/tiles/AINeuronX_TILE_XY.sv'
+      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+      - 'src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv'
+      - 'verification/ics55/tb_n200_cluster_grid_4x4.sv'
+      - '.github/workflows/n200_cluster_grid_4x4.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cluster-grid-simulation:
+    name: N200 4x4 Cluster Grid - 16384 Tiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Check Icarus Verilog version
+        run: |
+          iverilog -V
+
+      - name: Display architecture configuration
+        run: |
+          echo "N200 CLUSTER GRID 4x4"
+          echo "Clusters: 16"
+          echo "Tiles per cluster: 1024"
+          echo "Total tiles: 16384"
+          echo "Vector lanes per tile: 4"
+          echo "Total vector lanes: 65536"
+
+      - name: Compile N200 Cluster Grid 4x4
+        run: |
+          mkdir -p build
+
+          iverilog -g2012 \
+            -s tb_n200_cluster_grid_4x4 \
+            -o build/cluster_grid_4x4_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+            src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv \
+            verification/ics55/tb_n200_cluster_grid_4x4.sv
+
+      - name: Run N200 Cluster Grid 4x4 Simulation
+        run: |
+          set -o pipefail
+
+          vvp build/cluster_grid_4x4_test \
+            | tee build/cluster_grid_4x4.log
+
+      - name: Verify complete simulation results
+        run: |
+          grep -q "ALL TESTS PASSED" build/cluster_grid_4x4.log
+          grep -q "TOTAL TILES:.*16384" build/cluster_grid_4x4.log
+          grep -q "VERIFIED RESULTS:.*16384" build/cluster_grid_4x4.log
+          grep -q "VERIFIED LANES:.*65536" build/cluster_grid_4x4.log
+          grep -q "BACKPRESSURE:.*PASS" build/cluster_grid_4x4.log
+          grep -q "OUTPUT RECOVERY:.*PASS" build/cluster_grid_4x4.log
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-cluster-grid-4x4-simulation-log
+          path: build/cluster_grid_4x4.log
+          if-no-files-found: ignore
+
+      - name: Final verification summary
+        if: success()
+        run: |
+          echo "=========================================="
+          echo "N200 CLUSTER GRID 4x4: ALL TESTS PASSED"
+          echo "Clusters: 16"
+          echo "Tiles per cluster: 1024"
+          echo "Total tiles: 16384"
+          echo "Verified lanes: 65536"
+          echo "A/B propagation: PASS"
+          echo "Backpressure: PASS"
+          echo "Output recovery: PASS"
+          echo "=========================================="
+          
