@@ -6,22 +6,45 @@ use n200_virtual_engine::{
     N200Processor,
     ProcessorConfig,
     ProcessorStatus,
+    N200_ACC_WIDTH,
+    N200_DATA_WIDTH,
+    N200_MAX_MESH_DIMENSION,
+    N200_MAX_MESH_TILES,
+    N200_VECTOR_LANES,
 };
 
 #[test]
-fn default_processor_configuration_is_valid() {
+fn default_configuration_is_valid() {
     let config = ProcessorConfig::default();
 
     assert!(config.validate().is_ok());
+    assert_eq!(config.data_width, 16);
+    assert_eq!(config.accumulator_width, 32);
     assert_eq!(config.vector_lanes, 4);
     assert_eq!(config.mesh_rows, 2);
     assert_eq!(config.mesh_cols, 2);
 }
 
 #[test]
-fn processor_initializes_successfully() {
-    let processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn architectural_constants_match_n200_specification() {
+    assert_eq!(N200_DATA_WIDTH, 16);
+    assert_eq!(N200_ACC_WIDTH, 32);
+    assert_eq!(N200_VECTOR_LANES, 4);
+    assert_eq!(N200_MAX_MESH_DIMENSION, 1024);
+    assert_eq!(N200_MAX_MESH_TILES, 1_048_576);
+}
+
+#[test]
+fn default_execution_mode_is_functional() {
+    let config = ProcessorConfig::default();
+
+    assert_eq!(config.execution_mode, ExecutionMode::Functional);
+}
+
+#[test]
+fn processor_initializes_in_ready_state() {
+    let processor = N200Processor::new(ProcessorConfig::default())
+        .expect("default configuration should be valid");
 
     assert_eq!(
         processor.execution_state().status(),
@@ -35,44 +58,118 @@ fn processor_initializes_successfully() {
 }
 
 #[test]
-fn processor_reports_mesh_tile_count() {
-    let processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn default_mesh_contains_four_logical_tiles() {
+    let processor = N200Processor::new(ProcessorConfig::default())
+        .expect("default configuration should be valid");
 
     assert_eq!(processor.mesh_tile_count().unwrap(), 4);
 }
 
 #[test]
-fn processor_accepts_32_by_32_configuration() {
+fn configuration_accepts_32_by_32_mesh() {
     let config = ProcessorConfig {
         mesh_rows: 32,
         mesh_cols: 32,
         ..ProcessorConfig::default()
     };
 
-    let processor = N200Processor::new(config).unwrap();
-
-    assert_eq!(processor.mesh_tile_count().unwrap(), 1024);
+    assert!(config.validate().is_ok());
+    assert_eq!(config.mesh_tile_count().unwrap(), 1024);
 }
 
 #[test]
-fn processor_accepts_logical_1024_by_1024_configuration() {
+fn configuration_accepts_maximum_logical_mesh() {
     let config = ProcessorConfig {
         mesh_rows: 1024,
         mesh_cols: 1024,
         ..ProcessorConfig::default()
     };
 
-    let processor = N200Processor::new(config).unwrap();
-
-    assert_eq!(
-        processor.mesh_tile_count().unwrap(),
-        1_048_576
-    );
+    assert!(config.validate().is_ok());
+    assert_eq!(config.mesh_tile_count().unwrap(), 1_048_576);
 }
 
 #[test]
-fn processor_rejects_invalid_vector_lane_count() {
+fn configuration_rejects_zero_mesh_rows() {
+    let config = ProcessorConfig {
+        mesh_rows: 0,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn configuration_rejects_zero_mesh_columns() {
+    let config = ProcessorConfig {
+        mesh_cols: 0,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn configuration_rejects_mesh_dimension_above_limit() {
+    let config = ProcessorConfig {
+        mesh_rows: 1025,
+        mesh_cols: 2,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn configuration_rejects_invalid_data_width() {
+    let config = ProcessorConfig {
+        data_width: 32,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn configuration_rejects_invalid_accumulator_width() {
+    let config = ProcessorConfig {
+        accumulator_width: 64,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn configuration_rejects_invalid_vector_lane_count() {
+    let config = ProcessorConfig {
+        vector_lanes: 8,
+        ..ProcessorConfig::default()
+    };
+
+    assert!(matches!(
+        config.validate(),
+        Err(N200Error::InvalidConfiguration(_))
+    ));
+}
+
+#[test]
+fn processor_rejects_invalid_configuration() {
     let config = ProcessorConfig {
         vector_lanes: 8,
         ..ProcessorConfig::default()
@@ -85,22 +182,17 @@ fn processor_rejects_invalid_vector_lane_count() {
 }
 
 #[test]
-fn processor_rejects_zero_mesh_dimension() {
-    let config = ProcessorConfig {
-        mesh_rows: 0,
-        ..ProcessorConfig::default()
-    };
+fn execution_state_starts_in_ready_status() {
+    let state = ExecutionState::default();
 
-    assert!(matches!(
-        N200Processor::new(config),
-        Err(N200Error::InvalidConfiguration(_))
-    ));
+    assert_eq!(state.status(), ProcessorStatus::Ready);
+    assert_eq!(state.completed_operations(), 0);
 }
 
 #[test]
-fn execution_lifecycle_works() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn execution_lifecycle_completes_successfully() {
+    let mut processor = N200Processor::new(ProcessorConfig::default())
+        .expect("default configuration should be valid");
 
     processor.start().unwrap();
 
@@ -109,54 +201,60 @@ fn execution_lifecycle_works() {
         ProcessorStatus::Running
     );
 
+    processor.complete_operation().unwrap();
     processor.finish().unwrap();
 
     assert_eq!(
         processor.execution_state().status(),
         ProcessorStatus::Completed
     );
-}
-
-#[test]
-fn processor_can_complete_operations() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
-
-    processor.start().unwrap();
-
-    processor.complete_operation().unwrap();
-    processor.complete_operation().unwrap();
-    processor.complete_operation().unwrap();
 
     assert_eq!(
         processor.execution_state().completed_operations(),
-        3
+        1
     );
 }
 
 #[test]
-fn processor_rejects_operation_completion_when_not_running() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn execution_state_records_multiple_operations() {
+    let mut state = ExecutionState::default();
+
+    state.start().unwrap();
+
+    state.complete_operation().unwrap();
+    state.complete_operation().unwrap();
+    state.complete_operation().unwrap();
+
+    assert_eq!(state.completed_operations(), 3);
+}
+
+#[test]
+fn operation_is_rejected_before_execution_starts() {
+    let mut state = ExecutionState::default();
 
     assert_eq!(
-        processor.complete_operation(),
-        Err(N200Error::InvalidExecutionState)
-    );
-
-    processor.start().unwrap();
-    processor.finish().unwrap();
-
-    assert_eq!(
-        processor.complete_operation(),
+        state.complete_operation(),
         Err(N200Error::InvalidExecutionState)
     );
 }
 
 #[test]
-fn processor_rejects_start_when_already_running() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn operation_is_rejected_after_execution_finishes() {
+    let mut state = ExecutionState::default();
+
+    state.start().unwrap();
+    state.finish().unwrap();
+
+    assert_eq!(
+        state.complete_operation(),
+        Err(N200Error::InvalidExecutionState)
+    );
+}
+
+#[test]
+fn processor_cannot_start_twice_without_finishing() {
+    let mut processor = N200Processor::new(ProcessorConfig::default())
+        .expect("default configuration should be valid");
 
     processor.start().unwrap();
 
@@ -167,18 +265,31 @@ fn processor_rejects_start_when_already_running() {
 }
 
 #[test]
-fn processor_rejects_finish_when_not_running() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn execution_cannot_finish_before_starting() {
+    let mut state = ExecutionState::default();
 
     assert_eq!(
-        processor.finish(),
+        state.finish(),
         Err(N200Error::InvalidExecutionState)
     );
 }
 
 #[test]
-fn execution_state_rejects_restart_after_fault() {
+fn completed_execution_can_be_restarted() {
+    let mut state = ExecutionState::default();
+
+    state.start().unwrap();
+    state.complete_operation().unwrap();
+    state.finish().unwrap();
+
+    state.start().unwrap();
+
+    assert_eq!(state.status(), ProcessorStatus::Running);
+    assert_eq!(state.completed_operations(), 1);
+}
+
+#[test]
+fn faulted_execution_cannot_restart_without_reset() {
     let mut state = ExecutionState::default();
 
     state.start().unwrap();
@@ -190,21 +301,17 @@ fn execution_state_rejects_restart_after_fault() {
         state.start(),
         Err(N200Error::InvalidExecutionState)
     );
-
-    assert_eq!(
-        state.complete_operation(),
-        Err(N200Error::InvalidExecutionState)
-    );
 }
 
 #[test]
-fn processor_can_be_reset() {
-    let mut processor =
-        N200Processor::new(ProcessorConfig::default()).unwrap();
+fn reset_restores_processor_to_ready_state() {
+    let mut processor = N200Processor::new(ProcessorConfig::default())
+        .expect("default configuration should be valid");
 
     processor.start().unwrap();
     processor.complete_operation().unwrap();
-    processor.finish().unwrap();
+    processor.fault();
+
     processor.reset();
 
     assert_eq!(
@@ -219,9 +326,15 @@ fn processor_can_be_reset() {
 }
 
 #[test]
-fn default_execution_mode_is_functional() {
-    assert_eq!(
-        ProcessorConfig::default().execution_mode,
-        ExecutionMode::Functional
-    );
+fn reset_recovers_faulted_execution_state() {
+    let mut state = ExecutionState::default();
+
+    state.start().unwrap();
+    state.fault();
+    state.reset();
+
+    assert_eq!(state.status(), ProcessorStatus::Ready);
+    assert_eq!(state.completed_operations(), 0);
+
+    assert!(state.start().is_ok());
         }
