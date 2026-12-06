@@ -844,6 +844,64 @@ module tb_n200_3d_router_v2_4x4x4;
 
         $display("Non-local routes:         %0d", pair_tests);
 
-        $display("Local routes:             %0d", local_tests);
+        
+            $display(
+                "Backpressure tests:       %0d",
+                backpressure_tests
+            );
 
-        $display("Backpressure tests:       %0d", backpressure_te
+            $display(
+                "Simultaneous transfer tests: %0d",
+                simultaneous_tests
+            );
+
+            $display("");
+
+            // ------------------------------------------------
+            // FINAL PASS/FAIL CHECK
+            // ------------------------------------------------
+
+            if (
+                pair_tests != 4032 ||
+                local_tests != 64 ||
+                backpressure_tests != 1 ||
+                simultaneous_tests != 1
+            ) begin
+
+                $fatal(
+                    1,
+                    "FAIL: N200 3D ROUTER V2 4X4X4 VERIFICATION"
+                );
+
+            end
+
+            $display("==============================================");
+
+            $display(
+                "ALL N200 3D ROUTER V2 4X4X4 TESTS PASSED"
+            );
+
+            $display("==============================================");
+
+            $finish;
+
+        end
+
+    // --------------------------------------------------------
+    // GLOBAL SIMULATION TIMEOUT
+    // --------------------------------------------------------
+
+    initial begin
+
+        #2000000;
+
+        $fatal(
+            1,
+            "FAIL: GLOBAL SIMULATION TIMEOUT"
+        );
+
+    end
+
+                endmodule
+                
+    
