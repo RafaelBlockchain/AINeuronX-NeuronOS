@@ -831,4 +831,92 @@ module tb_n200_3d_router_v2;
 
             // Consume both packets.
 
- 
+            @(negedge clk);
+
+            sink_ready[1] = 1'b1;
+            sink_ready[6] = 1'b1;
+
+            @(posedge clk);
+
+            @(negedge clk);
+
+            sink_ready[1] = 1'b0;
+            sink_ready[6] = 1'b0;
+
+            simultaneous_tests = 1;
+
+        end
+
+        $display("PASS: Two independent transfers completed");
+
+        // ----------------------------------------------------
+        // FINAL VERIFICATION SUMMARY
+        // ----------------------------------------------------
+
+        $display("");
+
+        $display("==========================================");
+
+        $display(" N200 3D ROUTER V2 VERIFICATION SUMMARY");
+
+        $display("==========================================");
+
+        $display("Network:              2 x 2 x 2");
+
+        $display("Total routers:        %0d", ROUTERS);
+
+        $display("Non-local routes:     %0d", pair_tests);
+
+        $display("Local routes:         %0d", local_tests);
+
+        $display("Backpressure tests:   %0d", backpressure_tests);
+
+        $display("Arbitration tests:    %0d", arbitration_tests);
+
+        $display("Simultaneous tests:   %0d", simultaneous_tests);
+
+        $display("------------------------------------------");
+
+        if (pair_tests != 56)
+            $fatal(1, "FAIL: NON-LOCAL ROUTE COUNT");
+
+        if (local_tests != 8)
+            $fatal(1, "FAIL: LOCAL ROUTE COUNT");
+
+        if (backpressure_tests != 1)
+            $fatal(1, "FAIL: BACKPRESSURE TEST COUNT");
+
+        if (arbitration_tests != 1)
+            $fatal(1, "FAIL: ARBITRATION TEST COUNT");
+
+        if (simultaneous_tests != 1)
+            $fatal(1, "FAIL: SIMULTANEOUS TEST COUNT");
+
+        $display("");
+
+        $display("ALL N200 3D ROUTER V2 TESTS PASSED");
+
+        $display("");
+
+        $finish;
+
+    end
+
+    // --------------------------------------------------------
+    // GLOBAL SIMULATION TIMEOUT
+    // --------------------------------------------------------
+
+    initial begin
+
+        #200000;
+
+        $fatal(
+            1,
+            "FAIL: N200 3D ROUTER V2 SIMULATION TIMEOUT"
+        );
+
+    end
+
+endmodule
+
+    
