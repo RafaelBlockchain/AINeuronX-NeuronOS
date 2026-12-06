@@ -1,0 +1,16 @@
+
+[package]
+name = "n200-virtual-engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "AINeuronX N200 Virtual Processor Runtime"
+license = "UNLICENSED"
+
+[lib]
+name = "n200_virtual_engine"
+path = "src/lib.rs"
+
+[dependencies]
+
+[dev-dependencies]
