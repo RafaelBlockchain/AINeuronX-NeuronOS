@@ -1,4 +1,3 @@
-
 use crate::error::{N200Error, N200Result};
 
 /// Current lifecycle status of one N200 Virtual processor instance.
