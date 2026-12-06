@@ -103,39 +103,22 @@ impl N200Processor {
     }
 
     /// Executes signed 32-bit scalar multiply-accumulate.
-    pub fn execute_mac_i16(
-        &mut self,
-        accumulator: i32,
-        lhs: i16,
-        rhs: i16,
-    ) -> N200Result<i32> {
+    pub fn execute_mac_i16(&mut self, accumulator: i32, lhs: i16, rhs: i16) -> N200Result<i32> {
         self.execute_operation(|engine| engine.mac_i16(accumulator, lhs, rhs))
     }
 
     /// Executes four-lane signed 16-bit vector addition.
-    pub fn execute_vector_add_i16(
-        &mut self,
-        lhs: [i16; 4],
-        rhs: [i16; 4],
-    ) -> N200Result<[i16; 4]> {
+    pub fn execute_vector_add_i16(&mut self, lhs: [i16; 4], rhs: [i16; 4]) -> N200Result<[i16; 4]> {
         self.execute_operation(|engine| engine.vector_add_i16(lhs, rhs))
     }
 
     /// Executes four-lane signed 16-bit vector subtraction.
-    pub fn execute_vector_sub_i16(
-        &mut self,
-        lhs: [i16; 4],
-        rhs: [i16; 4],
-    ) -> N200Result<[i16; 4]> {
+    pub fn execute_vector_sub_i16(&mut self, lhs: [i16; 4], rhs: [i16; 4]) -> N200Result<[i16; 4]> {
         self.execute_operation(|engine| engine.vector_sub_i16(lhs, rhs))
     }
 
     /// Executes four-lane signed 16-bit vector multiplication.
-    pub fn execute_vector_mul_i16(
-        &mut self,
-        lhs: [i16; 4],
-        rhs: [i16; 4],
-    ) -> N200Result<[i16; 4]> {
+    pub fn execute_vector_mul_i16(&mut self, lhs: [i16; 4], rhs: [i16; 4]) -> N200Result<[i16; 4]> {
         self.execute_operation(|engine| engine.vector_mul_i16(lhs, rhs))
     }
 
@@ -147,5 +130,5 @@ impl N200Processor {
         rhs: [i16; 4],
     ) -> N200Result<[i32; 4]> {
         self.execute_operation(|engine| engine.vector_mac_i16(accumulator, lhs, rhs))
-    } 
+    }
 }
