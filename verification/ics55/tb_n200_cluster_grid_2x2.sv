@@ -667,4 +667,79 @@ module tb_n200_cluster_grid_2x2;
     endtask
 
     // =====================================================
+    // MAIN TEST SEQUENCE
+    // =====================================================
+
+    initial begin
+
+        rst_n = 1'b0;
+
+        a_west_valid = {GRID_WIDTH{1'b0}};
+        a_west_data  = {GRID_DATA_WIDTH{1'b0}};
+
+        b_north_valid = {GRID_WIDTH{1'b0}};
+        b_north_data  = {GRID_DATA_WIDTH{1'b0}};
+
+        a_east_ready = {GRID_WIDTH{1'b0}};
+        b_south_ready = {GRID_WIDTH{1'b0}};
+
+        result_00_ready = {TILE_COUNT{1'b0}};
+        result_10_ready = {TILE_COUNT{1'b0}};
+        result_01_ready = {TILE_COUNT{1'b0}};
+        result_11_ready = {TILE_COUNT{1'b0}};
+
+        transaction_count = 0;
+
+        // Initial reset.
+        repeat (5) @(posedge clk);
+
+        @(negedge clk);
+        rst_n = 1'b1;
+
+        $display("");
+        $display("========================================");
+        $display("AINeuronX N200 CLUSTER GRID 2x2");
+        $display("ARRAY SIZE: 32x32 PER CLUSTER");
+        $display("TOTAL CLUSTERS: 4");
+        $display("TOTAL TILES: 4096");
+        $display("VECTOR LANES: 4");
+        $display("========================================");
+
+        // Eight consecutive transactions without reset.
+        for (transaction_count = 0;
+             transaction_count < 8;
+             transaction_count = transaction_count + 1) begin
+
+            run_transaction(transaction_count);
+
+        end
+
+        $display("");
+        $display("========================================");
+        $display("ALL TESTS PASSED");
+        $display("TRANSACTIONS: 8");
+        $display("VERIFIED RESULTS: 32768");
+        $display("CLUSTERS: 4");
+        $display("TILES PER CLUSTER: 1024");
+        $display("========================================");
+
+        $finish;
+
+    end
+
+    // =====================================================
+    // GLOBAL WATCHDOG
+    // =====================================================
+
+    initial begin
+
+        #100000000;
+
+        $fatal(1, "GLOBAL WATCHDOG TIMEOUT");
+
+    end
+
+endmodule
+
+    // =====================================================
     
