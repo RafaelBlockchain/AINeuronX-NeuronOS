@@ -75,9 +75,7 @@ impl N200ComputeEngine {
         lhs: [i16; N200_VECTOR_LANES],
         rhs: [i16; N200_VECTOR_LANES],
     ) -> [i32; N200_VECTOR_LANES] {
-        std::array::from_fn(|lane| {
-            self.mac_i16(accumulator[lane], lhs[lane], rhs[lane])
-        })
+        std::array::from_fn(|lane| self.mac_i16(accumulator[lane], lhs[lane], rhs[lane]))
     }
 }
 
@@ -131,30 +129,21 @@ mod tests {
 
     #[test]
     fn vector_addition_processes_four_lanes() {
-        let result = engine().vector_add_i16(
-            [10, 20, 30, 40],
-            [5, 10, 15, 20],
-        );
+        let result = engine().vector_add_i16([10, 20, 30, 40], [5, 10, 15, 20]);
 
         assert_eq!(result, [15, 30, 45, 60]);
     }
 
     #[test]
     fn vector_subtraction_processes_four_lanes() {
-        let result = engine().vector_sub_i16(
-            [10, 20, 30, 40],
-            [5, 10, 15, 20],
-        );
+        let result = engine().vector_sub_i16([10, 20, 30, 40], [5, 10, 15, 20]);
 
         assert_eq!(result, [5, 10, 15, 20]);
     }
 
     #[test]
     fn vector_multiplication_processes_four_lanes() {
-        let result = engine().vector_mul_i16(
-            [2, 3, 4, 5],
-            [10, 20, 30, 40],
-        );
+        let result = engine().vector_mul_i16([2, 3, 4, 5], [10, 20, 30, 40]);
 
         assert_eq!(result, [20, 60, 120, 200]);
     }
@@ -172,10 +161,8 @@ mod tests {
 
     #[test]
     fn vector_operations_wrap_independently_per_lane() {
-        let result = engine().vector_add_i16(
-            [i16::MAX, 10, i16::MIN, 100],
-            [1, 20, -1, 200],
-        );
+        let result =
+            engine().vector_add_i16([i16::MAX, 10, i16::MIN, 100], [1, 20, -1, 200]);
 
         assert_eq!(result, [i16::MIN, 30, i16::MAX, 300]);
     }
