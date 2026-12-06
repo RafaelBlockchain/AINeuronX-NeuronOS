@@ -2,16 +2,20 @@
 
 //! AINeuronX N200 Virtual Runtime.
 //!
-//! This crate provides the foundational runtime structures for configuring
-//! and managing N200 Virtual processor instances.
+//! This crate provides the foundational runtime structures and
+//! functional arithmetic engine for N200 Virtual processor instances.
 //!
-//! Arithmetic execution, matrix computation, multi-instance orchestration,
-//! licensing, and deployment are separate implementation stages.
+//! Matrix computation, systolic execution, cycle-accurate simulation,
+//! multi-instance orchestration, licensing, and deployment are
+//! separate implementation stages.
 
+pub mod compute_engine;
 pub mod config;
 pub mod error;
 pub mod execution_state;
 pub mod processor;
+
+pub use compute_engine::N200ComputeEngine;
 
 pub use config::{
     ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION,
@@ -48,5 +52,13 @@ mod tests {
         assert_eq!(N200_VECTOR_LANES, 4);
         assert_eq!(N200_MAX_MESH_DIMENSION, 1024);
         assert_eq!(N200_MAX_MESH_TILES, 1_048_576);
+    }
+
+    #[test]
+    fn compute_engine_is_available() {
+        let engine = N200ComputeEngine::new();
+
+        assert_eq!(engine.add_i16(15, 5), 20);
+        assert_eq!(engine.mul_i16(50, -24), -1200);
     }
 }
