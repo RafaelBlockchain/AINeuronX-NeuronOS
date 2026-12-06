@@ -263,5 +263,5 @@ AINeuronX
 
 Beyond Traditional Computing.
 
-Intelligence is not an application. It is the foundation of the architectures.
-END OF DOCUMENT
+Intelligence is not an application. It is the foundation of the architecture.
+
