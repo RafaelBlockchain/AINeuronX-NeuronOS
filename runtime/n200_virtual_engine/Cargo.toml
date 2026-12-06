@@ -6,6 +6,7 @@ edition = "2021"
 rust-version = "1.75"
 description = "AINeuronX N200 Virtual Processor Runtime"
 license = "UNLICENSED"
+publish = false
 
 [lib]
 name = "n200_virtual_engine"
