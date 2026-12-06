@@ -1,18 +1,42 @@
 
 use crate::error::{N200Error, N200Result};
 
+/// N200 architectural data width in bits.
 pub const N200_DATA_WIDTH: u32 = 16;
+
+/// N200 architectural accumulator width in bits.
 pub const N200_ACC_WIDTH: u32 = 32;
+
+/// Number of vector lanes in the N200 architecture.
 pub const N200_VECTOR_LANES: usize = 4;
+
+/// Maximum supported logical mesh dimension per axis.
 pub const N200_MAX_MESH_DIMENSION: usize = 1024;
 
+/// Maximum number of logical mesh tiles.
+pub const N200_MAX_MESH_TILES: usize =
+    N200_MAX_MESH_DIMENSION * N200_MAX_MESH_DIMENSION;
+
+/// Selects the intended execution behavior of an N200 instance.
+///
+/// These modes define configuration choices. They do not, by themselves,
+/// guarantee cycle-accurate simulation or scalable parallel execution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExecutionMode {
+    /// Functional execution mode.
     Functional,
+
+    /// Reserved for cycle-aware execution capabilities.
     CycleAware,
+
+    /// Reserved for scalable virtual execution capabilities.
     ScalableVirtual,
 }
 
+/// Configuration for one N200 Virtual processor instance.
+///
+/// Mesh dimensions describe the logical compute topology.
+/// They do not imply that all tiles are physically allocated in memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessorConfig {
     pub data_width: u32,
@@ -37,6 +61,7 @@ impl Default for ProcessorConfig {
 }
 
 impl ProcessorConfig {
+    /// Validates the configuration against N200 architectural limits.
     pub fn validate(&self) -> N200Result<()> {
         if self.data_width != N200_DATA_WIDTH {
             return Err(N200Error::InvalidConfiguration(
@@ -70,14 +95,21 @@ impl ProcessorConfig {
             ));
         }
 
-        self.mesh_tile_count()?;
+        let tile_count = self.mesh_tile_count()?;
+
+        if tile_count > N200_MAX_MESH_TILES {
+            return Err(N200Error::ResourceLimitExceeded);
+        }
 
         Ok(())
     }
 
+    /// Returns the number of logical tiles in the configured mesh.
+    ///
+    /// Uses checked multiplication to prevent integer overflow.
     pub fn mesh_tile_count(&self) -> N200Result<usize> {
         self.mesh_rows
             .checked_mul(self.mesh_cols)
             .ok_or(N200Error::ResourceLimitExceeded)
     }
-}
+    }
