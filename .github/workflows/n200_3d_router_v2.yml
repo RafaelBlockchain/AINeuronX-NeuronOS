@@ -1,0 +1,79 @@
+
+name: AINeuronX N200 3D Router V2 Verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/3d/AINeuronX_N200_3D_ROUTER.sv"
+      - "verification/3d/tb_n200_3d_router_v2.sv"
+      - ".github/workflows/n200_3d_router_v2.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/3d/AINeuronX_N200_3D_ROUTER.sv"
+      - "verification/3d/tb_n200_3d_router_v2.sv"
+      - ".github/workflows/n200_3d_router_v2.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  n200-3d-router-v2:
+    name: Simulate 2x2x2 Router Network
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Display simulator version
+        run: |
+          iverilog -V
+          vvp -V
+
+      - name: Create build directory
+        run: mkdir -p build/n200_3d
+
+      - name: Compile N200 3D Router V2
+        run: |
+          iverilog \
+            -g2012 \
+            -Wall \
+            -s tb_n200_3d_router_v2 \
+            -o build/n200_3d/router_v2_sim \
+            src/3d/AINeuronX_N200_3D_ROUTER.sv \
+            verification/3d/tb_n200_3d_router_v2.sv
+
+      - name: Run 2x2x2 network simulation
+        run: |
+          set -o pipefail
+          vvp build/n200_3d/router_v2_sim \
+            | tee build/n200_3d/router_v2.log
+
+      - name: Verify simulation result
+        run: |
+          grep -q "ALL N200 3D ROUTER V2 TESTS PASSED" \
+            build/n200_3d/router_v2.log
+
+          echo "N200 3D ROUTER V2 VERIFICATION SUCCESSFUL"
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-3d-router-v2-simulation-log
+          path: build/n200_3d/
+          if-no-files-found: warn
+          
