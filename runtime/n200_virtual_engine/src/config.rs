@@ -14,8 +14,7 @@ pub const N200_VECTOR_LANES: usize = 4;
 pub const N200_MAX_MESH_DIMENSION: usize = 1024;
 
 /// Maximum number of logical mesh tiles.
-pub const N200_MAX_MESH_TILES: usize =
-    N200_MAX_MESH_DIMENSION * N200_MAX_MESH_DIMENSION;
+pub const N200_MAX_MESH_TILES: usize = N200_MAX_MESH_DIMENSION * N200_MAX_MESH_DIMENSION;
 
 /// Selects the intended execution behavior of an N200 instance.
 ///
@@ -87,9 +86,7 @@ impl ProcessorConfig {
             ));
         }
 
-        if self.mesh_rows > N200_MAX_MESH_DIMENSION
-            || self.mesh_cols > N200_MAX_MESH_DIMENSION
-        {
+        if self.mesh_rows > N200_MAX_MESH_DIMENSION || self.mesh_cols > N200_MAX_MESH_DIMENSION {
             return Err(N200Error::InvalidConfiguration(
                 "Mesh dimensions exceed the N200 architectural limit".into(),
             ));
@@ -112,4 +109,4 @@ impl ProcessorConfig {
             .checked_mul(self.mesh_cols)
             .ok_or(N200Error::ResourceLimitExceeded)
     }
-    }
+            }
