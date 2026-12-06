@@ -1,15 +1,7 @@
 
 use n200_virtual_engine::{
-    ExecutionMode,
-    ExecutionState,
-    N200Error,
-    N200Processor,
-    ProcessorConfig,
-    ProcessorStatus,
-    N200_ACC_WIDTH,
-    N200_DATA_WIDTH,
-    N200_MAX_MESH_DIMENSION,
-    N200_MAX_MESH_TILES,
+    ExecutionMode, ExecutionState, N200Error, N200Processor, ProcessorConfig, ProcessorStatus,
+    N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION, N200_MAX_MESH_TILES,
     N200_VECTOR_LANES,
 };
 
@@ -46,15 +38,8 @@ fn processor_initializes_in_ready_state() {
     let processor = N200Processor::new(ProcessorConfig::default())
         .expect("default configuration should be valid");
 
-    assert_eq!(
-        processor.execution_state().status(),
-        ProcessorStatus::Ready
-    );
-
-    assert_eq!(
-        processor.execution_state().completed_operations(),
-        0
-    );
+    assert_eq!(processor.execution_state().status(), ProcessorStatus::Ready);
+    assert_eq!(processor.execution_state().completed_operations(), 0);
 }
 
 #[test]
@@ -209,10 +194,7 @@ fn execution_lifecycle_completes_successfully() {
         ProcessorStatus::Completed
     );
 
-    assert_eq!(
-        processor.execution_state().completed_operations(),
-        1
-    );
+    assert_eq!(processor.execution_state().completed_operations(), 1);
 }
 
 #[test]
@@ -258,20 +240,14 @@ fn processor_cannot_start_twice_without_finishing() {
 
     processor.start().unwrap();
 
-    assert_eq!(
-        processor.start(),
-        Err(N200Error::InvalidExecutionState)
-    );
+    assert_eq!(processor.start(), Err(N200Error::InvalidExecutionState));
 }
 
 #[test]
 fn execution_cannot_finish_before_starting() {
     let mut state = ExecutionState::default();
 
-    assert_eq!(
-        state.finish(),
-        Err(N200Error::InvalidExecutionState)
-    );
+    assert_eq!(state.finish(), Err(N200Error::InvalidExecutionState));
 }
 
 #[test]
@@ -296,11 +272,7 @@ fn faulted_execution_cannot_restart_without_reset() {
     state.fault();
 
     assert_eq!(state.status(), ProcessorStatus::Faulted);
-
-    assert_eq!(
-        state.start(),
-        Err(N200Error::InvalidExecutionState)
-    );
+    assert_eq!(state.start(), Err(N200Error::InvalidExecutionState));
 }
 
 #[test]
@@ -314,15 +286,8 @@ fn reset_restores_processor_to_ready_state() {
 
     processor.reset();
 
-    assert_eq!(
-        processor.execution_state().status(),
-        ProcessorStatus::Ready
-    );
-
-    assert_eq!(
-        processor.execution_state().completed_operations(),
-        0
-    );
+    assert_eq!(processor.execution_state().status(), ProcessorStatus::Ready);
+    assert_eq!(processor.execution_state().completed_operations(), 0);
 }
 
 #[test]
