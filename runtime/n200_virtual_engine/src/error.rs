@@ -1,14 +1,23 @@
 
 use std::fmt;
 
+/// Errors returned by the AINeuronX N200 Virtual Runtime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum N200Error {
+    /// The supplied processor configuration is invalid.
     InvalidConfiguration(String),
+
+    /// An operation is not valid in the current execution state.
     InvalidExecutionState,
+
+    /// A configured or requested resource exceeds supported limits.
     ResourceLimitExceeded,
+
+    /// An execution operation failed.
     ExecutionFailure(String),
 }
 
+/// Result type used throughout the N200 Virtual Runtime.
 pub type N200Result<T> = Result<T, N200Error>;
 
 impl fmt::Display for N200Error {
