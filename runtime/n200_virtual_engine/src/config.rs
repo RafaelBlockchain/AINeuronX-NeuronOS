@@ -1,4 +1,3 @@
-
 use crate::error::{N200Error, N200Result};
 
 /// N200 architectural data width in bits.
@@ -109,4 +108,4 @@ impl ProcessorConfig {
             .checked_mul(self.mesh_cols)
             .ok_or(N200Error::ResourceLimitExceeded)
     }
-            }
+}
