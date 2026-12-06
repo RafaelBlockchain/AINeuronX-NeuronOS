@@ -1,0 +1,90 @@
+
+name: N200 Cluster Grid 8x8 Simulation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/AINeuronX_N200_CORE.SV'
+      - 'src/tiles/AINeuronX_TILE_XY.sv'
+      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+      - 'src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv'
+      - 'verification/ics55/tb_n200_cluster_grid_8x8.sv'
+      - '.github/workflows/n200_cluster_grid_8x8.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: Simulate 8x8 Cluster Grid
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Create build directory
+        run: mkdir -p build
+
+      - name: Compile N200 Cluster Grid 8x8
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_cluster_grid_8x8 \
+            -o build/cluster_grid_8x8_test \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+            src/array/AINeuronX_N200_CLUSTER_GRID_MXN.sv \
+            verification/ics55/tb_n200_cluster_grid_8x8.sv
+
+      - name: Run simulation
+        run: |
+          set -o pipefail
+          vvp build/cluster_grid_8x8_test | tee build/cluster_grid_8x8.log
+
+      - name: Verify simulation results
+        run: |
+          set -e
+
+          grep -q "ALL TESTS PASSED" build/cluster_grid_8x8.log
+          grep -q "GRID:.*8 x 8" build/cluster_grid_8x8.log
+          grep -q "CLUSTERS:.*64" build/cluster_grid_8x8.log
+          grep -q "TOTAL TILES:.*65536" build/cluster_grid_8x8.log
+          grep -q "VERIFIED RESULTS:.*65536" build/cluster_grid_8x8.log
+          grep -q "VERIFIED LANES:.*262144" build/cluster_grid_8x8.log
+          grep -q "A CHANNELS VERIFIED:.*256" build/cluster_grid_8x8.log
+          grep -q "B CHANNELS VERIFIED:.*256" build/cluster_grid_8x8.log
+          grep -q "BACKPRESSURE:.*PASS" build/cluster_grid_8x8.log
+          grep -q "OUTPUT RECOVERY:.*PASS" build/cluster_grid_8x8.log
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-cluster-grid-8x8-simulation-log
+          path: build/cluster_grid_8x8.log
+          if-no-files-found: ignore
+
+      - name: Final verification summary
+        if: success()
+        run: |
+          echo "=========================================="
+          echo "N200 CLUSTER GRID 8x8: ALL TESTS PASSED"
+          echo "Clusters: 64"
+          echo "Tiles per cluster: 1024"
+          echo "Total tiles: 65536"
+          echo "Verified vector lanes: 262144"
+          echo "A/B propagation: PASS"
+          echo "Backpressure: PASS"
+          echo "Output recovery: PASS"
+          echo "=========================================="
+          
