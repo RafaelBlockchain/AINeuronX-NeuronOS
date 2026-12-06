@@ -2,36 +2,41 @@
 `timescale 1ns/1ps
 
 // ============================================================
-// AINeuronX N200 3D ROUTER
+// AINeuronX N200 3D ROUTER V2
 // ============================================================
-// 26-neighbor 3D routing architecture.
+// Architecture:
+//   - 26 directional ports + 1 local port
+//   - Deterministic XYZ dimension-order routing
+//   - Configurable neighbor connectivity
+//   - One-entry input buffers
+//   - Independent round-robin output arbitration
+//   - Valid/ready flow control
+//   - Backpressure support
 //
-// Ports:
-//   0  = +X
-//   1  = -X
-//   2  = +Y
-//   3  = -Y
-//   4  = +Z
-//   5  = -Z
+// Routing policy:
+//   X dimension first
+//   Y dimension second
+//   Z dimension third
 //
-//   6..17  = 12 edge directions
-//   18..25 = 8 corner directions
-//   26     = LOCAL
+// Physical face ports:
+//   0 = +X
+//   1 = -X
+//   2 = +Y
+//   3 = -Y
+//   4 = +Z
+//   5 = -Z
+//
+// Reserved diagonal ports:
+//   6..25
+//
+//   Diagonal links are retained in the interface but are
+//   not selected by the XYZ routing algorithm.
+//
+// Port 26:
+//   LOCAL
 //
 // Packet format:
 //   { DEST_X, DEST_Y, DEST_Z, PAYLOAD }
-//
-// Default payload:
-//   DATA_WIDTH * VECTOR_LANES = 64 bits
-//
-// Flow control:
-//   valid / ready
-//
-// Buffering:
-//   One packet per input port
-//
-// Arbitration:
-//   Independent round-robin per output port
 //
 // ============================================================
 
@@ -42,7 +47,15 @@ module AINeuronX_N200_3D_ROUTER #(
 
     parameter int TILE_X = 0,
     parameter int TILE_Y = 0,
-    parameter int TILE_Z = 0
+    parameter int TILE_Z = 0,
+
+    // Bit mapping:
+    // 0 +X, 1 -X, 2 +Y, 3 -Y, 4 +Z, 5 -Z
+    // 6..25 reserved for diagonal directions.
+    //
+    // Default enables all 26 directional ports.
+    // Boundary routers must override this mask.
+    parameter logic [25:0] NEIGHBOR_MASK = 26'h03FFFFFF
 )(
     input logic clk,
     input logic rst_n,
@@ -54,7 +67,7 @@ module AINeuronX_N200_3D_ROUTER #(
     input  logic [26:0] in_valid,
     output logic [26:0] in_ready,
 
-    input  logic [
+    input logic [
         26:0
     ][
         (3*COORD_WIDTH + DATA_WIDTH*VECTOR_LANES)-1:0
@@ -72,7 +85,6 @@ module AINeuronX_N200_3D_ROUTER #(
     ][
         (3*COORD_WIDTH + DATA_WIDTH*VECTOR_LANES)-1:0
     ] out_data
-
 );
 
     // --------------------------------------------------------
@@ -86,8 +98,11 @@ module AINeuronX_N200_3D_ROUTER #(
         (3 * COORD_WIDTH) + PAYLOAD_WIDTH;
 
     localparam int PORTS = 27;
-
     localparam int LOCAL_PORT = 26;
+
+    localparam logic [COORD_WIDTH-1:0] LOCAL_X = TILE_X;
+    localparam logic [COORD_WIDTH-1:0] LOCAL_Y = TILE_Y;
+    localparam logic [COORD_WIDTH-1:0] LOCAL_Z = TILE_Z;
 
     // --------------------------------------------------------
     // INPUT BUFFERS
@@ -98,224 +113,131 @@ module AINeuronX_N200_3D_ROUTER #(
     logic [PORTS-1:0][PACKET_WIDTH-1:0]
         buffer_data;
 
-    logic [PORTS-1:0][4:0]
-        route_sel;
-
     // --------------------------------------------------------
-    // ARBITRATION
+    // ROUTING CONTROL
     // --------------------------------------------------------
 
-    logic [PORTS-1:0][4:0]
-        rr_pointer;
-
-    logic [PORTS-1:0]
-        buffer_pop;
-
-    logic [PORTS-1:0]
-        grant_valid;
-
-    logic [PORTS-1:0][4:0]
-        grant_input;
+    logic [PORTS-1:0][4:0] route_sel;
+    logic [PORTS-1:0] route_valid;
 
     // --------------------------------------------------------
-    // DESTINATION ROUTING FUNCTION
+    // ARBITRATION CONTROL
     // --------------------------------------------------------
 
-    function automatic integer route_index(
-        input integer dx,
-        input integer dy,
-        input integer dz
+    logic [PORTS-1:0][4:0] rr_pointer;
+
+    logic [PORTS-1:0] buffer_pop;
+
+    logic [PORTS-1:0] grant_valid;
+
+    logic [PORTS-1:0][4:0] grant_input;
+
+    integer candidate;
+    logic found;
+
+    // --------------------------------------------------------
+    // XYZ ROUTING FUNCTION
+    // --------------------------------------------------------
+    // Returns:
+    //   0..5  = face output
+    //   26    = local output
+    //
+    // Fixed dimension order guarantees that routes do not
+    // move backwards to an already completed dimension.
+    //
+    // This policy assumes a regular, non-wrapping mesh.
+    // --------------------------------------------------------
+
+    function automatic logic [4:0] route_xyz(
+        input logic [COORD_WIDTH-1:0] dest_x,
+        input logic [COORD_WIDTH-1:0] dest_y,
+        input logic [COORD_WIDTH-1:0] dest_z
     );
 
         begin
 
-            // LOCAL DESTINATION
+            if (dest_x > LOCAL_X)
+                route_xyz = 5'd0;
 
-            if ((dx == 0) &&
-                (dy == 0) &&
-                (dz == 0)) begin
+            else if (dest_x < LOCAL_X)
+                route_xyz = 5'd1;
 
-                route_index = LOCAL_PORT;
+            else if (dest_y > LOCAL_Y)
+                route_xyz = 5'd2;
 
-            end
+            else if (dest_y < LOCAL_Y)
+                route_xyz = 5'd3;
 
-            // CORNER ROUTING: 8 DIRECTIONS
+            else if (dest_z > LOCAL_Z)
+                route_xyz = 5'd4;
 
-            else if ((dx != 0) &&
-                     (dy != 0) &&
-                     (dz != 0)) begin
+            else if (dest_z < LOCAL_Z)
+                route_xyz = 5'd5;
 
-                case ({
-                    (dx > 0),
-                    (dy > 0),
-                    (dz > 0)
-                })
-
-                    3'b000: route_index = 25;
-                    3'b001: route_index = 24;
-                    3'b010: route_index = 23;
-                    3'b011: route_index = 22;
-                    3'b100: route_index = 21;
-                    3'b101: route_index = 20;
-                    3'b110: route_index = 19;
-                    3'b111: route_index = 18;
-
-                    default: route_index = LOCAL_PORT;
-
-                endcase
-
-            end
-
-            // EDGE ROUTING: X/Y
-
-            else if ((dx != 0) && (dy != 0)) begin
-
-                if ((dx > 0) && (dy > 0))
-                    route_index = 6;
-                else if ((dx > 0) && (dy < 0))
-                    route_index = 7;
-                else if ((dx < 0) && (dy > 0))
-                    route_index = 8;
-                else
-                    route_index = 9;
-
-            end
-
-            // EDGE ROUTING: X/Z
-
-            else if ((dx != 0) && (dz != 0)) begin
-
-                if ((dx > 0) && (dz > 0))
-                    route_index = 10;
-                else if ((dx > 0) && (dz < 0))
-                    route_index = 11;
-                else if ((dx < 0) && (dz > 0))
-                    route_index = 12;
-                else
-                    route_index = 13;
-
-            end
-
-            // EDGE ROUTING: Y/Z
-
-            else if ((dy != 0) && (dz != 0)) begin
-
-                if ((dy > 0) && (dz > 0))
-                    route_index = 14;
-                else if ((dy > 0) && (dz < 0))
-                    route_index = 15;
-                else if ((dy < 0) && (dz > 0))
-                    route_index = 16;
-                else
-                    route_index = 17;
-
-            end
-
-            // FACE ROUTING: X
-
-            else if (dx != 0) begin
-
-                route_index = (dx > 0) ? 0 : 1;
-
-            end
-
-            // FACE ROUTING: Y
-
-            else if (dy != 0) begin
-
-                route_index = (dy > 0) ? 2 : 3;
-
-            end
-
-            // FACE ROUTING: Z
-
-            else if (dz != 0) begin
-
-                route_index = (dz > 0) ? 4 : 5;
-
-            end
-
-            else begin
-
-                route_index = LOCAL_PORT;
-
-            end
+            else
+                route_xyz = 5'd26;
 
         end
 
     endfunction
 
     // --------------------------------------------------------
-    // ROUTING AND OUTPUT ARBITRATION
+    // COMBINATIONAL ROUTING AND ARBITRATION
     // --------------------------------------------------------
-
-    integer dx;
-    integer dy;
-    integer dz;
-
-    integer candidate;
-
-    logic found;
 
     always_comb begin
 
-        // DEFAULT OUTPUTS
+        // DEFAULT VALUES
 
         out_valid = '0;
-        out_data  = '0;
+        out_data = '0;
 
-        in_ready  = '0;
+        in_ready = '0;
 
         buffer_pop = '0;
 
         grant_valid = '0;
         grant_input = '0;
 
+        route_sel = '0;
+        route_valid = '0;
+
         // ----------------------------------------------------
-        // CALCULATE ROUTE FOR EVERY BUFFERED INPUT
+        // DESTINATION EXTRACTION AND ROUTE CALCULATION
         // ----------------------------------------------------
 
         for (int i = 0; i < PORTS; i++) begin
 
-            dx = 0;
-            dy = 0;
-            dz = 0;
+            route_sel[i] = route_xyz(
+                buffer_data[i][PACKET_WIDTH-1 -: COORD_WIDTH],
 
-            if (buffer_data[i][PACKET_WIDTH-1 -: COORD_WIDTH]
-                > TILE_X)
-                dx = 1;
+                buffer_data[i][
+                    PACKET_WIDTH-COORD_WIDTH-1
+                    -: COORD_WIDTH
+                ],
 
+                buffer_data[i][
+                    PAYLOAD_WIDTH+COORD_WIDTH-1
+                    -: COORD_WIDTH
+                ]
+            );
+
+            // Local destination is always available.
+            if (route_sel[i] == LOCAL_PORT) begin
+
+                route_valid[i] = 1'b1;
+
+            end
+
+            // Directional output must exist.
             else if (
-                buffer_data[i][PACKET_WIDTH-1 -: COORD_WIDTH]
-                < TILE_X
-            )
-                dx = -1;
+                route_sel[i] < 6 &&
+                NEIGHBOR_MASK[route_sel[i]]
+            ) begin
 
-            if (
-                buffer_data[i][PACKET_WIDTH-COORD_WIDTH-1 -: COORD_WIDTH]
-                > TILE_Y
-            )
-                dy = 1;
+                route_valid[i] = 1'b1;
 
-            else if (
-                buffer_data[i][PACKET_WIDTH-COORD_WIDTH-1 -: COORD_WIDTH]
-                < TILE_Y
-            )
-                dy = -1;
-
-            if (
-                buffer_data[i][PAYLOAD_WIDTH+COORD_WIDTH-1 -: COORD_WIDTH]
-                > TILE_Z
-            )
-                dz = 1;
-
-            else if (
-                buffer_data[i][PAYLOAD_WIDTH+COORD_WIDTH-1 -: COORD_WIDTH]
-                < TILE_Z
-            )
-                dz = -1;
-
-            route_sel[i] = route_index(dx, dy, dz);
+            end
 
         end
 
@@ -327,19 +249,23 @@ module AINeuronX_N200_3D_ROUTER #(
 
             found = 1'b0;
 
-            for (int offset = 0;
-                 offset < PORTS;
-                 offset++) begin
+            for (
+                int offset = 0;
+                offset < PORTS;
+                offset++
+            ) begin
 
-                candidate =
-                    rr_pointer[o] + offset;
+                candidate = rr_pointer[o] + offset;
 
                 if (candidate >= PORTS)
                     candidate = candidate - PORTS;
 
-                if (!found &&
+                if (
+                    !found &&
                     buffer_valid[candidate] &&
-                    route_sel[candidate] == o) begin
+                    route_valid[candidate] &&
+                    route_sel[candidate] == o
+                ) begin
 
                     found = 1'b1;
 
@@ -349,8 +275,7 @@ module AINeuronX_N200_3D_ROUTER #(
 
                     out_valid[o] = 1'b1;
 
-                    out_data[o] =
-                        buffer_data[candidate];
+                    out_data[o] = buffer_data[candidate];
 
                 end
 
@@ -359,7 +284,7 @@ module AINeuronX_N200_3D_ROUTER #(
         end
 
         // ----------------------------------------------------
-        // BUFFER CONSUMPTION AND BACKPRESSURE
+        // BUFFER CONSUMPTION
         // ----------------------------------------------------
 
         for (int o = 0; o < PORTS; o++) begin
@@ -372,8 +297,9 @@ module AINeuronX_N200_3D_ROUTER #(
 
         end
 
-        // An occupied input buffer can accept a replacement
-        // in the same cycle in which its packet is consumed.
+        // ----------------------------------------------------
+        // INPUT BACKPRESSURE
+        // ----------------------------------------------------
 
         for (int i = 0; i < PORTS; i++) begin
 
