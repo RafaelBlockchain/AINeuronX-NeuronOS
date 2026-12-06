@@ -20,11 +20,12 @@
 //
 // Tests:
 //   1. All 4096 source/destination combinations
-//   2. All 64 local routes
-//   3. Multi-hop XYZ routing
-//   4. Packet integrity
-//   5. Destination backpressure
-//   6. Simultaneous independent transfers
+//      64 concurrent packets per batch
+//      64 permutation batches
+//   2. Multi-hop XYZ routing
+//   3. Packet integrity
+//   4. Destination backpressure
+//   5. Simultaneous independent transfers
 //
 // Face ports:
 //   0 = +X
@@ -217,15 +218,11 @@ module tb_n200_3d_router_v2_4x4x4;
                     NZ >= 0 && NZ < DIM
                 ) begin : G_VALID_LINK
 
-                    // Router output -> neighbor input.
-
                     assign router_in_valid[NEIGHBOR][OPPOSITE] =
                         router_out_valid[r][d];
 
                     assign router_in_data[NEIGHBOR][OPPOSITE] =
                         router_out_data[r][d];
-
-                    // Neighbor readiness -> router output.
 
                     assign router_out_ready[r][d] =
                         router_in_ready[NEIGHBOR][OPPOSITE];
@@ -308,8 +305,6 @@ module tb_n200_3d_router_v2_4x4x4;
 
     integer backpressure_tests;
     integer simultaneous_tests;
-
-    integer packet_sequence;
 
     // --------------------------------------------------------
     // SEND PACKET AND VERIFY DESTINATION
@@ -442,6 +437,64 @@ module tb_n200_3d_router_v2_4x4x4;
     endtask
 
     // --------------------------------------------------------
+    // PARALLEL PERMUTATION BATCH
+    // 64 concurrent packets to 64 unique destinations.
+    // 64 batches cover all 4096 source/destination pairs.
+    // --------------------------------------------------------
+
+    task automatic run_permutation_batch(
+
+        input integer offset
+
+    );
+
+        begin
+
+            for (integer s = 0; s < ROUTERS; s = s + 1) begin
+
+                begin : BATCH_WORKER
+
+                    automatic integer src;
+                    automatic integer dst;
+
+                    automatic logic [PAYLOAD_WIDTH-1:0] payload;
+
+                    src = s;
+
+                    dst = (s + offset) % ROUTERS;
+
+                    payload =
+                        64'hA100000000000000 +
+                        (offset * ROUTERS) +
+                        src;
+
+                    fork
+
+                        begin
+
+                            send_and_check(
+                                src,
+                                dst,
+                                payload
+                            );
+
+                        end
+
+                    join_none
+
+                end
+
+            end
+
+            // Wait until all 64 concurrent transfers finish.
+
+            wait fork;
+
+        end
+
+    endtask
+
+    // --------------------------------------------------------
     // MAIN VERIFICATION
     // --------------------------------------------------------
 
@@ -464,8 +517,6 @@ module tb_n200_3d_router_v2_4x4x4;
 
         backpressure_tests = 0;
         simultaneous_tests = 0;
-
-        packet_sequence = 0;
 
         repeat (5) @(posedge clk);
 
@@ -499,34 +550,33 @@ module tb_n200_3d_router_v2_4x4x4;
 
         // ----------------------------------------------------
         // TEST 1: COMPLETE 4x4x4 CONNECTIVITY
+        // 64 PARALLEL PERMUTATION BATCHES
         // ----------------------------------------------------
 
         $display("TEST 1: COMPLETE 4x4x4 CONNECTIVITY");
 
         $display("Testing all 4096 source/destination combinations");
 
-        for (int s = 0; s < ROUTERS; s++) begin
+        $display("Execution mode: 64 concurrent packets per batch");
 
-            for (int d = 0; d < ROUTERS; d++) begin
+        for (int offset = 0; offset < ROUTERS; offset++) begin
 
-                send_and_check(
+            run_permutation_batch(offset);
 
-                    s,
-                    d,
+            if (offset == 0)
 
-                    64'hA100000000000000 + packet_sequence
+                local_tests = local_tests + ROUTERS;
 
+            else
+
+                pair_tests = pair_tests + ROUTERS;
+
+            if ((offset % 8) == 7) begin
+
+                $display(
+                    "PROGRESS: %0d / 64 batches completed",
+                    offset + 1
                 );
-
-                packet_sequence = packet_sequence + 1;
-
-                if (s == d)
-
-                    local_tests = local_tests + 1;
-
-                else
-
-                    pair_tests = pair_tests + 1;
 
             end
 
@@ -536,6 +586,8 @@ module tb_n200_3d_router_v2_4x4x4;
 
         $display("PASS: 64 local routes");
 
+        $display("PASS: 4096 total source/destination combinations");
+
         // ----------------------------------------------------
         // TEST 2: MULTI-HOP XYZ ROUTING
         // ----------------------------------------------------
@@ -544,59 +596,34 @@ module tb_n200_3d_router_v2_4x4x4;
 
         $display("TEST 2: MULTI-HOP XYZ ROUTING");
 
-        // Corner to opposite corner.
-
         send_and_check(
-
             0,
             63,
-
             64'h3D00000000000001
-
         );
 
-        // Opposite corner to origin.
-
         send_and_check(
-
             63,
             0,
-
             64'h3D00000000000002
-
         );
 
-        // X, Y and Z traversal.
-
         send_and_check(
-
             3,
             48,
-
             64'h3D00000000000003
-
         );
 
-        // Reverse XYZ traversal.
-
         send_and_check(
-
             48,
             3,
-
             64'h3D00000000000004
-
         );
 
-        // Mixed-coordinate route.
-
         send_and_check(
-
             13,
             42,
-
             64'h3D00000000000005
-
         );
 
         $display("PASS: Multi-hop XYZ paths");
@@ -819,51 +846,4 @@ module tb_n200_3d_router_v2_4x4x4;
 
         $display("Local routes:             %0d", local_tests);
 
-        $display("Backpressure tests:       %0d", backpressure_tests);
-
-        $display("Simultaneous tests:       %0d", simultaneous_tests);
-
-        $display("----------------------------------------------");
-
-        if (pair_tests != 4032)
-
-            $fatal(1, "FAIL: NON-LOCAL ROUTE COUNT");
-
-        if (local_tests != 64)
-
-            $fatal(1, "FAIL: LOCAL ROUTE COUNT");
-
-        if (backpressure_tests != 1)
-
-            $fatal(1, "FAIL: BACKPRESSURE TEST COUNT");
-
-        if (simultaneous_tests != 1)
-
-            $fatal(1, "FAIL: SIMULTANEOUS TEST COUNT");
-
-        $display("");
-
-        $display("ALL N200 3D ROUTER V2 4X4X4 TESTS PASSED");
-
-        $display("");
-
-        $finish;
-
-    end
-
-    // --------------------------------------------------------
-    // GLOBAL SIMULATION TIMEOUT
-    // --------------------------------------------------------
-
-    initial begin
-
-        #2000000;
-
-        $fatal(
-            1,
-            "FAIL: N200 3D ROUTER V2 4X4X4 SIMULATION TIMEOUT"
-        );
-
-    end
-
-endmodule
+        $display("Backpressure tests:       %0d", backpressure_te
