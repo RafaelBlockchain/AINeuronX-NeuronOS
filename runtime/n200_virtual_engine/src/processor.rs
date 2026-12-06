@@ -31,6 +31,10 @@ impl N200Processor {
         self.execution_state.start()
     }
 
+    pub fn complete_operation(&mut self) -> N200Result<()> {
+        self.execution_state.complete_operation()
+    }
+
     pub fn finish(&mut self) -> N200Result<()> {
         self.execution_state.finish()
     }
@@ -42,4 +46,4 @@ impl N200Processor {
     pub fn mesh_tile_count(&self) -> N200Result<usize> {
         self.config.mesh_tile_count()
     }
-}
+        }
