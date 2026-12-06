@@ -1,4 +1,3 @@
-
 use std::fmt;
 
 /// Errors returned by the AINeuronX N200 Virtual Runtime.
