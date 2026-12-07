@@ -2,29 +2,33 @@
 
 //! AINeuronX N200 Virtual Runtime.
 //!
-//! This crate provides the foundational runtime structures and
-//! functional arithmetic engine for N200 Virtual processor instances.
+//! This crate provides foundational runtime structures, functional
+//! arithmetic execution, and independent multi-instance management.
 //!
 //! Matrix computation, systolic execution, cycle-accurate simulation,
-//! multi-instance orchestration, licensing, and deployment are
-//! separate implementation stages.
+//! licensing, and deployment are separate implementation stages.
 
 pub mod compute_engine;
 pub mod config;
 pub mod error;
 pub mod execution_state;
+pub mod instance_manager;
 pub mod processor;
 
 pub use compute_engine::N200ComputeEngine;
 
 pub use config::{
-    ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION,
-    N200_MAX_MESH_TILES, N200_VECTOR_LANES,
+    ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH,
+    N200_MAX_MESH_DIMENSION, N200_MAX_MESH_TILES, N200_VECTOR_LANES,
 };
 
 pub use error::{N200Error, N200Result};
 
 pub use execution_state::{ExecutionState, ProcessorStatus};
+
+pub use instance_manager::{
+    N200InstanceId, N200InstanceManager, N200_DEFAULT_MAX_INSTANCES,
+};
 
 pub use processor::N200Processor;
 
@@ -41,7 +45,6 @@ mod tests {
     #[test]
     fn runtime_metadata_is_available() {
         assert_eq!(N200_RUNTIME_NAME, "AINeuronX N200 Virtual Runtime");
-
         assert!(!N200_RUNTIME_VERSION.is_empty());
     }
 
@@ -60,5 +63,13 @@ mod tests {
 
         assert_eq!(engine.add_i16(15, 5), 20);
         assert_eq!(engine.mul_i16(50, -24), -1200);
+    }
+
+    #[test]
+    fn instance_manager_is_available() {
+        let manager = N200InstanceManager::default();
+
+        assert_eq!(manager.instance_count(), 0);
+        assert_eq!(manager.max_instances(), N200_DEFAULT_MAX_INSTANCES);
     }
 }
