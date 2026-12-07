@@ -177,4 +177,4 @@ fn stress_enforces_the_215_instance_capacity_limit() {
     );
 
     assert_eq!(manager.instance_count(), 215);
-        }
+}
