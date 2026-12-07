@@ -160,7 +160,7 @@ impl N200ExecutionScheduler {
         let task = self.queue.pop_front()?;
 
         let outcome = match manager.instance_mut(task.instance_id) {
-            Ok(processor) => execute_operation(processor, task.operation),
+            Ok(mut processor) => execute_operation(&mut processor, task.operation),
             Err(error) => Err(error),
         };
 
