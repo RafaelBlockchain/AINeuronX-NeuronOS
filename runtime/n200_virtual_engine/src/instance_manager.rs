@@ -15,10 +15,6 @@ pub type N200SharedInstance = Arc<Mutex<N200Processor>>;
 pub const N200_DEFAULT_MAX_INSTANCES: usize = 1024;
 
 /// Manages multiple independent N200 Virtual processor instances.
-///
-/// Each processor is stored behind an independent mutex. This allows
-/// concurrent workers to execute different instances without holding
-/// a global lock over the complete instance registry.
 #[derive(Debug)]
 pub struct N200InstanceManager {
     instances: BTreeMap<N200InstanceId, N200SharedInstance>,
@@ -52,17 +48,14 @@ impl N200InstanceManager {
         })
     }
 
-    /// Returns the configured maximum number of instances.
     pub fn max_instances(&self) -> usize {
         self.max_instances
     }
 
-    /// Returns the number of currently managed instances.
     pub fn instance_count(&self) -> usize {
         self.instances.len()
     }
 
-    /// Returns true when no instances are currently managed.
     pub fn is_empty(&self) -> bool {
         self.instances.is_empty()
     }
@@ -90,9 +83,6 @@ impl N200InstanceManager {
     }
 
     /// Returns a synchronized immutable-access guard to an instance.
-    ///
-    /// The mutex provides exclusive access because processor state
-    /// may be modified by execution operations.
     pub fn instance(
         &self,
         instance_id: N200InstanceId,
@@ -127,9 +117,6 @@ impl N200InstanceManager {
     }
 
     /// Returns a cloned shared handle to an instance.
-    ///
-    /// Workers can retain this handle without retaining a lock on the
-    /// global instance registry.
     pub fn instance_handle(&self, instance_id: N200InstanceId) -> N200Result<N200SharedInstance> {
         self.instances
             .get(&instance_id)
@@ -137,10 +124,55 @@ impl N200InstanceManager {
             .ok_or(N200Error::InstanceNotFound(instance_id))
     }
 
+    /// Recovers an instance whose synchronization mutex is poisoned.
+    ///
+    /// Recovery is rejected while another component still owns a shared
+    /// handle. A successful recovery resets the processor lifecycle and
+    /// operation counter, then replaces the poisoned mutex with a clean one.
+    ///
+    /// The instance identifier is preserved.
+    pub fn recover_instance(&mut self, instance_id: N200InstanceId) -> N200Result<()> {
+        let instance = self
+            .instances
+            .remove(&instance_id)
+            .ok_or(N200Error::InstanceNotFound(instance_id))?;
+
+        let mutex = match Arc::try_unwrap(instance) {
+            Ok(mutex) => mutex,
+            Err(shared_instance) => {
+                self.instances.insert(instance_id, shared_instance);
+
+                return Err(N200Error::ExecutionFailure(format!(
+                    "N200 instance {instance_id} is still in use; recovery requires exclusive ownership"
+                )));
+            }
+        };
+
+        match mutex.into_inner() {
+            Err(poisoned) => {
+                let mut processor = poisoned.into_inner();
+
+                processor.reset();
+
+                self.instances
+                    .insert(instance_id, Arc::new(Mutex::new(processor)));
+
+                Ok(())
+            }
+            Ok(processor) => {
+                self.instances
+                    .insert(instance_id, Arc::new(Mutex::new(processor)));
+
+                Err(N200Error::ExecutionFailure(format!(
+                    "N200 instance {instance_id} is not poisoned; recovery is not required"
+                )))
+            }
+        }
+    }
+
     /// Removes an instance and returns its processor.
     ///
-    /// Removal is rejected while another owner still holds a shared
-    /// instance handle. The instance remains registered on rejection.
+    /// Removal is rejected while another owner still holds a shared handle.
     /// Removed instance identifiers are never reused.
     pub fn remove_instance(&mut self, instance_id: N200InstanceId) -> N200Result<N200Processor> {
         let instance = self
