@@ -24,12 +24,9 @@ module tb_n200_3d_cardinal_4x4x2;
     localparam integer PACKET_WIDTH =
         (3 * COORD_WIDTH) + PAYLOAD_WIDTH;
 
-    localparam integer ROUTING_CASES =
-        ROUTER_COUNT * ROUTER_COUNT;
-
     localparam integer MAX_WAIT_CYCLES = 300;
 
-    localparam integer EXPECTED_TESTS = 1030;
+    localparam integer EXPECTED_TESTS = 1031;
 
     // ============================================================
     // INTERFACE
@@ -49,14 +46,11 @@ module tb_n200_3d_cardinal_4x4x2;
     wire [31:0][PACKET_WIDTH-1:0] local_out_data;
 
     // ============================================================
-    // COUNTERS
+    // TEST COUNTERS
     // ============================================================
 
     integer tests_passed;
     integer tests_failed;
-
-    integer source_id;
-    integer destination_id;
 
     // ============================================================
     // DEVICE UNDER TEST
@@ -127,7 +121,11 @@ module tb_n200_3d_cardinal_4x4x2;
         begin
             payload = '0;
 
-            for (lane = 0; lane < VECTOR_LANES; lane = lane + 1) begin
+            for (
+                lane = 0;
+                lane < VECTOR_LANES;
+                lane = lane + 1
+            ) begin
 
                 payload[lane*DATA_WIDTH +: DATA_WIDTH] =
                     source * 257 +
@@ -160,6 +158,7 @@ module tb_n200_3d_cardinal_4x4x2;
         reg [PAYLOAD_WIDTH-1:0] payload;
 
         begin
+
             dest_x = router_x(destination);
             dest_y = router_y(destination);
             dest_z = router_z(destination);
@@ -172,28 +171,25 @@ module tb_n200_3d_cardinal_4x4x2;
                 dest_z,
                 payload
             };
+
         end
 
     endfunction
 
     // ============================================================
-    // TEST COUNTER HELPERS
+    // FAILURE COUNTER
     // ============================================================
-
-    task record_pass(input integer test_id);
-        begin
-            tests_passed = tests_passed + 1;
-        end
-    endtask
 
     task record_fail(input integer test_id);
         begin
+
             tests_failed = tests_failed + 1;
 
             $display(
                 "FAIL: Test %0d",
                 test_id
             );
+
         end
     endtask
 
@@ -203,46 +199,53 @@ module tb_n200_3d_cardinal_4x4x2;
 
     task clear_interfaces;
         begin
+
             local_in_valid  = '0;
             local_out_ready = '0;
             local_in_data   = '0;
+
         end
     endtask
 
     // ============================================================
     // RESET
+    //
+    // Reset is asserted for five clock cycles and then released.
+    // All tests must begin with rst_n = 1.
     // ============================================================
 
     task reset_dut;
         begin
+
             @(negedge clk);
 
             clear_interfaces();
 
             rst_n = 1'b0;
 
-            repeat (5) @(posedge clk);
+            repeat (5)
+                @(posedge clk);
 
             @(negedge clk);
 
             rst_n = 1'b1;
 
-            repeat (3) @(posedge clk);
+            repeat (3)
+                @(posedge clk);
 
             @(negedge clk);
+
         end
     endtask
 
     // ============================================================
     // SEND ONE PACKET AND RECEIVE IT
     //
-    // Both sides use real valid/ready handshakes.
-    //
-    // 1. Assert input valid.
-    // 2. Wait for input valid && ready.
-    // 3. Deassert input valid after the accepting edge.
-    // 4. Wait for output valid && ready.
-    // 5. Compare the complete received packet.
+    // 1. Assert source valid.
+    // 2. Wait for source valid/ready handshake.
+    // 3. Deassert source valid after accepting edge.
+    // 4. Wait for destination valid/ready handshake.
+    // 5. Compare the complete packet.
     // ============================================================
 
     task send_and_receive(
@@ -266,13 +269,10 @@ module tb_n200_3d_cardinal_4x4x2;
             input_accepted = 1'b0;
             output_received = 1'b0;
 
+            received_packet = '0;
             timeout = 0;
 
-            received_packet = '0;
-
-            // ------------------------------------------------
-            // DRIVE INPUTS ON NEGATIVE EDGE
-            // ------------------------------------------------
+            // Drive on negative edge.
 
             @(negedge clk);
 
@@ -281,9 +281,7 @@ module tb_n200_3d_cardinal_4x4x2;
             local_in_data[source] = packet;
             local_in_valid[source] = 1'b1;
 
-            // ------------------------------------------------
-            // WAIT FOR SOURCE HANDSHAKE
-            // ------------------------------------------------
+            // Wait for source handshake.
 
             while (
                 !input_accepted &&
@@ -296,23 +294,23 @@ module tb_n200_3d_cardinal_4x4x2;
                     local_in_valid[source] &&
                     local_in_ready[source]
                 ) begin
+
                     input_accepted = 1'b1;
+
                 end
 
                 timeout = timeout + 1;
 
             end
 
-            // Deassert valid only after the accepting edge.
+            // Deassert source after the accepting edge.
 
             @(negedge clk);
 
             local_in_valid[source] = 1'b0;
             local_in_data[source] = '0;
 
-            // ------------------------------------------------
-            // WAIT FOR DESTINATION HANDSHAKE
-            // ------------------------------------------------
+            // Wait for destination handshake.
 
             if (input_accepted) begin
 
@@ -343,13 +341,13 @@ module tb_n200_3d_cardinal_4x4x2;
 
             end
 
-            // ------------------------------------------------
-            // COMPLETE TRANSACTION
-            // ------------------------------------------------
+            // Release destination.
 
             @(negedge clk);
 
             local_out_ready[destination] = 1'b0;
+
+            // Validate transaction.
 
             if (
                 input_accepted &&
@@ -375,7 +373,7 @@ module tb_n200_3d_cardinal_4x4x2;
     //
     // ALL 1024 SOURCE-DESTINATION COMBINATIONS
     //
-    // 32 sources x 32 destinations = 1024 tests
+    // 32 sources x 32 destinations = 1024 tests.
     // ============================================================
 
     task test_all_routing_combinations;
@@ -437,8 +435,13 @@ module tb_n200_3d_cardinal_4x4x2;
             $display("TEST 1 COMPLETED");
 
             $display(
-                "Routing tests passed so far: %0d",
+                "Routing tests passed: %0d",
                 tests_passed
+            );
+
+            $display(
+                "Routing tests failed: %0d",
+                tests_failed
             );
 
         end
@@ -450,12 +453,13 @@ module tb_n200_3d_cardinal_4x4x2;
     //
     // DESTINATION BACKPRESSURE
     //
-    // Source 0 -> Destination 31
+    // Source 0 -> Destination 31.
     //
-    // Checks:
+    // Four checks:
     // 1. Source acceptance.
-    // 2. Output valid/data stability while blocked.
-    // 3. Successful delivery after release.
+    // 2. Packet arrival while destination is blocked.
+    // 3. VALID and DATA stability.
+    // 4. Successful delivery after release.
     // ============================================================
 
     task test_destination_backpressure;
@@ -485,11 +489,10 @@ module tb_n200_3d_cardinal_4x4x2;
             data_stable = 1'b1;
             packet_delivered = 1'b0;
 
+            held_packet = '0;
             timeout = 0;
 
-            // ------------------------------------------------
-            // BLOCK DESTINATION
-            // ------------------------------------------------
+            // Block destination 31.
 
             @(negedge clk);
 
@@ -498,9 +501,7 @@ module tb_n200_3d_cardinal_4x4x2;
             local_in_data[0] = packet;
             local_in_valid[0] = 1'b1;
 
-            // ------------------------------------------------
-            // WAIT FOR SOURCE HANDSHAKE
-            // ------------------------------------------------
+            // Wait for source handshake.
 
             while (
                 !input_accepted &&
@@ -513,7 +514,9 @@ module tb_n200_3d_cardinal_4x4x2;
                     local_in_valid[0] &&
                     local_in_ready[0]
                 ) begin
+
                     input_accepted = 1'b1;
+
                 end
 
                 timeout = timeout + 1;
@@ -540,9 +543,7 @@ module tb_n200_3d_cardinal_4x4x2;
 
             end
 
-            // ------------------------------------------------
-            // WAIT FOR PACKET AT BLOCKED DESTINATION
-            // ------------------------------------------------
+            // Wait for packet at blocked destination.
 
             timeout = 0;
 
@@ -565,12 +566,15 @@ module tb_n200_3d_cardinal_4x4x2;
 
             end
 
-            if (packet_arrived) begin
+            if (
+                packet_arrived &&
+                held_packet === packet
+            ) begin
 
                 tests_passed = tests_passed + 1;
 
                 $display(
-                    "PASS: Backpressure packet reached destination"
+                    "PASS: Packet reached blocked destination"
                 );
 
             end
@@ -580,9 +584,7 @@ module tb_n200_3d_cardinal_4x4x2;
 
             end
 
-            // ------------------------------------------------
-            // VERIFY VALID AND DATA STABILITY
-            // ------------------------------------------------
+            // Verify VALID and DATA remain stable.
 
             if (packet_arrived) begin
 
@@ -614,7 +616,7 @@ module tb_n200_3d_cardinal_4x4x2;
                     tests_passed = tests_passed + 1;
 
                     $display(
-                        "PASS: Backpressure data remains stable"
+                        "PASS: Backpressure VALID/DATA stability"
                     );
 
                 end
@@ -624,15 +626,11 @@ module tb_n200_3d_cardinal_4x4x2;
 
                 end
 
-                // --------------------------------------------
-                // RELEASE DESTINATION
-                // --------------------------------------------
+                // Release destination.
 
                 @(negedge clk);
 
                 local_out_ready[31] = 1'b1;
-
-                // Wait for the actual output handshake.
 
                 timeout = 0;
 
@@ -645,16 +643,11 @@ module tb_n200_3d_cardinal_4x4x2;
 
                     if (
                         local_out_valid[31] &&
-                        local_out_ready[31]
+                        local_out_ready[31] &&
+                        local_out_data[31] === packet
                     ) begin
 
-                        if (
-                            local_out_data[31] === packet
-                        ) begin
-
-                            packet_delivered = 1'b1;
-
-                        end
+                        packet_delivered = 1'b1;
 
                     end
 
@@ -683,15 +676,6 @@ module tb_n200_3d_cardinal_4x4x2;
 
             end
 
-            // If the packet never arrived, count the missing
-            // delivery as a failed test as well.
-
-            if (!packet_arrived) begin
-
-                record_fail(2004);
-
-            end
-
             $display("TEST 2 COMPLETED");
 
         end
@@ -699,302 +683,162 @@ module tb_n200_3d_cardinal_4x4x2;
     endtask
 
     // ============================================================
-    // TEST 3
+    // END OF PART 1
     //
-    // SIMULTANEOUS INDEPENDENT TRANSFERS
-    //
-    // Transfer A: Router 0  -> Router 3
-    // Transfer B: Router 16 -> Router 19
-    //
-    // Different Z planes.
-    //
-    // Checks:
-    // 1. Both source handshakes.
-    // 2. Transfer A delivery.
-    // 3. Transfer B delivery.
+    // CONTINUE WITH PART 2 IMMEDIATELY AFTER THIS LINE.
     // ============================================================
-
-    task test_simultaneous_transfers;
-
+    
+    task automatic test_simultaneous_transfers;
         reg [PACKET_WIDTH-1:0] packet_a;
         reg [PACKET_WIDTH-1:0] packet_b;
-
+        reg [PACKET_WIDTH-1:0] received_a;
+        reg [PACKET_WIDTH-1:0] received_b;
         reg accepted_a;
         reg accepted_b;
-
-        reg received_a;
-        reg received_b;
-
-        integer timeout;
-
+        reg received_flag_a;
+        reg received_flag_b;
+        integer wait_cycles;
         begin
-
-            $display("");
             $display("TEST 3: SIMULTANEOUS INDEPENDENT TRANSFERS");
 
             reset_dut();
 
-            packet_a = make_packet(3, 0);
-            packet_b = make_packet(19, 16);
+            packet_a = make_packet(3, 0, 0, 16'hA003);
+            packet_b = make_packet(3, 0, 1, 16'hB019);
 
             accepted_a = 1'b0;
             accepted_b = 1'b0;
-
-            received_a = 1'b0;
-            received_b = 1'b0;
-
-            timeout = 0;
-
-            // ------------------------------------------------
-            // ENABLE BOTH DESTINATIONS
-            // ------------------------------------------------
+            received_flag_a = 1'b0;
+            received_flag_b = 1'b0;
+            received_a = {PACKET_WIDTH{1'b0}};
+            received_b = {PACKET_WIDTH{1'b0}};
 
             @(negedge clk);
-
-            local_out_ready[3]  = 1'b1;
+            local_in_data[0] = packet_a;
+            local_in_data[16] = packet_b;
+            local_in_valid[0] = 1'b1;
+            local_in_valid[16] = 1'b1;
+            local_out_ready[3] = 1'b1;
             local_out_ready[19] = 1'b1;
 
-            // ------------------------------------------------
-            // INJECT BOTH PACKETS
-            // ------------------------------------------------
+            wait_cycles = 0;
 
-            local_in_data[0]  = packet_a;
-            local_in_data[16] = packet_b;
-
-            local_in_valid[0]  = 1'b1;
-            local_in_valid[16] = 1'b1;
-
-            // ------------------------------------------------
-            // WAIT FOR BOTH SOURCE HANDSHAKES
-            // ------------------------------------------------
-
-            while (
-                (!accepted_a || !accepted_b) &&
-                timeout < MAX_WAIT_CYCLES
-            ) begin
-
+            while ((!accepted_a || !accepted_b) &&
+                   wait_cycles < MAX_WAIT_CYCLES) begin
                 @(posedge clk);
-
-                if (
-                    local_in_valid[0] &&
-                    local_in_ready[0]
-                ) begin
-
+                if (local_in_valid[0] && local_in_ready[0])
                     accepted_a = 1'b1;
-
-                end
-
-                if (
-                    local_in_valid[16] &&
-                    local_in_ready[16]
-                ) begin
-
+                if (local_in_valid[16] && local_in_ready[16])
                     accepted_b = 1'b1;
-
-                end
-
-                timeout = timeout + 1;
-
+                wait_cycles = wait_cycles + 1;
             end
 
             @(negedge clk);
-
-            local_in_valid[0]  = 1'b0;
+            local_in_valid[0] = 1'b0;
             local_in_valid[16] = 1'b0;
 
-            local_in_data[0]  = '0;
-            local_in_data[16] = '0;
-
             if (accepted_a && accepted_b) begin
-
                 tests_passed = tests_passed + 1;
-
-                $display(
-                    "PASS: Both simultaneous source handshakes"
-                );
-
-            end
-            else begin
-
-                record_fail(3001);
-
+                $display("PASS: Both independent sources accepted");
+            end else begin
+                record_fail(3001,
+                    "Simultaneous source acceptance timeout");
             end
 
-            // ------------------------------------------------
-            // WAIT FOR BOTH DESTINATION HANDSHAKES
-            // ------------------------------------------------
+            wait_cycles = 0;
 
-                        timeout = 0;
-
-            while (
-                (!received_a || !received_b) &&
-                timeout < MAX_WAIT_CYCLES
-            ) begin
-
+            while ((!received_flag_a || !received_flag_b) &&
+                   wait_cycles < MAX_WAIT_CYCLES) begin
                 @(posedge clk);
 
-                if (
-                    !received_a &&
-                    local_out_valid[3] &&
-                    local_out_ready[3]
-                ) begin
-
-                    if (local_out_data[3] === packet_a) begin
-                        received_a = 1'b1;
-                    end
-                    else begin
-                        record_fail(3002);
-                        received_a = 1'b1;
-                    end
-
+                if (local_out_valid[3] && local_out_ready[3] &&
+                    !received_flag_a) begin
+                    received_a = local_out_data[3];
+                    received_flag_a = 1'b1;
                 end
 
-                if (
-                    !received_b &&
-                    local_out_valid[19] &&
-                    local_out_ready[19]
-                ) begin
-
-                    if (local_out_data[19] === packet_b) begin
-                        received_b = 1'b1;
-                    end
-                    else begin
-                        record_fail(3003);
-                        received_b = 1'b1;
-                    end
-
+                if (local_out_valid[19] && local_out_ready[19] &&
+                    !received_flag_b) begin
+                    received_b = local_out_data[19];
+                    received_flag_b = 1'b1;
                 end
 
-                timeout = timeout + 1;
-
+                wait_cycles = wait_cycles + 1;
             end
-
-            // ------------------------------------------------
-            // VERIFY TRANSFER A
-            // ------------------------------------------------
-
-            if (received_a) begin
-
-                tests_passed = tests_passed + 1;
-
-                $display(
-                    "PASS: Transfer A delivered correctly"
-                );
-
-            end
-            else begin
-
-                record_fail(3002);
-
-            end
-
-            // ------------------------------------------------
-            // VERIFY TRANSFER B
-            // ------------------------------------------------
-
-            if (received_b) begin
-
-                tests_passed = tests_passed + 1;
-
-                $display(
-                    "PASS: Transfer B delivered correctly"
-                );
-
-            end
-            else begin
-
-                record_fail(3003);
-
-            end
-
-            // ------------------------------------------------
-            // RELEASE DESTINATIONS
-            // ------------------------------------------------
 
             @(negedge clk);
-
-            local_out_ready[3]  = 1'b0;
+            local_out_ready[3] = 1'b0;
             local_out_ready[19] = 1'b0;
 
+            if (!received_flag_a) begin
+                record_fail(3002,
+                    "First simultaneous transfer timeout");
+            end else if (received_a !== packet_a) begin
+                record_fail(3003,
+                    "First simultaneous transfer data mismatch");
+            end else begin
+                tests_passed = tests_passed + 1;
+                $display("PASS: First simultaneous transfer");
+            end
+
+            if (!received_flag_b) begin
+                record_fail(3004,
+                    "Second simultaneous transfer timeout");
+            end else if (received_b !== packet_b) begin
+                record_fail(3005,
+                    "Second simultaneous transfer data mismatch");
+            end else begin
+                tests_passed = tests_passed + 1;
+                $display("PASS: Second simultaneous transfer");
+            end
+
             $display("TEST 3 COMPLETED");
-
         end
-
     endtask
 
-    // ============================================================
-    // MAIN TEST SEQUENCE
-    // ============================================================
-
     initial begin
+        clk = 1'b0;
+        rst_n = 1'b0;
 
         tests_passed = 0;
         tests_failed = 0;
 
-        rst_n = 1'b0;
-
         clear_interfaces();
 
         $display("");
-        $display("================================================");
+        $display("==============================================");
         $display("N200 3D CARDINAL 4X4X2 VERIFICATION");
-        $display("================================================");
+        $display("==============================================");
+
+        reset_dut();
 
         test_all_routing_combinations();
-
         test_destination_backpressure();
-
         test_simultaneous_transfers();
 
         $display("");
-        $display("================================================");
+        $display("==============================================");
         $display("VERIFICATION SUMMARY");
-        $display("================================================");
-
+        $display("==============================================");
+        $display("Passed: %0d", tests_passed);
+        $display("Failed: %0d", tests_failed);
         $display("Expected: %0d", EXPECTED_TESTS);
-        $display("Passed:   %0d", tests_passed);
-        $display("Failed:   %0d", tests_failed);
 
-        if (
-            tests_failed == 0 &&
-            tests_passed == EXPECTED_TESTS
-        ) begin
-
-            $display("");
+        if (tests_failed == 0 &&
+            tests_passed == EXPECTED_TESTS) begin
             $display("RESULT: PASS");
-            $display("");
-
             $finish;
-
-        end
-        else begin
-
-            $display("");
+        end else begin
             $display("RESULT: FAIL");
-            $display("");
-
-            $fatal(
-                1,
-                "N200 3D CARDINAL 4X4X2 VERIFICATION FAILED"
-            );
-
+            $fatal(1,
+                "N200 3D CARDINAL 4X4X2 verification failed");
         end
-
     end
 
-    // ============================================================
-    // GLOBAL WATCHDOG
-    // ============================================================
-
     initial begin
-
         #10000000;
-
-        $fatal(
-            1,
-            "GLOBAL WATCHDOG TIMEOUT"
-        );
-
+        $display("GLOBAL WATCHDOG TIMEOUT");
+        $fatal(1, "Global verification watchdog expired");
     end
 
 endmodule
