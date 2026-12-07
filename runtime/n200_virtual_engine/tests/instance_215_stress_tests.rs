@@ -1,8 +1,6 @@
 use std::collections::HashSet;
 
-use n200_virtual_engine::{
-    N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus,
-};
+use n200_virtual_engine::{N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus};
 
 const STRESS_INSTANCE_COUNT: usize = 215;
 
@@ -179,4 +177,4 @@ fn stress_enforces_the_215_instance_capacity_limit() {
     );
 
     assert_eq!(manager.instance_count(), 215);
-}
+        }
