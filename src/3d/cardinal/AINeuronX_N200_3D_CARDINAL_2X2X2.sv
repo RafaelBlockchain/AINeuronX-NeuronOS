@@ -19,6 +19,14 @@
 //   5 = -Z
 //   6 = LOCAL
 //
+// CARDINAL_MASK mapping:
+//   bit 0 = +X
+//   bit 1 = -X
+//   bit 2 = +Y
+//   bit 3 = -Y
+//   bit 4 = +Z
+//   bit 5 = -Z
+//
 // Topology:
 //   8 routers
 //   12 bidirectional physical links
@@ -68,8 +76,7 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
         (3 * COORD_WIDTH) + PAYLOAD_WIDTH;
 
     localparam int ROUTERS = 8;
-
-    localparam int PORTS = 7;
+    localparam int PORTS   = 7;
 
     // --------------------------------------------------------
     // INTERNAL ROUTER INTERFACES
@@ -87,6 +94,11 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
     logic [7:0][6:0][PACKET_WIDTH-1:0]
         router_out_data;
 
+    // Internal route-error monitoring.
+    // One 7-bit error vector per router.
+
+    logic [7:0][6:0] router_route_error;
+
     // --------------------------------------------------------
     // ROUTER GENERATION
     // --------------------------------------------------------
@@ -101,21 +113,28 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             localparam int Y = (R / 2) % 2;
             localparam int Z = R / 4;
 
-            // Bit order:
-            // [5] -Z
-            // [4] +Z
-            // [3] -Y
-            // [2] +Y
-            // [1] -X
+            // ------------------------------------------------
+            // CORRECT CARDINAL MASK
+            //
+            // Router parameter bit mapping:
             // [0] +X
+            // [1] -X
+            // [2] +Y
+            // [3] -Y
+            // [4] +Z
+            // [5] -Z
+            //
+            // A direction is enabled only when a neighbor
+            // exists in that direction.
+            // ------------------------------------------------
 
             localparam logic [5:0] CARDINAL_MASK = {
-                (Z > 0),
-                (Z < 1),
-                (Y > 0),
-                (Y < 1),
-                (X > 0),
-                (X < 1)
+                (Z < 1),  // bit 5: -Z
+                (Z > 0),  // bit 4: +Z
+                (Y < 1),  // bit 3: -Y
+                (Y > 0),  // bit 2: +Y
+                (X < 1),  // bit 1: -X
+                (X > 0)   // bit 0: +X
             };
 
             AINeuronX_N200_3D_CARDINAL_ROUTER #(
@@ -139,11 +158,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
 
                 .out_valid(router_out_valid[R]),
                 .out_ready(router_out_ready[R]),
-                .out_data(router_out_data[R])
+                .out_data(router_out_data[R]),
+
+                .route_error(router_route_error[R])
             );
 
             // ------------------------------------------------
-            // LOCAL PORT
+            // LOCAL PORT: PORT 6
             // ------------------------------------------------
 
             assign router_in_valid[R][6] =
@@ -165,7 +186,7 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
                 local_out_ready[R];
 
             // ------------------------------------------------
-            // +X PORT
+            // +X PORT: PORT 0
             // ------------------------------------------------
 
             if (X == 0) begin : GEN_POS_X_LINK
@@ -183,13 +204,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_POS_X_BOUNDARY
 
                 assign router_in_valid[R][0] = 1'b0;
-                assign router_in_data[R][0] = '0;
+                assign router_in_data[R][0]  = '0;
                 assign router_out_ready[R][0] = 1'b0;
 
             end
 
             // ------------------------------------------------
-            // -X PORT
+            // -X PORT: PORT 1
             // ------------------------------------------------
 
             if (X == 1) begin : GEN_NEG_X_LINK
@@ -207,13 +228,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_NEG_X_BOUNDARY
 
                 assign router_in_valid[R][1] = 1'b0;
-                assign router_in_data[R][1] = '0;
+                assign router_in_data[R][1]  = '0;
                 assign router_out_ready[R][1] = 1'b0;
 
             end
 
             // ------------------------------------------------
-            // +Y PORT
+            // +Y PORT: PORT 2
             // ------------------------------------------------
 
             if (Y == 0) begin : GEN_POS_Y_LINK
@@ -231,13 +252,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_POS_Y_BOUNDARY
 
                 assign router_in_valid[R][2] = 1'b0;
-                assign router_in_data[R][2] = '0;
+                assign router_in_data[R][2]  = '0;
                 assign router_out_ready[R][2] = 1'b0;
 
             end
 
             // ------------------------------------------------
-            // -Y PORT
+            // -Y PORT: PORT 3
             // ------------------------------------------------
 
             if (Y == 1) begin : GEN_NEG_Y_LINK
@@ -255,13 +276,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_NEG_Y_BOUNDARY
 
                 assign router_in_valid[R][3] = 1'b0;
-                assign router_in_data[R][3] = '0;
+                assign router_in_data[R][3]  = '0;
                 assign router_out_ready[R][3] = 1'b0;
 
             end
 
             // ------------------------------------------------
-            // +Z PORT
+            // +Z PORT: PORT 4
             // ------------------------------------------------
 
             if (Z == 0) begin : GEN_POS_Z_LINK
@@ -279,13 +300,13 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_POS_Z_BOUNDARY
 
                 assign router_in_valid[R][4] = 1'b0;
-                assign router_in_data[R][4] = '0;
+                assign router_in_data[R][4]  = '0;
                 assign router_out_ready[R][4] = 1'b0;
 
             end
 
             // ------------------------------------------------
-            // -Z PORT
+            // -Z PORT: PORT 5
             // ------------------------------------------------
 
             if (Z == 1) begin : GEN_NEG_Z_LINK
@@ -303,7 +324,7 @@ module AINeuronX_N200_3D_CARDINAL_2X2X2 #(
             else begin : GEN_NEG_Z_BOUNDARY
 
                 assign router_in_valid[R][5] = 1'b0;
-                assign router_in_data[R][5] = '0;
+                assign router_in_data[R][5]  = '0;
                 assign router_out_ready[R][5] = 1'b0;
 
             end
