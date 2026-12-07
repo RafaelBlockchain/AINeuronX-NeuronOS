@@ -92,7 +92,7 @@ fn poisoned_instance_does_not_stop_other_workers_and_can_be_recovered() {
         .unwrap()
         .start()
         .unwrap();
-    
+
     // A new scheduler can execute work on the recovered instance.
     let mut recovered_scheduler = N200ConcurrentExecutionScheduler::new(2, 8).unwrap();
 
