@@ -9,7 +9,7 @@ on:
       - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_4X4X2.sv'
       - 'verification/3d/cardinal/tb_n200_3d_cardinal_4x4x2.sv'
       - '.github/workflows/n200_3d_cardinal_4x4x2.yml'
-
+   
   pull_request:
     branches:
       - main
