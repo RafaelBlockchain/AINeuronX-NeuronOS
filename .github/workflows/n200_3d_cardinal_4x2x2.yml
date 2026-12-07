@@ -1,0 +1,70 @@
+
+name: N200 3D Cardinal 4x2x2
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_4X2X2.sv'
+      - 'verification/3d/cardinal/tb_n200_3d_cardinal_4x2x2.sv'
+      - '.github/workflows/n200_3d_cardinal_4x2x2.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_4X2X2.sv'
+      - 'verification/3d/cardinal/tb_n200_3d_cardinal_4x2x2.sv'
+      - '.github/workflows/n200_3d_cardinal_4x2X2.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-3d-cardinal-4x2x2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cardinal-4x2x2:
+    name: Compile and Simulate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Check simulator version
+        run: iverilog -V
+
+      - name: Compile Cardinal Router and Mesh
+        run: |
+          mkdir -p build/cardinal
+
+          iverilog -g2012 \
+            -Wall \
+            -s tb_n200_3d_cardinal_4x2x2 \
+            -o build/cardinal/cardinal_4x2x2.vvp \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_4X2X2.sv \
+            verification/3d/cardinal/tb_n200_3d_cardinal_4x2x2.sv
+
+      - name: Run Cardinal 4x2x2 Simulation
+        run: |
+          vvp build/cardinal/cardinal_4x2x2.vvp
+
+      - name: Report completion
+        if: success()
+        run: |
+          echo "N200 3D Cardinal 4x2x2 simulation completed."
+          
