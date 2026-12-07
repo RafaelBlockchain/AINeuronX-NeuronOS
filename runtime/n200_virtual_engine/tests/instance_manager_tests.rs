@@ -3,8 +3,7 @@ use n200_virtual_engine::{
 };
 
 fn manager(max_instances: usize) -> N200InstanceManager {
-    N200InstanceManager::new(max_instances)
-        .expect("instance manager configuration should be valid")
+    N200InstanceManager::new(max_instances).expect("instance manager configuration should be valid")
 }
 
 fn default_config() -> ProcessorConfig {
@@ -81,12 +80,20 @@ fn instances_execute_arithmetic_independently() {
     assert_eq!(second_result, 50);
 
     assert_eq!(
-        manager.instance(first).unwrap().execution_state().completed_operations(),
+        manager
+            .instance(first)
+            .unwrap()
+            .execution_state()
+            .completed_operations(),
         1
     );
 
     assert_eq!(
-        manager.instance(second).unwrap().execution_state().completed_operations(),
+        manager
+            .instance(second)
+            .unwrap()
+            .execution_state()
+            .completed_operations(),
         1
     );
 }
@@ -151,10 +158,7 @@ fn manager_can_remove_instances() {
 
     let removed = manager.remove_instance(instance_id).unwrap();
 
-    assert_eq!(
-        removed.execution_state().status(),
-        ProcessorStatus::Ready
-    );
+    assert_eq!(removed.execution_state().status(), ProcessorStatus::Ready);
 
     assert_eq!(manager.instance_count(), 0);
     assert!(manager.is_empty());
@@ -243,8 +247,7 @@ fn manager_can_access_mutable_processor_instances() {
 
     let instance_id = manager.create_instance(default_config()).unwrap();
 
-    let processor: &mut N200Processor =
-        manager.instance_mut(instance_id).unwrap();
+    let processor: &mut N200Processor = manager.instance_mut(instance_id).unwrap();
 
     processor.start().unwrap();
 
@@ -253,4 +256,3 @@ fn manager_can_access_mutable_processor_instances() {
         ProcessorStatus::Running
     );
 }
-               
