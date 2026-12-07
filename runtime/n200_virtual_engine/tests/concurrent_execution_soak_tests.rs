@@ -137,7 +137,8 @@ fn concurrent_execution_soak_preserves_results_across_repeated_rounds() {
 
     for instance_id in &instance_ids {
         let expected_instance_operations =
-            SOAK_ROUND_COUNT * OPERATIONS_PER_INSTANCE_PER_ROUND;
+        SOAK_ROUND_COUNT * 
+        OPERATIONS_PER_INSTANCE_PER_ROUND;
 
         assert_eq!(
             completed_per_instance.get(instance_id),
@@ -161,4 +162,3 @@ fn concurrent_execution_soak_preserves_results_across_repeated_rounds() {
     assert_eq!(scheduler.pending_task_count(), 0);
     assert!(scheduler.try_next_result().is_none());
 }
-            
