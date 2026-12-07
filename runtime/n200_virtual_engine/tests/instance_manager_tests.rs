@@ -1,5 +1,5 @@
 use n200_virtual_engine::{
-    N200Error, N200InstanceManager, N200Processor, ProcessorConfig, ProcessorStatus,
+    N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus,
 };
 
 fn manager(max_instances: usize) -> N200InstanceManager {
@@ -247,7 +247,7 @@ fn manager_can_access_mutable_processor_instances() {
 
     let instance_id = manager.create_instance(default_config()).unwrap();
 
-    let processor: &mut N200Processor = manager.instance_mut(instance_id).unwrap();
+    let mut processor = manager.instance_mut(instance_id).unwrap();
 
     processor.start().unwrap();
 
