@@ -130,7 +130,7 @@ impl N200ExecutionScheduler {
         instance_id: N200InstanceId,
         operation: N200Operation,
     ) -> N200Result<N200TaskId> {
-        manager.instance(instance_id)?;
+        drop(manager.instance(instance_id)?);
 
         if self.queue.len() >= self.max_pending_tasks {
             return Err(N200Error::ResourceLimitExceeded);
