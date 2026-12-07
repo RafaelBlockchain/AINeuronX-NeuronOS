@@ -309,4 +309,3 @@ fn execute_operation(
             .map(N200OperationResult::VectorI32),
     }
 }
-
