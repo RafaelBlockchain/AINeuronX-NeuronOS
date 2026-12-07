@@ -17,7 +17,9 @@ fn create_running_manager(count: usize) -> (N200InstanceManager, Vec<u64>) {
     let mut instance_ids = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
+        let instance_id = manager
+            .create_instance(ProcessorConfig::default())
+            .unwrap();
 
         manager.instance_mut(instance_id).unwrap().start().unwrap();
         instance_ids.push(instance_id);
@@ -99,22 +101,13 @@ fn pressure_scheduler_rejects_tasks_when_pending_queue_is_full() {
     assert_eq!(results.len(), 3);
 
     assert_eq!(results[0].task_id, first_task);
-    assert_eq!(
-        results[0].outcome,
-        Ok(N200OperationResult::ScalarI16(3))
-    );
+    assert_eq!(results[0].outcome, Ok(N200OperationResult::ScalarI16(3)));
 
     assert_eq!(results[1].task_id, second_task);
-    assert_eq!(
-        results[1].outcome,
-        Ok(N200OperationResult::ScalarI16(30))
-    );
+    assert_eq!(results[1].outcome, Ok(N200OperationResult::ScalarI16(30)));
 
     assert_eq!(results[2].task_id, third_task);
-    assert_eq!(
-        results[2].outcome,
-        Ok(N200OperationResult::ScalarI16(300))
-    );
+    assert_eq!(results[2].outcome, Ok(N200OperationResult::ScalarI16(300)));
 
     assert_eq!(scheduler.pending_task_count(), 0);
     assert!(scheduler.try_next_result().is_none());
@@ -244,4 +237,3 @@ fn pressure_scheduler_handles_simultaneous_producer_bursts() {
 
     assert!(scheduler.try_next_result().is_none());
 }
-                  
