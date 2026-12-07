@@ -176,3 +176,11 @@ pub fn instance_ids(&self) -> impl Iterator<Item = N200InstanceId> + '_ {
     }
 }    
                 
+
+
+
+    /// Returns all active instance identifiers in ascending order.
+pub fn instance_ids(&self) -> impl Iterator<Item = N200InstanceId> + '_ {
+    self.instances.keys().copied()
+    }
+}
