@@ -1,3 +1,4 @@
+
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -6,9 +7,7 @@ use crate::error::{N200Error, N200Result};
 use crate::execution_scheduler::{
     N200Operation, N200OperationResult, N200ScheduledTaskResult, N200TaskId,
 };
-use crate::instance_manager::{
-    N200InstanceId, N200InstanceManager, N200SharedInstance,
-};
+use crate::instance_manager::{N200InstanceId, N200InstanceManager, N200SharedInstance};
 use crate::processor::N200Processor;
 
 #[derive(Debug)]
@@ -200,14 +199,20 @@ impl Drop for N200ConcurrentExecutionScheduler {
 }
 
 fn lock_state(shared: &SharedScheduler) -> MutexGuard<'_, SchedulerState> {
-    shared.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    shared
+        .state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn wait_state<'a>(
     shared: &'a SharedScheduler,
     state: MutexGuard<'a, SchedulerState>,
 ) -> MutexGuard<'a, SchedulerState> {
-    shared.changed.wait(state).unwrap_or_else(|poisoned| poisoned.into_inner())
+    shared
+        .changed
+        .wait(state)
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn worker_loop(shared: Arc<SharedScheduler>) {
@@ -216,12 +221,16 @@ fn worker_loop(shared: Arc<SharedScheduler>) {
             let mut state = lock_state(&shared);
             loop {
                 // Find the oldest task whose instance is not currently active.
-                let position = state.queue.iter().position(|task| {
-                    !state.active_instances.contains(&task.instance_id)
-                });
+                let position = state
+                    .queue
+                    .iter()
+                    .position(|task| !state.active_instances.contains(&task.instance_id));
 
                 if let Some(position) = position {
-                    let task = state.queue.remove(position).expect("task position is valid");
+                    let task = state
+                        .queue
+                        .remove(position)
+                        .expect("task position is valid");
                     state.active_instances.insert(task.instance_id);
                     break Some(task);
                 }
@@ -267,13 +276,20 @@ fn execute_operation(
     operation: N200Operation,
 ) -> N200Result<N200OperationResult> {
     match operation {
-        N200Operation::AddI16 { lhs, rhs } => processor.execute_add_i16(lhs, rhs)
+        N200Operation::AddI16 { lhs, rhs } => processor
+            .execute_add_i16(lhs, rhs)
             .map(N200OperationResult::ScalarI16),
-        N200Operation::SubI16 { lhs, rhs } => processor.execute_sub_i16(lhs, rhs)
+        N200Operation::SubI16 { lhs, rhs } => processor
+            .execute_sub_i16(lhs, rhs)
             .map(N200OperationResult::ScalarI16),
-        N200Operation::MulI16 { lhs, rhs } => processor.execute_mul_i16(lhs, rhs)
+        N200Operation::MulI16 { lhs, rhs } => processor
+            .execute_mul_i16(lhs, rhs)
             .map(N200OperationResult::ScalarI16),
-        N200Operation::MacI16 { accumulator, lhs, rhs } => processor
+        N200Operation::MacI16 {
+            accumulator,
+            lhs,
+            rhs,
+        } => processor
             .execute_mac_i16(accumulator, lhs, rhs)
             .map(N200OperationResult::ScalarI32),
         N200Operation::VectorAddI16 { lhs, rhs } => processor
@@ -285,9 +301,12 @@ fn execute_operation(
         N200Operation::VectorMulI16 { lhs, rhs } => processor
             .execute_vector_mul_i16(lhs, rhs)
             .map(N200OperationResult::VectorI16),
-        N200Operation::VectorMacI16 { accumulator, lhs, rhs } => processor
+        N200Operation::VectorMacI16 {
+            accumulator,
+            lhs,
+            rhs,
+        } => processor
             .execute_vector_mac_i16(accumulator, lhs, rhs)
             .map(N200OperationResult::VectorI32),
     }
 }
-      
