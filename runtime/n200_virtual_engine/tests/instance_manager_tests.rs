@@ -1,6 +1,6 @@
-use n200_virtual_engine::{
-    N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus,
-};
+use n200_virtual_engine::{N200Error, 
+N200InstanceManager, ProcessorConfig, 
+ProcessorStatus};
 
 fn manager(max_instances: usize) -> N200InstanceManager {
     N200InstanceManager::new(max_instances).expect("instance manager configuration should be valid")
