@@ -693,110 +693,193 @@ module tb_n200_3d_cardinal_4x4x2;
         reg [PACKET_WIDTH-1:0] packet_b;
         reg [PACKET_WIDTH-1:0] received_a;
         reg [PACKET_WIDTH-1:0] received_b;
+
         reg accepted_a;
         reg accepted_b;
         reg received_flag_a;
         reg received_flag_b;
+
         integer wait_cycles;
+
         begin
             $display("TEST 3: SIMULTANEOUS INDEPENDENT TRANSFERS");
 
             reset_dut();
 
-            packet_a = make_packet(3, 0, 0, 16'hA003);
-            packet_b = make_packet(3, 0, 1, 16'hB019);
+            // Source 0 -> Destination 3
+            // Source 16 -> Destination 19
+
+            packet_a = make_packet(3, 0);
+            packet_b = make_packet(19, 16);
 
             accepted_a = 1'b0;
             accepted_b = 1'b0;
+
             received_flag_a = 1'b0;
             received_flag_b = 1'b0;
-            received_a = {PACKET_WIDTH{1'b0}};
-            received_b = {PACKET_WIDTH{1'b0}};
+
+            received_a = '0;
+            received_b = '0;
+
+            // Inject both packets simultaneously.
 
             @(negedge clk);
+
             local_in_data[0] = packet_a;
             local_in_data[16] = packet_b;
+
             local_in_valid[0] = 1'b1;
             local_in_valid[16] = 1'b1;
+
             local_out_ready[3] = 1'b1;
             local_out_ready[19] = 1'b1;
 
             wait_cycles = 0;
 
-            while ((!accepted_a || !accepted_b) &&
-                   wait_cycles < MAX_WAIT_CYCLES) begin
+            while (
+                (!accepted_a || !accepted_b) &&
+                wait_cycles < MAX_WAIT_CYCLES
+            ) begin
+
                 @(posedge clk);
-                if (local_in_valid[0] && local_in_ready[0])
+
+                if (
+                    local_in_valid[0] &&
+                    local_in_ready[0]
+                )
                     accepted_a = 1'b1;
-                if (local_in_valid[16] && local_in_ready[16])
+
+                if (
+                    local_in_valid[16] &&
+                    local_in_ready[16]
+                )
                     accepted_b = 1'b1;
+
                 wait_cycles = wait_cycles + 1;
+
             end
 
             @(negedge clk);
+
             local_in_valid[0] = 1'b0;
             local_in_valid[16] = 1'b0;
 
+            local_in_data[0] = '0;
+            local_in_data[16] = '0;
+
             if (accepted_a && accepted_b) begin
+
                 tests_passed = tests_passed + 1;
-                $display("PASS: Both independent sources accepted");
-            end else begin
-                record_fail(3001,
-                    "Simultaneous source acceptance timeout");
+
+                $display(
+                    "PASS: Both independent sources accepted"
+                );
+
             end
+            else begin
+
+                record_fail(3001);
+
+            end
+
+            // Wait for both destination handshakes.
 
             wait_cycles = 0;
 
-            while ((!received_flag_a || !received_flag_b) &&
-                   wait_cycles < MAX_WAIT_CYCLES) begin
+            while (
+                (!received_flag_a || !received_flag_b) &&
+                wait_cycles < MAX_WAIT_CYCLES
+            ) begin
+
                 @(posedge clk);
 
-                if (local_out_valid[3] && local_out_ready[3] &&
-                    !received_flag_a) begin
+                if (
+                    local_out_valid[3] &&
+                    local_out_ready[3] &&
+                    !received_flag_a
+                ) begin
+
                     received_a = local_out_data[3];
                     received_flag_a = 1'b1;
+
                 end
 
-                if (local_out_valid[19] && local_out_ready[19] &&
-                    !received_flag_b) begin
+                if (
+                    local_out_valid[19] &&
+                    local_out_ready[19] &&
+                    !received_flag_b
+                ) begin
+
                     received_b = local_out_data[19];
                     received_flag_b = 1'b1;
+
                 end
 
                 wait_cycles = wait_cycles + 1;
+
             end
 
             @(negedge clk);
+
             local_out_ready[3] = 1'b0;
             local_out_ready[19] = 1'b0;
 
+            // Validate first transfer.
+
             if (!received_flag_a) begin
-                record_fail(3002,
-                    "First simultaneous transfer timeout");
-            end else if (received_a !== packet_a) begin
-                record_fail(3003,
-                    "First simultaneous transfer data mismatch");
-            end else begin
+
+                record_fail(3002);
+
+            end
+            else if (received_a !== packet_a) begin
+
+                record_fail(3003);
+
+            end
+            else begin
+
                 tests_passed = tests_passed + 1;
-                $display("PASS: First simultaneous transfer");
+
+                $display(
+                    "PASS: First simultaneous transfer"
+                );
+
             end
 
+            // Validate second transfer.
+
             if (!received_flag_b) begin
-                record_fail(3004,
-                    "Second simultaneous transfer timeout");
-            end else if (received_b !== packet_b) begin
-                record_fail(3005,
-                    "Second simultaneous transfer data mismatch");
-            end else begin
+
+                record_fail(3004);
+
+            end
+            else if (received_b !== packet_b) begin
+
+                record_fail(3005);
+
+            end
+            else begin
+
                 tests_passed = tests_passed + 1;
-                $display("PASS: Second simultaneous transfer");
+
+                $display(
+                    "PASS: Second simultaneous transfer"
+                );
+
             end
 
             $display("TEST 3 COMPLETED");
+
         end
+
     endtask
 
+    // ============================================================
+    // MAIN VERIFICATION
+    // ============================================================
+
     initial begin
+
         clk = 1'b0;
         rst_n = 1'b0;
 
@@ -813,32 +896,58 @@ module tb_n200_3d_cardinal_4x4x2;
         reset_dut();
 
         test_all_routing_combinations();
+
         test_destination_backpressure();
+
         test_simultaneous_transfers();
 
         $display("");
         $display("==============================================");
         $display("VERIFICATION SUMMARY");
         $display("==============================================");
+
         $display("Passed: %0d", tests_passed);
         $display("Failed: %0d", tests_failed);
         $display("Expected: %0d", EXPECTED_TESTS);
 
-        if (tests_failed == 0 &&
-            tests_passed == EXPECTED_TESTS) begin
+        if (
+            tests_failed == 0 &&
+            tests_passed == EXPECTED_TESTS
+        ) begin
+
             $display("RESULT: PASS");
+
             $finish;
-        end else begin
-            $display("RESULT: FAIL");
-            $fatal(1,
-                "N200 3D CARDINAL 4X4X2 verification failed");
+
         end
+        else begin
+
+            $display("RESULT: FAIL");
+
+            $fatal(
+                1,
+                "N200 3D CARDINAL 4X4X2 verification failed"
+            );
+
+        end
+
     end
 
+    // ============================================================
+    // GLOBAL WATCHDOG
+    // ============================================================
+
     initial begin
+
         #10000000;
+
         $display("GLOBAL WATCHDOG TIMEOUT");
-        $fatal(1, "Global verification watchdog expired");
+
+        $fatal(
+            1,
+            "Global verification watchdog expired"
+        );
+
     end
 
 endmodule
