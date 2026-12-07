@@ -104,25 +104,19 @@ mod tests {
         let application = RuntimeApplication::initialize().unwrap();
         let limits = application.resources.limits();
 
-        assert!(
-            application
-                .resources
-                .validate_workers(limits.max_workers)
-                .is_ok()
-        );
+        assert!(application
+            .resources
+            .validate_workers(limits.max_workers)
+            .is_ok());
 
-        assert!(
-            application
-                .resources
-                .validate_instances(limits.max_instances)
-                .is_ok()
-        );
+        assert!(application
+            .resources
+            .validate_instances(limits.max_instances)
+            .is_ok());
 
-        assert!(
-            application
-                .resources
-                .validate_pending_tasks(limits.max_pending_tasks)
-                .is_ok()
-        );
+        assert!(application
+            .resources
+            .validate_pending_tasks(limits.max_pending_tasks)
+            .is_ok());
     }
 }
