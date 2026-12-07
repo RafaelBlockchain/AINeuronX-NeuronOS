@@ -18,17 +18,15 @@ pub mod processor;
 pub use compute_engine::N200ComputeEngine;
 
 pub use config::{
-    ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH,
-    N200_MAX_MESH_DIMENSION, N200_MAX_MESH_TILES, N200_VECTOR_LANES,
+    ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION,
+    N200_MAX_MESH_TILES, N200_VECTOR_LANES,
 };
 
 pub use error::{N200Error, N200Result};
 
 pub use execution_state::{ExecutionState, ProcessorStatus};
 
-pub use instance_manager::{
-    N200InstanceId, N200InstanceManager, N200_DEFAULT_MAX_INSTANCES,
-};
+pub use instance_manager::{N200InstanceId, N200InstanceManager, N200_DEFAULT_MAX_INSTANCES};
 
 pub use processor::N200Processor;
 
