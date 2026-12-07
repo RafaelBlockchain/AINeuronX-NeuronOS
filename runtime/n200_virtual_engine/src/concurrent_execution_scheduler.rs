@@ -1,4 +1,6 @@
+use std::any::Any;
 use std::collections::{BTreeSet, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
@@ -248,7 +250,11 @@ fn worker_loop(shared: Arc<SharedScheduler>) {
             return;
         };
 
-        let outcome = execute_task(&task.instance, task.operation);
+        // A task panic is converted into an ordinary execution error.
+        // The worker then continues processing subsequent tasks.
+        let outcome = catch_task_panic(|| execute_task(&task.instance, task.operation));
+
+        // Always release the instance slot and publish one task result.
         let mut state = lock_state(&shared);
         state.active_instances.remove(&task.instance_id);
         state.results.push_back(N200ScheduledTaskResult {
@@ -257,6 +263,29 @@ fn worker_loop(shared: Arc<SharedScheduler>) {
             outcome,
         });
         shared.changed.notify_all();
+    }
+}
+
+fn catch_task_panic<F>(execute: F) -> N200Result<N200OperationResult>
+where
+    F: FnOnce() -> N200Result<N200OperationResult>,
+{
+    match catch_unwind(AssertUnwindSafe(execute)) {
+        Ok(outcome) => outcome,
+        Err(payload) => Err(N200Error::ExecutionFailure(format!(
+            "N200 task panicked: {}",
+            panic_payload_message(payload.as_ref())
+        ))),
+    }
+}
+
+fn panic_payload_message(payload: &(dyn Any + Send)) -> String {
+    if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else if let Some(message) = payload.downcast_ref::<&'static str>() {
+        (*message).to_string()
+    } else {
+        "unknown panic payload".to_string()
     }
 }
 
@@ -307,5 +336,30 @@ fn execute_operation(
         } => processor
             .execute_vector_mac_i16(accumulator, lhs, rhs)
             .map(N200OperationResult::VectorI32),
+    }
+}
+
+#[cfg(test)]
+mod panic_recovery_tests {
+    use super::*;
+
+    #[test]
+    fn task_panic_is_converted_to_execution_failure() {
+        let outcome = catch_task_panic(|| {
+            panic!("intentional task panic for recovery test");
+        });
+
+        assert!(matches!(
+            outcome,
+            Err(N200Error::ExecutionFailure(message))
+                if message.contains("intentional task panic for recovery test")
+        ));
+    }
+
+    #[test]
+    fn task_error_does_not_change_normal_error_results() {
+        let outcome = catch_task_panic(|| Err(N200Error::ResourceLimitExceeded));
+
+        assert_eq!(outcome, Err(N200Error::ResourceLimitExceeded));
     }
 }
