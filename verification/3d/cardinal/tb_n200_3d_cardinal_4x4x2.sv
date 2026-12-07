@@ -824,7 +824,177 @@ module tb_n200_3d_cardinal_4x4x2;
             // WAIT FOR BOTH DESTINATION HANDSHAKES
             // ------------------------------------------------
 
-            timeout = 0;
+                        timeout = 0;
 
             while (
-           
+                (!received_a || !received_b) &&
+                timeout < MAX_WAIT_CYCLES
+            ) begin
+
+                @(posedge clk);
+
+                if (
+                    !received_a &&
+                    local_out_valid[3] &&
+                    local_out_ready[3]
+                ) begin
+
+                    if (local_out_data[3] === packet_a) begin
+                        received_a = 1'b1;
+                    end
+                    else begin
+                        record_fail(3002);
+                        received_a = 1'b1;
+                    end
+
+                end
+
+                if (
+                    !received_b &&
+                    local_out_valid[19] &&
+                    local_out_ready[19]
+                ) begin
+
+                    if (local_out_data[19] === packet_b) begin
+                        received_b = 1'b1;
+                    end
+                    else begin
+                        record_fail(3003);
+                        received_b = 1'b1;
+                    end
+
+                end
+
+                timeout = timeout + 1;
+
+            end
+
+            // ------------------------------------------------
+            // VERIFY TRANSFER A
+            // ------------------------------------------------
+
+            if (received_a) begin
+
+                tests_passed = tests_passed + 1;
+
+                $display(
+                    "PASS: Transfer A delivered correctly"
+                );
+
+            end
+            else begin
+
+                record_fail(3002);
+
+            end
+
+            // ------------------------------------------------
+            // VERIFY TRANSFER B
+            // ------------------------------------------------
+
+            if (received_b) begin
+
+                tests_passed = tests_passed + 1;
+
+                $display(
+                    "PASS: Transfer B delivered correctly"
+                );
+
+            end
+            else begin
+
+                record_fail(3003);
+
+            end
+
+            // ------------------------------------------------
+            // RELEASE DESTINATIONS
+            // ------------------------------------------------
+
+            @(negedge clk);
+
+            local_out_ready[3]  = 1'b0;
+            local_out_ready[19] = 1'b0;
+
+            $display("TEST 3 COMPLETED");
+
+        end
+
+    endtask
+
+    // ============================================================
+    // MAIN TEST SEQUENCE
+    // ============================================================
+
+    initial begin
+
+        tests_passed = 0;
+        tests_failed = 0;
+
+        rst_n = 1'b0;
+
+        clear_interfaces();
+
+        $display("");
+        $display("================================================");
+        $display("N200 3D CARDINAL 4X4X2 VERIFICATION");
+        $display("================================================");
+
+        test_all_routing_combinations();
+
+        test_destination_backpressure();
+
+        test_simultaneous_transfers();
+
+        $display("");
+        $display("================================================");
+        $display("VERIFICATION SUMMARY");
+        $display("================================================");
+
+        $display("Expected: %0d", EXPECTED_TESTS);
+        $display("Passed:   %0d", tests_passed);
+        $display("Failed:   %0d", tests_failed);
+
+        if (
+            tests_failed == 0 &&
+            tests_passed == EXPECTED_TESTS
+        ) begin
+
+            $display("");
+            $display("RESULT: PASS");
+            $display("");
+
+            $finish;
+
+        end
+        else begin
+
+            $display("");
+            $display("RESULT: FAIL");
+            $display("");
+
+            $fatal(
+                1,
+                "N200 3D CARDINAL 4X4X2 VERIFICATION FAILED"
+            );
+
+        end
+
+    end
+
+    // ============================================================
+    // GLOBAL WATCHDOG
+    // ============================================================
+
+    initial begin
+
+        #10000000;
+
+        $fatal(
+            1,
+            "GLOBAL WATCHDOG TIMEOUT"
+        );
+
+    end
+
+endmodule
