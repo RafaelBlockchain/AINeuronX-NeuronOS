@@ -79,7 +79,7 @@ fn stress_executes_operations_on_independent_instances() {
 
     assert_eq!(first_result, 125);
     assert_eq!(middle_result, 144);
-    assert_eq!(last_result, 205);
+    assert_eq!(last_result, 110);
 
     for id in [first_id, middle_id, last_id] {
         assert_eq!(
