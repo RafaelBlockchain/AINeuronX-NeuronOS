@@ -11,7 +11,7 @@ use crate::instance_manager::{
 };
 use crate::processor::N200Processor;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 struct ConcurrentTask {
     task_id: N200TaskId,
     instance_id: N200InstanceId,
