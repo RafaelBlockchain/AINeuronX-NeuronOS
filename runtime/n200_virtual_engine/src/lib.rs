@@ -4,12 +4,13 @@
 //!
 //! This crate provides foundational runtime structures, functional
 //! arithmetic execution, independent multi-instance management,
-//! and sequential multi-instance task scheduling.
+//! sequential task scheduling, and concurrent multi-worker execution.
 //!
 //! Matrix computation, systolic execution, cycle-accurate simulation,
-//! parallel scheduling, licensing, and deployment are separate stages.
+//! licensing, and deployment are separate stages.
 
 pub mod compute_engine;
+pub mod concurrent_execution_scheduler;
 pub mod config;
 pub mod error;
 pub mod execution_scheduler;
@@ -18,6 +19,8 @@ pub mod instance_manager;
 pub mod processor;
 
 pub use compute_engine::N200ComputeEngine;
+
+pub use concurrent_execution_scheduler::N200ConcurrentExecutionScheduler;
 
 pub use config::{
     ExecutionMode, ProcessorConfig, N200_ACC_WIDTH, N200_DATA_WIDTH, N200_MAX_MESH_DIMENSION,
