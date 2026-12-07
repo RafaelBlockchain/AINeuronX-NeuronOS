@@ -112,9 +112,9 @@ mod tests {
 
     fn host_with_cpus(logical_cpu_count: usize) -> HostProfile {
         HostProfile {
-            operating_system: "test-os".to_string(),
-            architecture: "test-architecture".to_string(),
-            operating_system_family: "test-family".to_string(),
+            operating_system: "test-os",
+            architecture: "test-architecture",
+            operating_system_family: "test-family",
             logical_cpu_count,
         }
     }
