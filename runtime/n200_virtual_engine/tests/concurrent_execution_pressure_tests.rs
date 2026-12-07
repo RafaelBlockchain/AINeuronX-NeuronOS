@@ -17,9 +17,7 @@ fn create_running_manager(count: usize) -> (N200InstanceManager, Vec<u64>) {
     let mut instance_ids = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let instance_id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
         manager.instance_mut(instance_id).unwrap().start().unwrap();
         instance_ids.push(instance_id);
@@ -131,8 +129,7 @@ fn pressure_scheduler_handles_simultaneous_producer_bursts() {
                 let instance_ids_ref = &instance_ids;
 
                 scope.spawn(move || {
-                    let mut producer_submissions =
-                        Vec::with_capacity(OPERATIONS_PER_PRODUCER);
+                    let mut producer_submissions = Vec::with_capacity(OPERATIONS_PER_PRODUCER);
 
                     for operation_index in 0..OPERATIONS_PER_PRODUCER {
                         let instance_index =
@@ -143,11 +140,7 @@ fn pressure_scheduler_handles_simultaneous_producer_bursts() {
                         let rhs = producer_index as i16;
 
                         let task_id = scheduler_ref
-                            .enqueue(
-                                manager_ref,
-                                instance_id,
-                                N200Operation::AddI16 { lhs, rhs },
-                            )
+                            .enqueue(manager_ref, instance_id, N200Operation::AddI16 { lhs, rhs })
                             .unwrap();
 
                         producer_submissions.push((
