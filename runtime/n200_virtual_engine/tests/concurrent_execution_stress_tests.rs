@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use n200_virtual_engine::{
-    N200ConcurrentExecutionScheduler, N200InstanceManager, N200Operation,
-    N200OperationResult, ProcessorConfig,
+    N200ConcurrentExecutionScheduler, N200InstanceManager, N200Operation, N200OperationResult,
+    ProcessorConfig,
 };
 
 const STRESS_INSTANCE_COUNT: usize = 215;
@@ -14,9 +14,7 @@ fn create_running_manager(count: usize) -> (N200InstanceManager, Vec<u64>) {
     let mut instance_ids = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let instance_id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
         manager.instance_mut(instance_id).unwrap().start().unwrap();
         instance_ids.push(instance_id);
@@ -32,8 +30,7 @@ fn stress_executes_6880_operations_across_215_instances() {
     let total_operations = STRESS_INSTANCE_COUNT * OPERATIONS_PER_INSTANCE;
 
     let mut scheduler =
-        N200ConcurrentExecutionScheduler::new(STRESS_WORKER_COUNT, total_operations)
-            .unwrap();
+        N200ConcurrentExecutionScheduler::new(STRESS_WORKER_COUNT, total_operations).unwrap();
 
     let mut expected_results = BTreeMap::new();
 
@@ -63,10 +60,7 @@ fn stress_executes_6880_operations_across_215_instances() {
                 .enqueue(&manager, *instance_id, operation)
                 .unwrap();
 
-            expected_results.insert(
-                task_id,
-                (*instance_id, expected_result),
-            );
+            expected_results.insert(task_id, (*instance_id, expected_result));
         }
     }
 
