@@ -24,6 +24,8 @@ pub use compute_engine::N200ComputeEngine;
 
 pub use host_environment::HostProfile;
 
+pub use resource_manager::{N200ResourceManager, ResourceLimits};
+
 pub use concurrent_execution_scheduler::N200ConcurrentExecutionScheduler;
 
 pub use config::{
