@@ -3,14 +3,16 @@
 //! AINeuronX N200 Virtual Runtime.
 //!
 //! This crate provides foundational runtime structures, functional
-//! arithmetic execution, and independent multi-instance management.
+//! arithmetic execution, independent multi-instance management,
+//! and sequential multi-instance task scheduling.
 //!
 //! Matrix computation, systolic execution, cycle-accurate simulation,
-//! licensing, and deployment are separate implementation stages.
+//! parallel scheduling, licensing, and deployment are separate stages.
 
 pub mod compute_engine;
 pub mod config;
 pub mod error;
+pub mod execution_scheduler;
 pub mod execution_state;
 pub mod instance_manager;
 pub mod processor;
@@ -23,6 +25,11 @@ pub use config::{
 };
 
 pub use error::{N200Error, N200Result};
+
+pub use execution_scheduler::{
+    N200ExecutionScheduler, N200Operation, N200OperationResult, N200ScheduledTaskResult,
+    N200TaskId, N200_DEFAULT_MAX_PENDING_TASKS,
+};
 
 pub use execution_state::{ExecutionState, ProcessorStatus};
 
@@ -69,5 +76,18 @@ mod tests {
 
         assert_eq!(manager.instance_count(), 0);
         assert_eq!(manager.max_instances(), N200_DEFAULT_MAX_INSTANCES);
+    }
+
+    #[test]
+    fn execution_scheduler_is_available() {
+        let scheduler = N200ExecutionScheduler::default();
+
+        assert_eq!(
+            scheduler.max_pending_tasks(),
+            N200_DEFAULT_MAX_PENDING_TASKS
+        );
+
+        assert_eq!(scheduler.pending_task_count(), 0);
+        assert!(scheduler.is_empty());
     }
 }
