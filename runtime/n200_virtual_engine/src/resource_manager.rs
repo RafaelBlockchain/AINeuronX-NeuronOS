@@ -1,4 +1,4 @@
-use crate::error::{N200Error, N200Result};
+iuse crate::error::{N200Error, N200Result};
 use crate::host_environment::HostProfile;
 
 /// Maximum number of virtual instances supported by the default policy.
@@ -143,13 +143,13 @@ mod tests {
     fn resource_manager_caps_large_host_limits() {
         let manager = N200ResourceManager::from_host(host_with_cpus(usize::MAX)).unwrap();
 
-        assert_eq!(manager.limits().max_workers, MAX_WORKERS);
+        assert_eq!(manager.limits().max_workers, 
+        MAX_WORKERS);
+        assert_eq!(manager.limits().max_instances, 
+        N200_RESOURCE_MAX_INSTANCES);
         assert_eq!(
-            manager.limits().max_instances,
-            N200_RESOURCE_MAX_INSTANCES
-        );
-        assert_eq!(manager.limits().max_pending_tasks,
-        N200_RESOURCE_MAX_PENDING_TASKS
+            manager.limits().max_pending_tasks,
+            N200_RESOURCE_MAX_PENDING_TASKS
         );
     }
 
