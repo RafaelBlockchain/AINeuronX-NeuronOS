@@ -60,10 +60,7 @@ impl N200InstanceManager {
     }
 
     /// Creates a new independent N200 Virtual instance.
-    pub fn create_instance(
-        &mut self,
-        config: ProcessorConfig,
-    ) -> N200Result<N200InstanceId> {
+    pub fn create_instance(&mut self, config: ProcessorConfig) -> N200Result<N200InstanceId> {
         if self.instances.len() >= self.max_instances {
             return Err(N200Error::ResourceLimitExceeded);
         }
@@ -82,20 +79,14 @@ impl N200InstanceManager {
     }
 
     /// Returns an immutable reference to an instance.
-    pub fn instance(
-        &self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<&N200Processor> {
+    pub fn instance(&self, instance_id: N200InstanceId) -> N200Result<&N200Processor> {
         self.instances
             .get(&instance_id)
             .ok_or(N200Error::InstanceNotFound(instance_id))
     }
 
     /// Returns a mutable reference to an instance.
-    pub fn instance_mut(
-        &mut self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<&mut N200Processor> {
+    pub fn instance_mut(&mut self, instance_id: N200InstanceId) -> N200Result<&mut N200Processor> {
         self.instances
             .get_mut(&instance_id)
             .ok_or(N200Error::InstanceNotFound(instance_id))
@@ -104,10 +95,7 @@ impl N200InstanceManager {
     /// Removes an instance and returns its processor.
     ///
     /// Removed instance identifiers are never reused.
-    pub fn remove_instance(
-        &mut self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<N200Processor> {
+    pub fn remove_instance(&mut self, instance_id: N200InstanceId) -> N200Result<N200Processor> {
         self.instances
             .remove(&instance_id)
             .ok_or(N200Error::InstanceNotFound(instance_id))
