@@ -141,22 +141,15 @@ mod tests {
     fn resource_manager_rejects_zero_cpu_hosts() {
         let result = N200ResourceManager::from_host(host_with_cpus(0));
 
-        assert!(matches!(
-            result,
-            Err(N200Error::InvalidConfiguration(_))
-        ));
+        assert!(matches!(result, Err(N200Error::InvalidConfiguration(_))));
     }
 
     #[test]
     fn resource_manager_caps_large_host_limits() {
-        let manager =
-            N200ResourceManager::from_host(host_with_cpus(usize::MAX)).unwrap();
+        let manager = N200ResourceManager::from_host(host_with_cpus(usize::MAX)).unwrap();
 
         assert_eq!(manager.limits().max_workers, MAX_WORKERS);
-        assert_eq!(
-            manager.limits().max_instances,
-            N200_RESOURCE_MAX_INSTANCES
-        );
+        assert_eq!(manager.limits().max_instances, N200_RESOURCE_MAX_INSTANCES);
         assert_eq!(
             manager.limits().max_pending_tasks,
             N200_RESOURCE_MAX_PENDING_TASKS
