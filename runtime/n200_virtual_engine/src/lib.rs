@@ -47,6 +47,8 @@ pub use instance_manager::{N200InstanceId, N200InstanceManager, N200_DEFAULT_MAX
 
 pub use processor::N200Processor;
 
+pub use persistent_config::PersistentConfig;
+
 /// Official runtime name.
 pub const N200_RUNTIME_NAME: &str = "AINeuronX N200 Virtual Runtime";
 
