@@ -136,7 +136,7 @@ fn concurrent_execution_soak_preserves_results_across_repeated_rounds() {
     let mut total_completed = 0usize;
 
     for instance_id in &instance_ids {
-        let expected_instance_operations =SOAK_ROUND_COUNT * OPERATIONS_PER_INSTANCE_PER_ROUND;
+        let expected_instance_operations = SOAK_ROUND_COUNT * OPERATIONS_PER_INSTANCE_PER_ROUND;
 
         assert_eq!(
             completed_per_instance.get(instance_id),
