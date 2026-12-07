@@ -8,8 +8,7 @@ fn create_running_manager(count: usize) -> (N200InstanceManager, Vec<u64>) {
     let mut ids = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let id = 
-        manager.create_instance(ProcessorConfig::default()).unwrap();
+        let id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
         manager.instance_mut(id).unwrap().start().unwrap();
         ids.push(id);
@@ -44,10 +43,7 @@ fn concurrent_scheduler_executes_different_instances_independently() {
 
     assert_eq!(result_b.task_id, task_b);
     assert_eq!(result_b.instance_id, ids[1]);
-    assert_eq!(
-        result_b.outcome,
-        Ok(N200OperationResult::ScalarI16(27))
-    );
+    assert_eq!(result_b.outcome, Ok(N200OperationResult::ScalarI16(27)));
 
     drop(guard_a);
 
@@ -55,10 +51,7 @@ fn concurrent_scheduler_executes_different_instances_independently() {
 
     assert_eq!(result_a.task_id, task_a);
     assert_eq!(result_a.instance_id, ids[0]);
-    assert_eq!(
-        result_a.outcome,
-        Ok(N200OperationResult::ScalarI16(15))
-    );
+    assert_eq!(result_a.outcome, Ok(N200OperationResult::ScalarI16(15)));
 
     scheduler.shutdown();
 }
@@ -79,8 +72,9 @@ fn concurrent_scheduler_preserves_fifo_order_per_instance() {
         .enqueue(&manager, ids[0], add_operation(10, 20))
         .unwrap();
 
-    let independent_task = 
-    scheduler.enqueue(&manager,ids[1],N200Operation::MulI16 { lhs: 6, rhs: 7 },).unwrap();
+    let independent_task = scheduler
+        .enqueue(&manager, ids[1], N200Operation::MulI16 { lhs: 6, rhs: 7 })
+        .unwrap();
 
     // The independent instance must not be blocked by instance A.
     let independent_result = scheduler.wait_next_result().unwrap();
@@ -98,10 +92,7 @@ fn concurrent_scheduler_preserves_fifo_order_per_instance() {
     let second_result = scheduler.wait_next_result().unwrap();
 
     assert_eq!(first_result.task_id, first_task);
-    assert_eq!(
-        first_result.outcome,
-        Ok(N200OperationResult::ScalarI16(3))
-    );
+    assert_eq!(first_result.outcome, Ok(N200OperationResult::ScalarI16(3)));
 
     assert_eq!(second_result.task_id, second_task);
     assert_eq!(
@@ -116,13 +107,9 @@ fn concurrent_scheduler_preserves_fifo_order_per_instance() {
 fn concurrent_scheduler_task_failure_does_not_stop_other_workers() {
     let mut manager = N200InstanceManager::new(2).unwrap();
 
-    let failed_instance = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let failed_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
 
-    let healthy_instance = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let healthy_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
 
     manager
         .instance_mut(healthy_instance)
@@ -155,10 +142,7 @@ fn concurrent_scheduler_task_failure_does_not_stop_other_workers() {
         .find(|result| result.task_id == healthy_task)
         .unwrap();
 
-    assert_eq!(
-        failed_result.outcome,
-        Err(N200Error::InvalidExecutionState)
-    );
+    assert_eq!(failed_result.outcome, Err(N200Error::InvalidExecutionState));
 
     assert_eq!(
         healthy_result.outcome,
@@ -201,16 +185,10 @@ fn concurrent_scheduler_shutdown_drains_accepted_tasks() {
     let second_result = scheduler.wait_next_result().unwrap();
 
     assert_eq!(first_result.task_id, first_task);
-    assert_eq!(
-        first_result.outcome,
-        Ok(N200OperationResult::ScalarI16(5))
-    );
+    assert_eq!(first_result.outcome, Ok(N200OperationResult::ScalarI16(5)));
 
     assert_eq!(second_result.task_id, second_task);
-    assert_eq!(
-        second_result.outcome,
-        Ok(N200OperationResult::ScalarI16(9))
-    );
+    assert_eq!(second_result.outcome, Ok(N200OperationResult::ScalarI16(9)));
 
     assert!(scheduler.wait_next_result().is_none());
 
