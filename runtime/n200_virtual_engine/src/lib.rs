@@ -19,6 +19,7 @@ pub mod host_environment;
 pub mod instance_manager;
 pub mod processor;
 pub mod resource_manager;
+pub mod persistent_config;
 
 pub use compute_engine::N200ComputeEngine;
 
