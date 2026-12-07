@@ -1,38 +1,6 @@
 
 `timescale 1ns/1ps
 
-// ============================================================
-// AINeuronX N200 3D CARDINAL ROUTER
-// Independent six-direction implementation
-// ============================================================
-//
-// Ports:
-//   0 = +X
-//   1 = -X
-//   2 = +Y
-//   3 = -Y
-//   4 = +Z
-//   5 = -Z
-//   6 = LOCAL
-//
-// Routing:
-//   Deterministic dimension-order XYZ
-//
-// Packet:
-//   {DEST_X, DEST_Y, DEST_Z, PAYLOAD}
-//
-// Features:
-//   - Six cardinal ports + one local port
-//   - One-entry input buffers
-//   - Round-robin output arbitration
-//   - Valid/ready flow control
-//   - Backpressure support
-//   - Configurable cardinal connectivity
-//
-// No diagonal ports.
-// No 26-neighbor architecture.
-// ============================================================
-
 module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     parameter int DATA_WIDTH   = 16,
     parameter int VECTOR_LANES = 4,
@@ -42,6 +10,9 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     parameter int TILE_Y = 0,
     parameter int TILE_Z = 0,
 
+    // Bit 0: +X, bit 1: -X
+    // Bit 2: +Y, bit 3: -Y
+    // Bit 4: +Z, bit 5: -Z
     parameter logic [5:0] CARDINAL_MASK = 6'b111111
 )(
     input logic clk,
@@ -59,7 +30,11 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
 
     output logic [6:0][
         (3*COORD_WIDTH + DATA_WIDTH*VECTOR_LANES)-1:0
-    ] out_data
+    ] out_data,
+
+    // Error pulse for buffered packets with unreachable
+    // destinations or unavailable cardinal directions.
+    output logic [6:0] route_error
 );
 
     localparam int PAYLOAD_WIDTH =
@@ -79,7 +54,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     // INPUT BUFFERS
     // --------------------------------------------------------
 
-    logic [PORTS-1:0] buffer_valid;
+    logic [6:0] buffer_valid;
 
     logic [PACKET_WIDTH-1:0]
         buffer_data [0:PORTS-1];
@@ -87,9 +62,9 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     logic [2:0]
         route_sel [0:PORTS-1];
 
-    logic [PORTS-1:0] route_valid;
-    logic [PORTS-1:0] buffer_pop;
-    logic [PORTS-1:0] grant_valid;
+    logic [6:0] route_valid;
+    logic [6:0] buffer_pop;
+    logic [6:0] grant_valid;
 
     logic [2:0]
         rr_pointer [0:PORTS-1];
@@ -101,7 +76,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     logic found;
 
     // --------------------------------------------------------
-    // DETERMINISTIC XYZ ROUTING
+    // XYZ DIMENSION-ORDER ROUTING
     // --------------------------------------------------------
 
     function automatic logic [2:0] route_xyz(
@@ -133,31 +108,33 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
 
     always_comb begin
 
-        out_valid = '0;
-        out_data = '0;
-        in_ready = '0;
+        out_valid  = '0;
+        out_data   = '0;
+        in_ready   = '0;
 
         buffer_pop = '0;
         grant_valid = '0;
         route_valid = '0;
+
+        route_error = '0;
 
         for (int i = 0; i < PORTS; i++) begin
             route_sel[i] = 3'd0;
             grant_input[i] = 3'd0;
         end
 
-        // Calculate output route for every buffered packet.
+        // Determine the destination output of every buffer.
 
         for (int i = 0; i < PORTS; i++) begin
 
             route_sel[i] = route_xyz(
-                buffer_data[i][PACKET_WIDTH-1 -: COORD_WIDTH],
-
+                buffer_data[i][
+                    PACKET_WIDTH-1 -: COORD_WIDTH
+                ],
                 buffer_data[i][
                     PACKET_WIDTH-COORD_WIDTH-1
                     -: COORD_WIDTH
                 ],
-
                 buffer_data[i][
                     PAYLOAD_WIDTH+COORD_WIDTH-1
                     -: COORD_WIDTH
@@ -169,6 +146,12 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
             end
             else if (CARDINAL_MASK[route_sel[i]]) begin
                 route_valid[i] = 1'b1;
+            end
+
+            // Invalid buffered packets are reported and dropped.
+            if (buffer_valid[i] && !route_valid[i]) begin
+                route_error[i] = 1'b1;
+                buffer_pop[i] = 1'b1;
             end
 
         end
@@ -196,11 +179,9 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
                     found = 1'b1;
 
                     grant_valid[o] = 1'b1;
-
                     grant_input[o] = candidate_idx;
 
                     out_valid[o] = 1'b1;
-
                     out_data[o] = buffer_data[candidate_idx];
 
                 end
@@ -209,7 +190,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
 
         end
 
-        // Consume a buffer only after successful handshake.
+        // Successful output handshake releases its input buffer.
 
         for (int o = 0; o < PORTS; o++) begin
 
@@ -219,7 +200,8 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
 
         end
 
-        // Input backpressure.
+        // A buffer can accept a new packet if empty or released
+        // during this cycle.
 
         for (int i = 0; i < PORTS; i++) begin
 
@@ -231,7 +213,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     end
 
     // --------------------------------------------------------
-    // SEQUENTIAL BUFFER MANAGEMENT
+    // SEQUENTIAL BUFFER AND ARBITRATION STATE
     // --------------------------------------------------------
 
     always_ff @(posedge clk) begin
@@ -248,7 +230,8 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
         end
         else begin
 
-            // Input buffer update.
+            // Buffer update.
+            // Supports simultaneous dequeue and enqueue.
 
             for (int i = 0; i < PORTS; i++) begin
 
@@ -266,7 +249,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
 
             end
 
-            // Round-robin pointer update.
+            // Update round-robin arbitration pointers.
 
             for (int o = 0; o < PORTS; o++) begin
 
