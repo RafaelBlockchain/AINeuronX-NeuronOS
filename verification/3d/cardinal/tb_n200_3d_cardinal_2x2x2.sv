@@ -73,13 +73,11 @@ module tb_n200_3d_cardinal_2x2x2;
         logic [COORD_WIDTH-1:0] dz;
 
         begin
-
             dx = dest_id % 2;
             dy = (dest_id / 2) % 2;
             dz = dest_id / 4;
 
             make_packet = {dx, dy, dz, payload};
-
         end
 
     endfunction
@@ -96,7 +94,7 @@ module tb_n200_3d_cardinal_2x2x2;
 
         int timeout_count;
 
-        begin
+        begin : INJECT_PACKET_BODY
 
             timeout_count = 0;
 
@@ -109,9 +107,16 @@ module tb_n200_3d_cardinal_2x2x2;
                 timeout_count++;
 
                 if (timeout_count > 100) begin
-                    $error("Injection timeout: source %0d", source_id);
+
+                    $error(
+                        "Injection timeout: source %0d",
+                        source_id
+                    );
+
                     tests_failed++;
-                    return;
+
+                    disable INJECT_PACKET_BODY;
+
                 end
 
             end
@@ -144,7 +149,7 @@ module tb_n200_3d_cardinal_2x2x2;
 
         logic [PACKET_WIDTH-1:0] received_packet;
 
-        begin
+        begin : RECEIVE_PACKET_BODY
 
             timeout_count = 0;
 
@@ -162,7 +167,8 @@ module tb_n200_3d_cardinal_2x2x2;
                     );
 
                     tests_failed++;
-                    return;
+
+                    disable RECEIVE_PACKET_BODY;
 
                 end
 
@@ -189,7 +195,7 @@ module tb_n200_3d_cardinal_2x2x2;
 
             end
 
-            // Handshake the received packet.
+            // Complete local output handshake.
 
             local_out_ready[dest_id] = 1'b1;
 
@@ -258,19 +264,21 @@ module tb_n200_3d_cardinal_2x2x2;
             payload = '0;
             payload[31:0] = 32'hA55A1234;
 
-            // Destination 7 remains blocked.
+            // Keep destination 7 blocked.
 
             local_out_ready[7] = 1'b0;
 
             inject_packet(0, 7, payload);
 
-            // Wait until the packet reaches destination 7.
+            // Wait for the packet to reach destination 7.
 
             repeat (20) @(negedge clk);
 
             if (!local_out_valid[7]) begin
 
-                $error("Backpressure test: packet did not arrive");
+                $error(
+                    "Backpressure test: packet did not arrive"
+                );
 
                 tests_failed++;
 
@@ -279,7 +287,7 @@ module tb_n200_3d_cardinal_2x2x2;
 
                 held_packet = local_out_data[7];
 
-                // Packet must remain stable under backpressure.
+                // Verify valid and data stability.
 
                 repeat (5) begin
 
@@ -310,11 +318,15 @@ module tb_n200_3d_cardinal_2x2x2;
                 end
                 else begin
 
-                    $error("Backpressure packet corruption");
+                    $error(
+                        "Backpressure packet corruption"
+                    );
 
                     tests_failed++;
 
                 end
+
+                // Release destination.
 
                 local_out_ready[7] = 1'b1;
 
@@ -344,7 +356,9 @@ module tb_n200_3d_cardinal_2x2x2;
         begin
 
             $display("");
-            $display("TEST 3: SIMULTANEOUS INDEPENDENT TRANSFERS");
+            $display(
+                "TEST 3: SIMULTANEOUS INDEPENDENT TRANSFERS"
+            );
 
             payload_a = '0;
             payload_b = '0;
@@ -354,7 +368,6 @@ module tb_n200_3d_cardinal_2x2x2;
 
             // Node 0 -> Node 1.
             // Node 4 -> Node 5.
-            // These are independent paths.
 
             @(negedge clk);
 
@@ -376,7 +389,7 @@ module tb_n200_3d_cardinal_2x2x2;
             local_in_valid[0] = 1'b0;
             local_in_valid[4] = 1'b0;
 
-            // Wait for both packets.
+            // Receive both packets independently.
 
             fork
 
