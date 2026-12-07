@@ -16,6 +16,7 @@ pub mod error;
 pub mod execution_scheduler;
 pub mod execution_state;
 pub mod host_environment;
+pub mod resource_manager;
 pub mod instance_manager;
 pub mod processor;
 
