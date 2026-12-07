@@ -1,15 +1,11 @@
 use std::thread;
 
-use n200_virtual_engine::{
-    N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus,
-};
+use n200_virtual_engine::{N200Error, N200InstanceManager, ProcessorConfig, ProcessorStatus};
 
 #[test]
 fn recovery_rejects_instance_while_shared_handles_exist() {
     let mut manager = N200InstanceManager::new(4).unwrap();
-    let instance_id = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
     let handle = manager.instance_handle(instance_id).unwrap();
     let poison_handle = handle.clone();
@@ -32,7 +28,11 @@ fn recovery_rejects_instance_while_shared_handles_exist() {
 
     assert_eq!(manager.instance_count(), 1);
     assert_eq!(
-        manager.instance(instance_id).unwrap().execution_state().status(),
+        manager
+            .instance(instance_id)
+            .unwrap()
+            .execution_state()
+            .status(),
         ProcessorStatus::Ready
     );
 }
@@ -40,9 +40,7 @@ fn recovery_rejects_instance_while_shared_handles_exist() {
 #[test]
 fn recovery_resets_processor_state_and_operation_counter() {
     let mut manager = N200InstanceManager::new(4).unwrap();
-    let instance_id = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
     manager.instance_mut(instance_id).unwrap().start().unwrap();
     manager
@@ -52,7 +50,6 @@ fn recovery_resets_processor_state_and_operation_counter() {
         .unwrap();
 
     let handle = manager.instance_handle(instance_id).unwrap();
-
     let poison_handle = handle.clone();
 
     let worker = thread::spawn(move || {
@@ -68,23 +65,14 @@ fn recovery_resets_processor_state_and_operation_counter() {
 
     let processor = manager.instance(instance_id).unwrap();
 
-    assert_eq!(
-        processor.execution_state().status(),
-        ProcessorStatus::Ready
-    );
-
-    assert_eq!(
-        processor.execution_state().completed_operations(),
-        0
-    );
+    assert_eq!(processor.execution_state().status(), ProcessorStatus::Ready);
+    assert_eq!(processor.execution_state().completed_operations(), 0);
 }
 
 #[test]
 fn recovery_preserves_instance_identifier() {
     let mut manager = N200InstanceManager::new(4).unwrap();
-    let instance_id = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
     let handle = manager.instance_handle(instance_id).unwrap();
     let poison_handle = handle.clone();
@@ -111,9 +99,7 @@ fn recovery_preserves_instance_identifier() {
 #[test]
 fn recovery_rejects_healthy_instance_without_damaging_it() {
     let mut manager = N200InstanceManager::new(4).unwrap();
-    let instance_id = manager
-        .create_instance(ProcessorConfig::default())
-        .unwrap();
+    let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
     assert!(matches!(
         manager.recover_instance(instance_id),
@@ -121,7 +107,11 @@ fn recovery_rejects_healthy_instance_without_damaging_it() {
     ));
 
     assert_eq!(
-        manager.instance(instance_id).unwrap().execution_state().status(),
+        manager
+            .instance(instance_id)
+            .unwrap()
+            .execution_state()
+            .status(),
         ProcessorStatus::Ready
     );
 }
