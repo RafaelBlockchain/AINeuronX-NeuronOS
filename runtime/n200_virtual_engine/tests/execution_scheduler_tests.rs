@@ -147,4 +147,4 @@ fn scheduler_reports_vector_mac_results() {
         result.outcome,
         Ok(N200OperationResult::VectorI32([21, 62, 123, 204]))
     );
-    }
+}
