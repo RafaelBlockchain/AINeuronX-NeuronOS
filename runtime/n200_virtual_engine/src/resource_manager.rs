@@ -1,4 +1,4 @@
-iuse crate::error::{N200Error, N200Result};
+use crate::error::{N200Error, N200Result};
 use crate::host_environment::HostProfile;
 
 /// Maximum number of virtual instances supported by the default policy.
@@ -103,14 +103,19 @@ impl N200ResourceManager {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        N200ResourceManager, MAX_WORKERS, N200_RESOURCE_MAX_INSTANCES,
+        N200_RESOURCE_MAX_PENDING_TASKS,
+    };
+    use crate::error::N200Error;
+    use crate::host_environment::HostProfile;
 
-    fn host_with_cpus(cpu_count: usize) -> HostProfile {
+    fn host_with_cpus(logical_cpu_count: usize) -> HostProfile {
         HostProfile {
-            operating_system: "test-os",
-            architecture: "test-arch",
-            operating_system_family: "unix",
-            logical_cpu_count: cpu_count,
+            operating_system: "test-os".to_string(),
+            architecture: "test-architecture".to_string(),
+            operating_system_family: "test-family".to_string(),
+            logical_cpu_count,
         }
     }
 
@@ -133,20 +138,25 @@ mod tests {
     }
 
     #[test]
-    fn resource_manager_rejects_zero_cpu_count() {
+    fn resource_manager_rejects_zero_cpu_hosts() {
         let result = N200ResourceManager::from_host(host_with_cpus(0));
 
-        assert!(matches!(result, Err(N200Error::InvalidConfiguration(_))));
+        assert!(matches!(
+            result,
+            Err(N200Error::InvalidConfiguration(_))
+        ));
     }
 
     #[test]
     fn resource_manager_caps_large_host_limits() {
-        let manager = N200ResourceManager::from_host(host_with_cpus(usize::MAX)).unwrap();
+        let manager =
+            N200ResourceManager::from_host(host_with_cpus(usize::MAX)).unwrap();
 
-        assert_eq!(manager.limits().max_workers, 
-        MAX_WORKERS);
-        assert_eq!(manager.limits().max_instances, 
-        N200_RESOURCE_MAX_INSTANCES);
+        assert_eq!(manager.limits().max_workers, MAX_WORKERS);
+        assert_eq!(
+            manager.limits().max_instances,
+            N200_RESOURCE_MAX_INSTANCES
+        );
         assert_eq!(
             manager.limits().max_pending_tasks,
             N200_RESOURCE_MAX_PENDING_TASKS
@@ -154,32 +164,50 @@ mod tests {
     }
 
     #[test]
-    fn resource_manager_validates_worker_requests() {
+    fn resource_manager_validates_worker_limits() {
         let manager = N200ResourceManager::from_host(host_with_cpus(8)).unwrap();
 
         assert!(manager.validate_workers(1).is_ok());
         assert!(manager.validate_workers(7).is_ok());
-        assert!(manager.validate_workers(0).is_err());
-        assert!(manager.validate_workers(8).is_err());
+        assert!(matches!(
+            manager.validate_workers(0),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
+        assert!(matches!(
+            manager.validate_workers(8),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
     }
 
     #[test]
-    fn resource_manager_validates_instance_requests() {
+    fn resource_manager_validates_instance_limits() {
         let manager = N200ResourceManager::from_host(host_with_cpus(8)).unwrap();
 
         assert!(manager.validate_instances(1).is_ok());
         assert!(manager.validate_instances(56).is_ok());
-        assert!(manager.validate_instances(0).is_err());
-        assert!(manager.validate_instances(57).is_err());
+        assert!(matches!(
+            manager.validate_instances(0),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
+        assert!(matches!(
+            manager.validate_instances(57),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
     }
 
     #[test]
-    fn resource_manager_validates_pending_task_requests() {
+    fn resource_manager_validates_pending_task_limits() {
         let manager = N200ResourceManager::from_host(host_with_cpus(8)).unwrap();
 
         assert!(manager.validate_pending_tasks(1).is_ok());
         assert!(manager.validate_pending_tasks(448).is_ok());
-        assert!(manager.validate_pending_tasks(0).is_err());
-        assert!(manager.validate_pending_tasks(449).is_err());
+        assert!(matches!(
+            manager.validate_pending_tasks(0),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
+        assert!(matches!(
+            manager.validate_pending_tasks(449),
+            Err(N200Error::ResourceLimitExceeded)
+        ));
     }
 }
