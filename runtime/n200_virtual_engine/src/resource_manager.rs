@@ -148,9 +148,8 @@ mod tests {
             manager.limits().max_instances,
             N200_RESOURCE_MAX_INSTANCES
         );
-        assert_eq!(
-            manager.limits().max_pending_tasks,
-            N200_RESOURCE_MAX_PENDING_TASKS
+        assert_eq!(manager.limits().max_pending_tasks,
+        N200_RESOURCE_MAX_PENDING_TASKS
         );
     }
 
