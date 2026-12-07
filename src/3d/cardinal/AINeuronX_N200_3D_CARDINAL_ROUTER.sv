@@ -106,8 +106,7 @@ module AINeuronX_N200_3D_CARDINAL_ROUTER #(
     // COMBINATIONAL ROUTING AND ARBITRATION
     // --------------------------------------------------------
 
-    always_comb begin
-
+    always @* begin
         out_valid  = '0;
         out_data   = '0;
         in_ready   = '0;
