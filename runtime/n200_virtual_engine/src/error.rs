@@ -9,6 +9,9 @@ pub enum N200Error {
     /// An operation is not valid in the current execution state.
     InvalidExecutionState,
 
+    /// A requested instance does not exist.
+    InstanceNotFound(u64),
+
     /// A configured or requested resource exceeds supported limits.
     ResourceLimitExceeded,
 
@@ -27,6 +30,9 @@ impl fmt::Display for N200Error {
             }
             Self::InvalidExecutionState => {
                 write!(f, "Invalid N200 execution state")
+            }
+            Self::InstanceNotFound(instance_id) => {
+                write!(f, "N200 instance not found: {instance_id}")
             }
             Self::ResourceLimitExceeded => {
                 write!(f, "N200 resource limit exceeded")
