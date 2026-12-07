@@ -8,15 +8,9 @@ fn create_running_manager(instance_count: usize) -> (N200InstanceManager, Vec<u6
     let mut instance_ids = Vec::new();
 
     for _ in 0..instance_count {
-        let instance_id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
-        manager
-            .instance_mut(instance_id)
-            .unwrap()
-            .start()
-            .unwrap();
+        manager.instance_mut(instance_id).unwrap().start().unwrap();
 
         instance_ids.push(instance_id);
     }
@@ -153,5 +147,4 @@ fn scheduler_reports_vector_mac_results() {
         result.outcome,
         Ok(N200OperationResult::VectorI32([21, 62, 123, 204]))
     );
-}
-        
+    }
