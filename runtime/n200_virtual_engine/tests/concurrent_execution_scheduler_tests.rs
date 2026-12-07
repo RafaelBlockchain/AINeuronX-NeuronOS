@@ -8,9 +8,8 @@ fn create_running_manager(count: usize) -> (N200InstanceManager, Vec<u64>) {
     let mut ids = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let id = 
+        manager.create_instance(ProcessorConfig::default()).unwrap();
 
         manager.instance_mut(id).unwrap().start().unwrap();
         ids.push(id);
@@ -80,13 +79,8 @@ fn concurrent_scheduler_preserves_fifo_order_per_instance() {
         .enqueue(&manager, ids[0], add_operation(10, 20))
         .unwrap();
 
-    let independent_task = scheduler
-        .enqueue(
-            &manager,
-            ids[1],
-            N200Operation::MulI16 { lhs: 6, rhs: 7 },
-        )
-        .unwrap();
+    let independent_task = 
+    scheduler.enqueue(&manager,ids[1],N200Operation::MulI16 { lhs: 6, rhs: 7 },).unwrap();
 
     // The independent instance must not be blocked by instance A.
     let independent_result = scheduler.wait_next_result().unwrap();
