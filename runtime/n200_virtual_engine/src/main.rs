@@ -1,6 +1,6 @@
 use n200_virtual_engine::{
-    HostProfile, N200Error, N200InstanceManager, N200ResourceManager, N200Result,
-    N200_RUNTIME_NAME, N200_RUNTIME_VERSION,
+    HostProfile, N200InstanceManager, N200ResourceManager, N200Result, N200_RUNTIME_NAME,
+    N200_RUNTIME_VERSION,
 };
 
 struct RuntimeApplication {
@@ -104,8 +104,20 @@ mod tests {
         let application = RuntimeApplication::initialize().unwrap();
         let limits = application.resources.limits();
 
-        assert!(application.resources.validate_workers(limits.max_workers).is_ok());
-        assert!(application.resources.validate_instances(limits.max_instances).is_ok());
+        assert!(
+            application
+                .resources
+                .validate_workers(limits.max_workers)
+                .is_ok()
+        );
+
+        assert!(
+            application
+                .resources
+                .validate_instances(limits.max_instances)
+                .is_ok()
+        );
+
         assert!(
             application
                 .resources
