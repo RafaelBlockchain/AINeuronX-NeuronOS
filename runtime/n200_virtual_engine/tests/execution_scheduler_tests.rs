@@ -1,26 +1,16 @@
 use n200_virtual_engine::{
-    N200Error, N200ExecutionScheduler, N200InstanceManager, N200Operation,
-    N200OperationResult, ProcessorConfig,
+    N200Error, N200ExecutionScheduler, N200InstanceManager, N200Operation, N200OperationResult,
+    ProcessorConfig,
 };
 
-fn create_running_manager(
-    instance_count: usize,
-) -> (N200InstanceManager, Vec<u64>) {
-    let mut manager =
-        N200InstanceManager::new(instance_count.max(1)).unwrap();
-
+fn create_running_manager(instance_count: usize) -> (N200InstanceManager, Vec<u64>) {
+    let mut manager = N200InstanceManager::new(instance_count.max(1)).unwrap();
     let mut instance_ids = Vec::new();
 
     for _ in 0..instance_count {
-        let instance_id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
-        manager
-            .instance_mut(instance_id)
-            .unwrap()
-            .start()
-            .unwrap();
+        manager.instance_mut(instance_id).unwrap().start().unwrap();
 
         instance_ids.push(instance_id);
     }
@@ -35,18 +25,10 @@ fn scheduler_processes_multiple_instances_in_fifo_order() {
 
     let task_ids = [
         scheduler
-            .enqueue(
-                &manager,
-                ids[0],
-                N200Operation::AddI16 { lhs: 10, rhs: 5 },
-            )
+            .enqueue(&manager, ids[0], N200Operation::AddI16 { lhs: 10, rhs: 5 })
             .unwrap(),
         scheduler
-            .enqueue(
-                &manager,
-                ids[1],
-                N200Operation::MulI16 { lhs: 6, rhs: 7 },
-            )
+            .enqueue(&manager, ids[1], N200Operation::MulI16 { lhs: 6, rhs: 7 })
             .unwrap(),
         scheduler
             .enqueue(
@@ -73,20 +55,12 @@ fn scheduler_preserves_instance_operation_counters() {
 
     for _ in 0..5 {
         scheduler
-            .enqueue(
-                &manager,
-                ids[0],
-                N200Operation::AddI16 { lhs: 1, rhs: 2 },
-            )
+            .enqueue(&manager, ids[0], N200Operation::AddI16 { lhs: 1, rhs: 2 })
             .unwrap();
     }
 
     scheduler
-        .enqueue(
-            &manager,
-            ids[1],
-            N200Operation::MulI16 { lhs: 3, rhs: 4 },
-        )
+        .enqueue(&manager, ids[1], N200Operation::MulI16 { lhs: 3, rhs: 4 })
         .unwrap();
 
     while scheduler.execute_next(&mut manager).is_some() {}
@@ -123,11 +97,7 @@ fn scheduler_does_not_accept_tasks_for_missing_instances() {
     let manager = N200InstanceManager::default();
     let mut scheduler = N200ExecutionScheduler::default();
 
-    let result = scheduler.enqueue(
-        &manager,
-        500,
-        N200Operation::AddI16 { lhs: 1, rhs: 2 },
-    );
+    let result = scheduler.enqueue(&manager, 500, N200Operation::AddI16 { lhs: 1, rhs: 2 });
 
     assert_eq!(result, Err(N200Error::InstanceNotFound(500)));
 }
@@ -151,10 +121,7 @@ fn scheduler_returns_correct_mac_result() {
 
     let result = scheduler.execute_next(&mut manager).unwrap();
 
-    assert_eq!(
-        result.outcome,
-        Ok(N200OperationResult::ScalarI32(205))
-    );
+    assert_eq!(result.outcome, Ok(N200OperationResult::ScalarI32(205)));
 }
 
 #[test]
@@ -178,8 +145,6 @@ fn scheduler_reports_vector_mac_results() {
 
     assert_eq!(
         result.outcome,
-        Ok(N200OperationResult::VectorI32([
-            21, 62, 123, 204
-        ]))
+        Ok(N200OperationResult::VectorI32([21, 62, 123, 204]))
     );
 }
