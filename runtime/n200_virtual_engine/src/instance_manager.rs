@@ -68,10 +68,7 @@ impl N200InstanceManager {
     }
 
     /// Creates a new independent N200 Virtual instance.
-    pub fn create_instance(
-        &mut self,
-        config: ProcessorConfig,
-    ) -> N200Result<N200InstanceId> {
+    pub fn create_instance(&mut self, config: ProcessorConfig) -> N200Result<N200InstanceId> {
         if self.instances.len() >= self.max_instances {
             return Err(N200Error::ResourceLimitExceeded);
         }
@@ -133,10 +130,7 @@ impl N200InstanceManager {
     ///
     /// Workers can retain this handle without retaining a lock on the
     /// global instance registry.
-    pub fn instance_handle(
-        &self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<N200SharedInstance> {
+    pub fn instance_handle(&self, instance_id: N200InstanceId) -> N200Result<N200SharedInstance> {
         self.instances
             .get(&instance_id)
             .cloned()
@@ -148,10 +142,7 @@ impl N200InstanceManager {
     /// Removal is rejected while another owner still holds a shared
     /// instance handle. The instance remains registered on rejection.
     /// Removed instance identifiers are never reused.
-    pub fn remove_instance(
-        &mut self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<N200Processor> {
+    pub fn remove_instance(&mut self, instance_id: N200InstanceId) -> N200Result<N200Processor> {
         let instance = self
             .instances
             .remove(&instance_id)
@@ -184,3 +175,4 @@ impl N200InstanceManager {
         self.instances.keys().copied()
     }
 }
+                
