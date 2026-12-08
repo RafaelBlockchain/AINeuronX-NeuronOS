@@ -109,6 +109,9 @@ impl N200RuntimeOrchestrator {
     }
 
     /// Creates a new N200 instance and transitions it to Running.
+    ///
+    /// If accessing or starting the new instance fails, the orchestrator
+    /// attempts to remove the partially initialized instance.
     pub fn create_instance(&mut self) -> N200Result<N200InstanceId> {
         if self.shutdown {
             return Err(N200Error::InvalidExecutionState);
@@ -118,8 +121,19 @@ impl N200RuntimeOrchestrator {
             .instances
             .create_instance(self.persistent_config.config().clone())?;
 
-        if let Err(error) = self.instances.instance_mut(instance_id)?.start() {
-            let _ = self.instances.remove_instance(instance_id);
+        let start_result = match self.instances.instance_mut(instance_id) {
+            Ok(mut processor) => processor.start(),
+            Err(error) => Err(error),
+        };
+
+        if let Err(error) = start_result {
+            if let Err(cleanup_error) = self.instances.remove_instance(instance_id) {
+                return Err(N200Error::ExecutionFailure(format!(
+                    "Unable to start N200 instance {instance_id}: {error}. \
+                     Cleanup also failed: {cleanup_error}"
+                )));
+            }
+
             return Err(error);
         }
 
@@ -180,6 +194,7 @@ mod tests {
 
     fn temporary_config_path() -> PathBuf {
         let counter = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+
         std::env::temp_dir().join(format!(
             "n200_runtime_orchestrator_{}_{}.cfg",
             std::process::id(),
@@ -213,7 +228,10 @@ mod tests {
         assert_eq!(runtime.instance_count(), 1);
 
         let task_id = runtime
-            .submit_operation(instance_id, N200Operation::AddI16 { lhs: 19, rhs: 23 })
+            .submit_operation(
+                instance_id,
+                N200Operation::AddI16 { lhs: 19, rhs: 23 },
+            )
             .unwrap();
 
         let result = runtime.wait_next_result().unwrap();
@@ -230,16 +248,46 @@ mod tests {
     }
 
     #[test]
+    fn creates_and_removes_instance_successfully() {
+        let path = temporary_config_path();
+        let mut runtime = N200RuntimeOrchestrator::initialize(&path).unwrap();
+
+        let instance_id = runtime.create_instance().unwrap();
+
+        assert_eq!(runtime.instance_count(), 1);
+
+        runtime.remove_instance(instance_id).unwrap();
+
+        assert_eq!(runtime.instance_count(), 0);
+
+        assert!(matches!(
+            runtime.submit_operation(
+                instance_id,
+                N200Operation::AddI16 { lhs: 1, rhs: 2 }
+            ),
+            Err(N200Error::InstanceNotFound(_))
+        ));
+
+        runtime.shutdown();
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn rejects_reserved_execution_modes() {
         let path = temporary_config_path();
         let mut config = ProcessorConfig::default();
+
         config.execution_mode = ExecutionMode::CycleAware;
 
         PersistentConfig::new(config).unwrap().save(&path).unwrap();
 
         let result = N200RuntimeOrchestrator::initialize(&path);
 
-        assert!(matches!(result, Err(N200Error::InvalidConfiguration(_))));
+        assert!(matches!(
+            result,
+            Err(N200Error::InvalidConfiguration(_))
+        ));
+
         std::fs::remove_file(path).unwrap();
     }
 
@@ -247,15 +295,35 @@ mod tests {
     fn rejects_submissions_after_shutdown() {
         let path = temporary_config_path();
         let mut runtime = N200RuntimeOrchestrator::initialize(&path).unwrap();
+
         let instance_id = runtime.create_instance().unwrap();
 
         runtime.shutdown();
 
         assert!(matches!(
-            runtime.submit_operation(instance_id, N200Operation::AddI16 { lhs: 1, rhs: 2 }),
+            runtime.submit_operation(
+                instance_id,
+                N200Operation::AddI16 { lhs: 1, rhs: 2 }
+            ),
+            Err(N200Error::InvalidExecutionState)
+        ));
+
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn rejects_instance_creation_after_shutdown() {
+        let path = temporary_config_path();
+        let mut runtime = N200RuntimeOrchestrator::initialize(&path).unwrap();
+
+        runtime.shutdown();
+
+        assert!(matches!(
+            runtime.create_instance(),
             Err(N200Error::InvalidExecutionState)
         ));
 
         std::fs::remove_file(path).unwrap();
     }
 }
+            
