@@ -153,6 +153,10 @@ module tb_n200_3d_compute_mesh_4x4x4_extended;
         reg [7:0] dy;
         reg [7:0] dz;
 
+        // Explicit-width source coordinates.
+        reg [7:0] source_y;
+        reg [7:0] source_z;
+
         integer a;
         integer b;
 
@@ -176,6 +180,10 @@ module tb_n200_3d_compute_mesh_4x4x4_extended;
             b = 2 + ((host * 13 +
                       sequence_number * 7) % 50);
 
+            // Explicit 8-bit source coordinate assignment.
+            source_y = host % 4;
+            source_z = host / 4;
+
             make_command = {
                 dx,
                 dy,
@@ -187,8 +195,8 @@ module tb_n200_3d_compute_mesh_4x4x4_extended;
                 make_vector(b),
 
                 8'd0,
-                host % 4,
-                host / 4,
+                source_y,
+                source_z,
 
                 6'b0
             };
