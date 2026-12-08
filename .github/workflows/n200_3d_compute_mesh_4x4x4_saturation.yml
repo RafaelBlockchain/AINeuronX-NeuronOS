@@ -6,7 +6,8 @@ on:
     branches:
       - main
     paths:
-      - 'src/3d/**'
+      - 'src/3d/cardinal/**'
+      - 'src/3d/compute/**'
       - 'src/core_compute/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4_saturation.yml'
@@ -14,7 +15,8 @@ on:
     branches:
       - main
     paths:
-      - 'src/3d/**'
+      - 'src/3d/cardinal/**'
+      - 'src/3d/compute/**'
       - 'src/core_compute/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4_saturation.yml'
@@ -50,9 +52,17 @@ jobs:
           set -euo pipefail
 
           required_files=(
-            "src/3d/router/AINeuronX_N200_3D_ROUTER.sv"
+            "src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv"
+            "src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv"
+            "src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv"
             "src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv"
             "src/3d/compute/AINeuronX_N200_3D_COMPUTE_MESH_4X4X4.sv"
+            "src/core_compute/vector/vector_unit.sv"
+            "src/core_compute/tensor/systolic_pe.sv"
+            "src/core_compute/tensor/systolic_array.sv"
+            "src/core_compute/tensor/systolic_ctrl.sv"
+            "src/core_compute/tensor/systolic_buffer.sv"
+            "src/core_compute/Tile_Core_Compute.sv"
             "verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv"
           )
 
@@ -74,9 +84,17 @@ jobs:
             -Wall \
             -s tb_n200_3d_compute_mesh_4x4x4_saturation \
             -o build/n200_saturation/saturation.vvp \
-            src/3d/router/AINeuronX_N200_3D_ROUTER.sv \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
+            src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_MESH_4X4X4.sv \
+            src/core_compute/vector/vector_unit.sv \
+            src/core_compute/tensor/systolic_pe.sv \
+            src/core_compute/tensor/systolic_array.sv \
+            src/core_compute/tensor/systolic_ctrl.sv \
+            src/core_compute/tensor/systolic_buffer.sv \
+            src/core_compute/Tile_Core_Compute.sv \
             verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv
 
       - name: Run saturation and throughput verification
@@ -93,20 +111,20 @@ jobs:
 
           LOG="build/n200_saturation/saturation.log"
 
-          if ! grep -q "HOTSPOT.*PASS" "$LOG"; then
+          grep -q "HOTSPOT.*PASS" "$LOG" || {
             echo "::error::Hotspot saturation scenario did not report PASS."
             exit 1
-          fi
+          }
 
-          if ! grep -q "DISTRIBUTED.*PASS" "$LOG"; then
+          grep -q "DISTRIBUTED.*PASS" "$LOG" || {
             echo "::error::Distributed saturation scenario did not report PASS."
             exit 1
-          fi
+          }
 
-          if ! grep -q "OVERALL.*PASS" "$LOG"; then
+          grep -q "OVERALL.*PASS" "$LOG" || {
             echo "::error::Overall saturation verification did not report PASS."
             exit 1
-          fi
+          }
 
           echo "N200 4x4x4 saturation verification: PASS"
 
