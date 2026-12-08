@@ -1,6 +1,4 @@
-use crate::{
-    ExecutionMode, N200Error, N200Result, ProcessorConfig,
-};
+use crate::{ExecutionMode, N200Error, N200Result, ProcessorConfig};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -94,15 +92,7 @@ impl PersistentConfig {
         };
 
         format!(
-            "{}
-version={}
-data_width={}
-accumulator_width={}
-vector_lanes={}
-mesh_rows={}
-mesh_cols={}
-execution_mode={}
-",
+            "{}\nversion={}\ndata_width={}\naccumulator_width={}\nvector_lanes={}\nmesh_rows={}\nmesh_cols={}\nexecution_mode={}\n",
             CONFIG_HEADER,
             CONFIG_VERSION,
             self.config.data_width,
@@ -119,9 +109,7 @@ execution_mode={}
         let mut lines = contents.lines();
 
         let header = lines.next().ok_or_else(|| {
-            N200Error::InvalidConfiguration(
-                "Configuration header is missing".to_string(),
-            )
+            N200Error::InvalidConfiguration("Configuration header is missing".to_string())
         })?;
 
         if header != CONFIG_HEADER {
@@ -191,29 +179,15 @@ execution_mode={}
         }
 
         let parse_u32 = |key: &str| -> N200Result<u32> {
-            fields
-                .get(key)
-                .unwrap()
-                .parse::<u32>()
-                .map_err(|_| {
-                    N200Error::InvalidConfiguration(format!(
-                        "Invalid numeric value for {}",
-                        key
-                    ))
-                })
+            fields.get(key).unwrap().parse::<u32>().map_err(|_| {
+                N200Error::InvalidConfiguration(format!("Invalid numeric value for {}", key))
+            })
         };
 
         let parse_usize = |key: &str| -> N200Result<usize> {
-            fields
-                .get(key)
-                .unwrap()
-                .parse::<usize>()
-                .map_err(|_| {
-                    N200Error::InvalidConfiguration(format!(
-                        "Invalid numeric value for {}",
-                        key
-                    ))
-                })
+            fields.get(key).unwrap().parse::<usize>().map_err(|_| {
+                N200Error::InvalidConfiguration(format!("Invalid numeric value for {}", key))
+            })
         };
 
         let execution_mode = match fields.get("execution_mode").unwrap().as_str() {
@@ -298,6 +272,10 @@ mod tests {
             restored.config().mesh_cols,
             persistent.config().mesh_cols
         );
+        assert_eq!(
+            restored.config().execution_mode,
+            persistent.config().execution_mode
+        );
     }
 
     #[test]
@@ -325,6 +303,7 @@ mod tests {
 
         assert_eq!(restored.config().data_width, 16);
         assert_eq!(restored.config().vector_lanes, 4);
+        assert!(!path.exists());
     }
 
     #[test]
@@ -393,4 +372,3 @@ unexpected_field=1
         assert!(PersistentConfig::parse(contents).is_err());
     }
 }
-            
