@@ -1,6 +1,47 @@
 
 `timescale 1ns/1ps
 
+// ============================================================
+// AINeuronX N200 3D COMPUTE NODE
+//
+// One cardinal router + one N200 Compute Tile.
+//
+// Router payload: 160 bits
+// Router lanes:   10 x 16 bits
+//
+// Compute vector unit:
+//   4 lanes x 16 bits
+//   4 results x 32 bits = 128 bits
+//
+// Packet:
+//   {DEST_X, DEST_Y, DEST_Z, PAYLOAD}
+//
+// Command payload:
+//   [159:158] = OPCODE
+//   [157:94]  = VECTOR A (4 x 16 bits)
+//   [93:30]   = VECTOR B (4 x 16 bits)
+//   [29:22]   = SOURCE X
+//   [21:14]   = SOURCE Y
+//   [13:6]    = SOURCE Z
+//   [5:0]     = RESERVED (must be zero)
+//
+// Response payload:
+//   [159:158] = OP_CLEAR (response identifier)
+//   [157:30]  = RESULT (4 x 32 bits)
+//   [29:6]    = RESERVED
+//   [5:0]     = RESPONSE_MARKER
+//
+// Cardinal ports:
+//   0 = +X
+//   1 = -X
+//   2 = +Y
+//   3 = -Y
+//   4 = +Z
+//   5 = -Z
+//   6 = LOCAL
+//
+// ============================================================
+
 module AINeuronX_N200_3D_COMPUTE_NODE #(
     parameter int COORD_WIDTH = 8,
 
@@ -13,9 +54,9 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     input logic clk,
     input logic rst_n,
 
-    // ------------------------------------------------
+    // --------------------------------------------------------
     // SIX CARDINAL NETWORK INPUTS
-    // ------------------------------------------------
+    // --------------------------------------------------------
 
     input logic [5:0] network_in_valid,
     output logic [5:0] network_in_ready,
@@ -24,9 +65,9 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         (3*COORD_WIDTH + 160)-1:0
     ] network_in_data,
 
-    // ------------------------------------------------
+    // --------------------------------------------------------
     // SIX CARDINAL NETWORK OUTPUTS
-    // ------------------------------------------------
+    // --------------------------------------------------------
 
     output logic [5:0] network_out_valid,
     input logic [5:0] network_out_ready,
@@ -35,26 +76,37 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         (3*COORD_WIDTH + 160)-1:0
     ] network_out_data,
 
-    // ------------------------------------------------
+    // --------------------------------------------------------
     // RESULT INTERFACE
-    // ------------------------------------------------
+    // --------------------------------------------------------
 
     output logic result_valid,
     input logic result_ready,
+
     output logic [127:0] result_data,
 
-    // ------------------------------------------------
-    // DIAGNOSTICS
-    // ------------------------------------------------
+    // --------------------------------------------------------
+    // ROUTER DIAGNOSTICS
+    // --------------------------------------------------------
 
     output logic [6:0] route_error
 );
 
+    // ========================================================
+    // CONFIGURATION
+    // ========================================================
+
     localparam int DATA_WIDTH = 16;
     localparam int ACC_WIDTH = 32;
-    localparam int VECTOR_LANES = 4;
+
+    // Compute Tile has exactly four vector lanes.
+    localparam int COMPUTE_LANES = 4;
+
+    // Router uses ten 16-bit lanes to transport 160 bits.
+    localparam int ROUTER_LANES = 10;
 
     localparam int PAYLOAD_WIDTH = 160;
+
     localparam int PACKET_WIDTH =
         (3 * COORD_WIDTH) + PAYLOAD_WIDTH;
 
@@ -65,9 +117,9 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     localparam logic [5:0] RESPONSE_MARKER = 6'b101010;
 
-    // ------------------------------------------------
+    // ========================================================
     // ROUTER INTERFACE
-    // ------------------------------------------------
+    // ========================================================
 
     logic [6:0] router_in_valid;
     logic [6:0] router_in_ready;
@@ -79,9 +131,9 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     logic [6:0][PACKET_WIDTH-1:0] router_out_data;
 
-    // ------------------------------------------------
-    // COMPUTE CONTROL
-    // ------------------------------------------------
+    // ========================================================
+    // COMMAND ADAPTER
+    // ========================================================
 
     typedef enum logic [2:0] {
         IDLE,
@@ -98,6 +150,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     logic [PACKET_WIDTH-1:0] response_packet;
 
     logic [1:0] vector_opcode;
+
     logic vector_start;
     logic vector_clear_acc;
 
@@ -110,17 +163,30 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     logic vector_done;
 
     logic response_marker;
+    logic local_response_valid;
 
-    // ------------------------------------------------
-    // TENSOR INTERFACE (RESERVED)
-    // ------------------------------------------------
+    // ========================================================
+    // TENSOR INTERFACE
+    // ========================================================
 
-    // Tensor execution is not part of this network
-    // command protocol yet.
+    // Tensor interface is preserved but not controlled by
+    // this initial network command protocol.
 
-    // ------------------------------------------------
+    logic [1023:0] unused_matrix_a;
+    logic [1023:0] unused_matrix_b;
+
+    logic [2047:0] unused_tensor_accumulators;
+    logic [63:0] unused_tensor_valid;
+
+    logic unused_tensor_busy;
+    logic unused_tensor_done;
+
+    assign unused_matrix_a = '0;
+    assign unused_matrix_b = '0;
+
+    // ========================================================
     // COMMAND DECODING
-    // ------------------------------------------------
+    // ========================================================
 
     assign vector_opcode = command_payload[159:158];
 
@@ -128,53 +194,68 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     assign vector_b = command_payload[93:30];
 
-    assign vector_start = (state == COMPUTE_START);
+    assign vector_start =
+        (state == COMPUTE_START);
 
     assign vector_clear_acc =
         (state == CLEAR_ACCUMULATOR);
 
-    // ------------------------------------------------
+    // ========================================================
     // RESPONSE IDENTIFICATION
-    // ------------------------------------------------
+    // ========================================================
+
+    // Response packets use OP_CLEAR plus the reserved marker.
+    //
+    // Incoming command packets must keep payload[5:0] = 0.
 
     assign response_marker =
         (router_out_data[6][159:158] == OP_CLEAR) &&
         (router_out_data[6][5:0] == RESPONSE_MARKER);
 
-    assign result_valid =
+    assign local_response_valid =
         router_out_valid[6] && response_marker;
+
+    assign result_valid = local_response_valid;
 
     assign result_data =
         router_out_data[6][157:30];
 
-    // ------------------------------------------------
+    // ========================================================
     // ROUTER INPUT CONNECTIONS
-    // ------------------------------------------------
+    // ========================================================
+
+    // Six cardinal inputs connect directly to the network.
 
     assign router_in_valid[5:0] = network_in_valid;
+
     assign router_in_data[5:0] = network_in_data;
 
     assign network_in_ready = router_in_ready[5:0];
 
-    // LOCAL input is reserved for response injection.
+    // LOCAL input is used exclusively for response injection.
 
     assign router_in_valid[6] =
         (state == INJECT_RESPONSE);
 
     assign router_in_data[6] = response_packet;
 
-    // ------------------------------------------------
+    // ========================================================
     // ROUTER OUTPUT CONNECTIONS
-    // ------------------------------------------------
+    // ========================================================
 
     assign network_out_valid = router_out_valid[5:0];
+
     assign network_out_data = router_out_data[5:0];
 
     assign router_out_ready[5:0] = network_out_ready;
 
     // LOCAL output:
-    // - Requests are accepted when the compute node is idle.
-    // - Responses are accepted according to result_ready.
+    //
+    // Incoming command:
+    //   accepted only when compute node is IDLE.
+    //
+    // Incoming response:
+    //   accepted according to result_ready.
 
     always @* begin
 
@@ -185,13 +266,13 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     end
 
-    // ------------------------------------------------
+    // ========================================================
     // CARDINAL ROUTER
-    // ------------------------------------------------
+    // ========================================================
 
     AINeuronX_N200_3D_CARDINAL_ROUTER #(
-        .DATA_WIDTH(16),
-        .VECTOR_LANES(10),
+        .DATA_WIDTH(DATA_WIDTH),
+        .VECTOR_LANES(ROUTER_LANES),
         .COORD_WIDTH(COORD_WIDTH),
 
         .TILE_X(TILE_X),
@@ -214,14 +295,16 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         .route_error(route_error)
     );
 
-    // ------------------------------------------------
+    // ========================================================
     // N200 COMPUTE TILE
-    // ------------------------------------------------
+    // ========================================================
 
     AINeuronX_N200_3D_COMPUTE_TILE #(
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
-        .VECTOR_LANES(VECTOR_LANES/2),
+
+        // Four lanes, not ten.
+        .VECTOR_LANES(COMPUTE_LANES),
 
         .ROWS(8),
         .COLS(8),
@@ -234,6 +317,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         .clk(clk),
         .rst_n(rst_n),
 
+        // Vector interface
         .vector_start(vector_start),
         .vector_opcode(vector_opcode),
         .vector_clear_acc(vector_clear_acc),
@@ -245,22 +329,23 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         .vector_busy(vector_busy),
         .vector_done(vector_done),
 
+        // Tensor interface reserved for a later stage
         .tensor_load(1'b0),
         .tensor_start(1'b0),
 
-        .matrix_a('0),
-        .matrix_b('0),
+        .matrix_a(unused_matrix_a),
+        .matrix_b(unused_matrix_b),
 
-        .tensor_accumulators(),
-        .tensor_valid(),
+        .tensor_accumulators(unused_tensor_accumulators),
+        .tensor_valid(unused_tensor_valid),
 
-        .tensor_busy(),
-        .tensor_done()
+        .tensor_busy(unused_tensor_busy),
+        .tensor_done(unused_tensor_done)
     );
 
-    // ------------------------------------------------
+    // ========================================================
     // COMMAND AND RESPONSE CONTROLLER
-    // ------------------------------------------------
+    // ========================================================
 
     always_ff @(posedge clk or negedge rst_n) begin
 
@@ -269,6 +354,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
             state <= IDLE;
 
             command_payload <= '0;
+
             response_packet <= '0;
 
         end
@@ -276,9 +362,10 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
             case (state)
 
-                // ------------------------------------
-                // ACCEPT A REQUEST AT LOCAL PORT
-                // ------------------------------------
+                // --------------------------------------------
+                // IDLE
+                // Accept a command delivered to LOCAL.
+                // --------------------------------------------
 
                 IDLE: begin
 
@@ -289,45 +376,66 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
                     ) begin
 
                         command_payload <=
-                            router_out_data[6][159:0];
+                            router_out_data[6][PAYLOAD_WIDTH-1:0];
 
                         if (
-                            router_out_data[6][159:158]
-                            == OP_CLEAR
-                        )
+                            router_out_data[6][
+                                PAYLOAD_WIDTH-1 -: 2
+                            ] == OP_CLEAR
+                        ) begin
+
                             state <= CLEAR_ACCUMULATOR;
-                        else
+
+                        end
+                        else begin
+
                             state <= COMPUTE_START;
+
+                        end
 
                     end
 
                 end
 
-                // ------------------------------------
-                // START VECTOR OPERATION
-                // ------------------------------------
+                // --------------------------------------------
+                // COMPUTE_START
+                // Start one vector operation.
+                // --------------------------------------------
 
                 COMPUTE_START: begin
+
                     state <= COMPUTE_WAIT;
+
                 end
 
-                // ------------------------------------
-                // WAIT FOR COMPUTE COMPLETION
-                // ------------------------------------
+                // --------------------------------------------
+                // COMPUTE_WAIT
+                // Wait for vector unit completion.
+                // --------------------------------------------
 
                 COMPUTE_WAIT: begin
 
                     if (vector_done) begin
 
                         response_packet <= {
+
+                            // Destination = original source.
                             command_payload[29:22],
                             command_payload[21:14],
                             command_payload[13:6],
 
+                            // Response opcode.
                             OP_CLEAR,
+
+                            // 128-bit computation result.
                             vector_result,
+
+                            // Reserved response field.
                             24'b0,
+
+                            // Response identification marker.
                             RESPONSE_MARKER
+
                         };
 
                         state <= INJECT_RESPONSE;
@@ -336,41 +444,56 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
                 end
 
-                // ------------------------------------
-                // CLEAR MAC ACCUMULATOR
-                // ------------------------------------
+                // --------------------------------------------
+                // CLEAR_ACCUMULATOR
+                // Clear vector MAC accumulator.
+                // --------------------------------------------
 
                 CLEAR_ACCUMULATOR: begin
 
                     response_packet <= {
+
                         command_payload[29:22],
                         command_payload[21:14],
                         command_payload[13:6],
 
                         OP_CLEAR,
+
                         128'b0,
+
                         24'b0,
+
                         RESPONSE_MARKER
+
                     };
 
                     state <= INJECT_RESPONSE;
 
                 end
 
-                // ------------------------------------
-                // INJECT RESPONSE INTO LOCAL ROUTER
-                // ------------------------------------
+                // --------------------------------------------
+                // INJECT_RESPONSE
+                // Inject response into LOCAL router input.
+                // --------------------------------------------
 
                 INJECT_RESPONSE: begin
 
                     if (router_in_ready[6]) begin
+
                         state <= IDLE;
+
                     end
 
                 end
 
+                // --------------------------------------------
+                // DEFAULT
+                // --------------------------------------------
+
                 default: begin
+
                     state <= IDLE;
+
                 end
 
             endcase
@@ -379,18 +502,35 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     end
 
+    // ========================================================
+    // CONFIGURATION CHECKS
+    // ========================================================
+
 `ifndef SYNTHESIS
+
     initial begin
 
         if (COORD_WIDTH != 8)
             $fatal(1, "N200 protocol requires COORD_WIDTH=8");
 
-        if (TILE_X < 0 || TILE_X > 255 ||
+        if (PAYLOAD_WIDTH != 160)
+            $fatal(1, "N200 protocol requires 160-bit payload");
+
+        if (ROUTER_LANES != 10)
+            $fatal(1, "Router requires ten 16-bit lanes");
+
+        if (COMPUTE_LANES != 4)
+            $fatal(1, "Compute Tile requires four vector lanes");
+
+        if (
+            TILE_X < 0 || TILE_X > 255 ||
             TILE_Y < 0 || TILE_Y > 255 ||
-            TILE_Z < 0 || TILE_Z > 255)
+            TILE_Z < 0 || TILE_Z > 255
+        )
             $fatal(1, "Invalid compute node coordinates");
 
     end
+
 `endif
 
 endmodule
