@@ -18,8 +18,8 @@
 //
 // Command payload:
 //   [159:158] = OPCODE
-//   [157:94]  = VECTOR A (4 x 16 bits)
-//   [93:30]   = VECTOR B (4 x 16 bits)
+//   [157:94]  = VECTOR A
+//   [93:30]   = VECTOR B
 //   [29:22]   = SOURCE X
 //   [21:14]   = SOURCE Y
 //   [13:6]    = SOURCE Z
@@ -99,10 +99,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     localparam int DATA_WIDTH = 16;
     localparam int ACC_WIDTH = 32;
 
-    // Compute Tile has exactly four vector lanes.
     localparam int COMPUTE_LANES = 4;
-
-    // Router uses ten 16-bit lanes to transport 160 bits.
     localparam int ROUTER_LANES = 10;
 
     localparam int PAYLOAD_WIDTH = 160;
@@ -169,8 +166,8 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     // TENSOR INTERFACE
     // ========================================================
 
-    // Tensor interface is preserved but not controlled by
-    // this initial network command protocol.
+    // Tensor interface is preserved for a future network
+    // command protocol. It is not activated in this stage.
 
     logic [1023:0] unused_matrix_a;
     logic [1023:0] unused_matrix_b;
@@ -205,8 +202,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     // ========================================================
 
     // Response packets use OP_CLEAR plus the reserved marker.
-    //
-    // Incoming command packets must keep payload[5:0] = 0.
+    // Command packets must keep payload[5:0] equal to zero.
 
     assign response_marker =
         (router_out_data[6][159:158] == OP_CLEAR) &&
@@ -256,15 +252,13 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     //
     // Incoming response:
     //   accepted according to result_ready.
+    //
+    // IMPORTANT:
+    //   All seven bits of router_out_ready are driven by
+    //   continuous assignments. No mixed procedural driver.
 
-    always @* begin
-
-        if (response_marker)
-            router_out_ready[6] = result_ready;
-        else
-            router_out_ready[6] = (state == IDLE);
-
-    end
+    assign router_out_ready[6] =
+        response_marker ? result_ready : (state == IDLE);
 
     // ========================================================
     // CARDINAL ROUTER
@@ -303,7 +297,6 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
 
-        // Four lanes, not ten.
         .VECTOR_LANES(COMPUTE_LANES),
 
         .ROWS(8),
