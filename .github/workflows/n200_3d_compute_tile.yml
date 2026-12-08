@@ -1,1 +1,59 @@
 
+name: N200 3D Compute Tile
+
+on:
+  push:
+    paths:
+      - "src/3d/compute/**"
+      - "src/core_compute/**"
+      - "verification/3d/compute/**"
+      - ".github/workflows/n200_3d_compute_tile.yml"
+
+  pull_request:
+    paths:
+      - "src/3d/compute/**"
+      - "src/core_compute/**"
+      - "verification/3d/compute/**"
+      - ".github/workflows/n200_3d_compute_tile.yml"
+
+  workflow_dispatch:
+
+jobs:
+  compute-tile-verification:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Create build directory
+        run: |
+          mkdir -p build/compute_tile
+
+      - name: Compile N200 3D Compute Tile
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_3d_compute_tile \
+            -o build/compute_tile/n200_3d_compute_tile.vvp \
+            src/core_compute/vector/vector_unit.sv \
+            src/core_compute/tensor/systolic_pe.sv \
+            src/core_compute/tensor/systolic_array.sv \
+            src/core_compute/tensor/systolic_ctrl.sv \
+            src/core_compute/tensor/systolic_buffer.sv \
+            src/core_compute/Tile_Core_Compute.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
+            verification/3d/compute/tb_n200_3d_compute_tile.sv
+
+      - name: Simulate N200 3D Compute Tile
+        run: |
+          vvp build/compute_tile/n200_3d_compute_tile.vvp
+
+      - name: Verification completed
+        run: |
+          echo "N200 3D Compute Tile verification completed."
+          
