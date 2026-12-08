@@ -762,5 +762,333 @@ module tb_n200_3d_compute_mesh_4x4x4_saturation;
 
                 fairness_sum =
                     fairness_sum + host_rate;
+                fairness_square_sum =
+                    fairness_square_sum +
+                    (host_rate * host_rate);
 
+            end
+
+            if (fairness_square_sum > 0.0) begin
+
+                fairness_index =
+                    (fairness_sum * fairness_sum) /
+                    (HOST_COUNT * fairness_square_sum);
+
+            end
+            else begin
+
+                fairness_index = 0.0;
+
+            end
+
+            // --------------------------------------------
+            // PHASE RESULTS
+            // --------------------------------------------
+
+            $display("");
+            $display("--------------------------------------------------");
+
+            if (mode == MODE_HOTSPOT)
+                $display("HOTSPOT SATURATION RESULTS");
+            else
+                $display("DISTRIBUTED SATURATION RESULTS");
+
+            $display("--------------------------------------------------");
+
+            $display(
+                "Accepted operations: %0d / %0d",
+                accepted_count,
+                TOTAL_OPERATIONS
+            );
+
+            $display(
+                "Completed operations: %0d / %0d",
+                completed_count,
+                TOTAL_OPERATIONS
+            );
+
+            $display(
+                "Data errors: %0d",
+                data_errors
+            );
+
+            $display(
+                "Unexpected responses: %0d",
+                unexpected_responses
+            );
+
+            $display(
+                "Route errors: %0d",
+                route_errors
+            );
+
+            $display(
+                "Measurement cycles: %0d",
+                measurement_cycles
+            );
+
+            $display(
+                "Latency min / avg / max: %0d / %0.3f / %0d cycles",
+                min_latency,
+                average_latency,
+                max_latency
+            );
+
+            $display(
+                "Throughput: %0.6f operations/cycle",
+                throughput_ops_per_cycle
+            );
+
+            $display(
+                "Link utilization: %0.3f percent",
+                link_utilization
+            );
+
+            $display(
+                "Total link transfers: %0d",
+                total_link_transfers
+            );
+
+            $display(
+                "Injection stall cycles: %0d",
+                injection_stall_cycles
+            );
+
+            $display(
+                "Jain fairness index: %0.6f",
+                fairness_index
+            );
+
+            $display("");
+            $display("Per-host results:");
+
+            for (
+                init_h = 0;
+                init_h < HOST_COUNT;
+                init_h = init_h + 1
+            ) begin
+
+                $display(
+                    "Host %0d: issued=%0d received=%0d peak_outstanding=%0d stalls=%0d",
+                    init_h,
+                    issued[init_h],
+                    received[init_h],
+                    max_outstanding_seen[init_h],
+                    host_stall_cycles[init_h]
+                );
+
+            end
+
+            $display("");
+            $display("Directional link transfers:");
+
+            for (
+                init_p = 0;
+                init_p < 6;
+                init_p = init_p + 1
+            ) begin
+
+                $display(
+                    "Direction %0d: %0d",
+                    init_p,
+                    direction_transfers[init_p]
+                );
+
+            end
+
+            // --------------------------------------------
+            // PASS / FAIL
+            // --------------------------------------------
+
+            phase_pass = 1;
+
+            if (accepted_count != TOTAL_OPERATIONS)
+                phase_pass = 0;
+
+            if (completed_count != TOTAL_OPERATIONS)
+                phase_pass = 0;
+
+            if (data_errors != 0)
+                phase_pass = 0;
+
+            if (unexpected_responses != 0)
+                phase_pass = 0;
+
+            if (route_errors != 0)
+                phase_pass = 0;
+
+            for (
+                init_h = 0;
+                init_h < HOST_COUNT;
+                init_h = init_h + 1
+            ) begin
+
+                if (issued[init_h] != OPS_PER_HOST)
+                    phase_pass = 0;
+
+                if (received[init_h] != OPS_PER_HOST)
+                    phase_pass = 0;
+
+                if (q_count[init_h] != 0)
+                    phase_pass = 0;
+
+            end
+
+            if (phase_pass) begin
+
+                if (mode == MODE_HOTSPOT)
+                    $display("HOTSPOT SATURATION PASS");
+                else
+                    $display("DISTRIBUTED SATURATION PASS");
+
+            end
+            else begin
+
+                if (mode == MODE_HOTSPOT)
+                    $display("HOTSPOT SATURATION FAIL");
+                else
+                    $display("DISTRIBUTED SATURATION FAIL");
+
+            end
+
+            $display("--------------------------------------------------");
+            $display("");
+
+        end
+
+    endtask
+
+    // ========================================================
+    // MAIN TEST
+    // ========================================================
+
+    initial begin
+
+        // --------------------------------------------
+        // INITIALIZE SIGNALS
+        // --------------------------------------------
+
+        clk = 1'b0;
+        rst_n = 1'b0;
+
+        phase_active = 1'b0;
+        phase_mode = MODE_HOTSPOT;
+
+        host_in_valid = 16'b0;
+        host_in_data = '0;
+
+        host_result_ready = 16'hFFFF;
+
+        // --------------------------------------------
+        // INITIALIZE GLOBAL COUNTERS
+        // --------------------------------------------
+
+        cycle_count = 0;
+
+        accepted_count = 0;
+        completed_count = 0;
+
+        data_errors = 0;
+        unexpected_responses = 0;
+        route_errors = 0;
+
+        total_latency = 0;
+        min_latency = 0;
+        max_latency = 0;
+
+        first_accept_cycle = 0;
+        last_complete_cycle = 0;
+        measurement_cycles = 0;
+
+        total_link_transfers = 0;
+        injection_stall_cycles = 0;
+
+        average_latency = 0.0;
+        throughput_ops_per_cycle = 0.0;
+        link_utilization = 0.0;
+        fairness_index = 0.0;
+
+        fairness_sum = 0.0;
+        fairness_square_sum = 0.0;
+
+        phase_pass = 0;
+        overall_pass = 1;
+
+        for (h = 0; h < HOST_COUNT; h = h + 1) begin
+
+            issued[h] = 0;
+            received[h] = 0;
+
+            q_head[h] = 0;
+            q_tail[h] = 0;
+            q_count[h] = 0;
+
+            max_outstanding_seen[h] = 0;
+            host_stall_cycles[h] = 0;
+
+        end
+
+        for (p = 0; p < 6; p = p + 1)
+            direction_transfers[p] = 0;
+
+        // --------------------------------------------
+        // RESET
+        // --------------------------------------------
+
+        $display("");
+        $display("==================================================");
+        $display("AINeuronX N200 3D COMPUTE MESH 4x4x4");
+        $display("SATURATION AND MAXIMUM THROUGHPUT TEST");
+        $display("==================================================");
+
+        repeat (10) @(negedge clk);
+
+        rst_n = 1'b1;
+
+        repeat (10) @(negedge clk);
+
+        // --------------------------------------------
+        // PHASE 1: HOTSPOT
+        // --------------------------------------------
+
+        run_phase(MODE_HOTSPOT);
+
+        if (!phase_pass)
+            overall_pass = 0;
+
+        // --------------------------------------------
+        // PHASE 2: DISTRIBUTED
+        // --------------------------------------------
+
+        run_phase(MODE_DISTRIBUTED);
+
+        if (!phase_pass)
+            overall_pass = 0;
+
+        // --------------------------------------------
+        // FINAL RESULT
+        // --------------------------------------------
+
+        $display("");
+        $display("==================================================");
+
+        if (overall_pass) begin
+
+            $display("OVERALL SATURATION TEST PASS");
+
+        end
+        else begin
+
+            $display("OVERALL SATURATION TEST FAIL");
+
+        end
+
+        $display("==================================================");
+        $display("");
+
+        $finish;
+
+    end
+
+endmodule
              
