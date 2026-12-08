@@ -269,9 +269,10 @@ mod tests {
     #[test]
     fn rejects_reserved_execution_modes() {
         let path = temporary_config_path();
-        let mut config = ProcessorConfig::default();
-
-        config.execution_mode = ExecutionMode::CycleAware;
+        let config = ProcessorConfig {
+            execution_mode: ExecutionMode::CycleAware,
+            ..ProcessorConfig::default()
+        };
 
         PersistentConfig::new(config).unwrap().save(&path).unwrap();
 
