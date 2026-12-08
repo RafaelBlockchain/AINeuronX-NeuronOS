@@ -1,0 +1,121 @@
+
+name: N200 3D Compute Mesh 4x4x4 Saturation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/3d/**'
+      - 'src/core_compute/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv'
+      - '.github/workflows/n200_3d_compute_mesh_4x4x4_saturation.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/3d/**'
+      - 'src/core_compute/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv'
+      - '.github/workflows/n200_3d_compute_mesh_4x4x4_saturation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-3d-compute-mesh-4x4x4-saturation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  saturation-verification:
+    name: Saturation and Maximum Throughput
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Display simulator version
+        run: iverilog -V
+
+      - name: Verify required source files
+        run: |
+          set -euo pipefail
+
+          required_files=(
+            "src/3d/router/AINeuronX_N200_3D_ROUTER.sv"
+            "src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv"
+            "src/3d/compute/AINeuronX_N200_3D_COMPUTE_MESH_4X4X4.sv"
+            "verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv"
+          )
+
+          for file in "${required_files[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Required file not found: $file"
+              exit 1
+            fi
+            echo "FOUND: $file"
+          done
+
+      - name: Compile saturation testbench
+        run: |
+          set -euo pipefail
+
+          mkdir -p build/n200_saturation
+
+          iverilog -g2012 \
+            -Wall \
+            -s tb_n200_3d_compute_mesh_4x4x4_saturation \
+            -o build/n200_saturation/saturation.vvp \
+            src/3d/router/AINeuronX_N200_3D_ROUTER.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_MESH_4X4X4.sv \
+            verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_saturation.sv
+
+      - name: Run saturation and throughput verification
+        run: |
+          set -euo pipefail
+
+          vvp build/n200_saturation/saturation.vvp \
+            | tee build/n200_saturation/saturation.log
+
+      - name: Verify final PASS result
+        if: success()
+        run: |
+          set -euo pipefail
+
+          LOG="build/n200_saturation/saturation.log"
+
+          if ! grep -q "HOTSPOT.*PASS" "$LOG"; then
+            echo "::error::Hotspot saturation scenario did not report PASS."
+            exit 1
+          fi
+
+          if ! grep -q "DISTRIBUTED.*PASS" "$LOG"; then
+            echo "::error::Distributed saturation scenario did not report PASS."
+            exit 1
+          fi
+
+          if ! grep -q "OVERALL.*PASS" "$LOG"; then
+            echo "::error::Overall saturation verification did not report PASS."
+            exit 1
+          fi
+
+          echo "N200 4x4x4 saturation verification: PASS"
+
+      - name: Upload simulation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-3d-compute-mesh-4x4x4-saturation-logs
+          path: build/n200_saturation/
+          if-no-files-found: warn
+          retention-days: 30
+          
