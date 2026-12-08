@@ -197,7 +197,7 @@ impl N200RuntimeOrchestrator {
     /// Returns whether an instance currently has queued or executing tasks.
     ///
     /// Completed task results do not count as active work.
-    pub fn instance_has_pending_work(&self,instance_id: N200InstanceId,) -> N200Result<bool> {
+    pub fn instance_has_pending_work(&self, instance_id: N200InstanceId) -> N200Result<bool> {
         // Verify that the instance exists before consulting the scheduler.
         self.instances.instance_handle(instance_id)?;
 
