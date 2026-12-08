@@ -396,9 +396,10 @@ module tb_n200_3d_compute_mesh_4x4x4_saturation;
 
                     for (p = 0; p < 6; p = p + 1) begin
 
+                        
                         if (
-                            dut.node_net_out_valid[n][p] &&
-                            dut.node_net_out_ready[n][p]
+                            dut.node_net_out_valid[n*6+p] &&
+                            dut.node_net_out_ready[n*6+p]
                         ) begin
 
                             total_link_transfers =
