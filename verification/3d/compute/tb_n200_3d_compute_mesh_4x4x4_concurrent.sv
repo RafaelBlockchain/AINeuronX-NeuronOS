@@ -106,6 +106,62 @@ module tb_n200_3d_compute_mesh_4x4x4_concurrent;
         end
     endfunction
 
+    
+    // --------------------------------------------------------
+    // TEMPORARY RESPONSE ROUTING DIAGNOSTICS
+    // --------------------------------------------------------
+
+    integer dbg_node;
+    integer dbg_port;
+
+    always @(posedge clk) begin
+        if (rst_n) begin
+
+            // Track every accepted response packet hop.
+
+            for (dbg_node = 0; dbg_node < 64; dbg_node = dbg_node + 1) begin
+                for (dbg_port = 0; dbg_port < 6; dbg_port = dbg_port + 1) begin
+
+                    if (
+                        dut.node_net_out_valid[dbg_node][dbg_port] &&
+                        dut.node_net_out_ready[dbg_node][dbg_port] &&
+                        dut.node_net_out_data[dbg_node][dbg_port][159:158] == 2'b11 &&
+                        dut.node_net_out_data[dbg_node][dbg_port][5:0] == 6'b101010
+                    ) begin
+
+                        $display(
+                            "RESPONSE HOP: node=%0d port=%0d destination=(%0d,%0d,%0d)",
+                            dbg_node,
+                            dbg_port,
+                            dut.node_net_out_data[dbg_node][dbg_port][183:176],
+                            dut.node_net_out_data[dbg_node][dbg_port][175:168],
+                            dut.node_net_out_data[dbg_node][dbg_port][167:160]
+                        );
+
+                    end
+
+                end
+            end
+
+            // Track response arrival at the two source nodes.
+
+            if (dut.node_result_valid[0]) begin
+                $display(
+                    "HOST 0 RESPONSE VALID: %h",
+                    dut.node_result_data[0]
+                );
+            end
+
+            if (dut.node_result_valid[4]) begin
+                $display(
+                    "HOST 1 RESPONSE VALID: %h",
+                    dut.node_result_data[4]
+                );
+            end
+
+        end
+    end
+    
     // --------------------------------------------------------
     // SEND A BATCH OF COMMANDS
     //
