@@ -128,6 +128,23 @@ impl N200ConcurrentExecutionScheduler {
         lock_state(&self.shared).queue.is_empty()
     }
 
+    /// Returns whether an instance has queued or currently executing work.
+    ///
+    /// The scheduler checks both the pending queue and the active-instance
+    /// registry while holding the same synchronization lock. This prevents
+    /// an instance from appearing idle while one of its tasks is executing.
+    ///
+    /// Completed task results do not count as pending or active work.
+    pub fn has_tasks_for_instance(&self, instance_id: N200InstanceId) -> bool {
+        let state = lock_state(&self.shared);
+
+        state.active_instances.contains(&instance_id)
+            || state
+                .queue
+                .iter()
+                .any(|task| task.instance_id == instance_id)
+    }
+
     /// Enqueues a task for an existing instance.
     pub fn enqueue(
         &self,
@@ -340,6 +357,68 @@ fn execute_operation(
 }
 
 #[cfg(test)]
+mod scheduler_instance_activity_tests {
+    use super::*;
+    use crate::config::ProcessorConfig;
+
+    #[test]
+    fn reports_no_tasks_for_idle_instance() {
+        let manager = N200InstanceManager::default();
+        let mut scheduler = N200ConcurrentExecutionScheduler::new(1, 8).unwrap();
+        let mut manager = manager;
+
+        let instance_id = manager
+            .create_instance(ProcessorConfig::default())
+            .unwrap();
+
+        assert!(!scheduler.has_tasks_for_instance(instance_id));
+
+        scheduler.shutdown();
+    }
+
+    #[test]
+    fn reports_queued_tasks_for_their_instance() {
+        let mut manager = N200InstanceManager::default();
+        let scheduler = N200ConcurrentExecutionScheduler::new(1, 8).unwrap();
+
+        let first_instance = manager
+            .create_instance(ProcessorConfig::default())
+            .unwrap();
+        let second_instance = manager
+            .create_instance(ProcessorConfig::default())
+            .unwrap();
+
+        // Hold the first instance lock so its worker cannot complete the task.
+        // The scheduler marks the instance active before attempting execution.
+        let instance_handle = manager.instance_handle(first_instance).unwrap();
+        let instance_guard = instance_handle.lock().unwrap();
+
+        scheduler
+            .enqueue(
+                &manager,
+                first_instance,
+                N200Operation::AddI16 { lhs: 10, rhs: 20 },
+            )
+            .unwrap();
+
+        // The first task may be active or queued, but it must be reported busy.
+        assert!(scheduler.has_tasks_for_instance(first_instance));
+        assert!(!scheduler.has_tasks_for_instance(second_instance));
+
+        drop(instance_guard);
+        drop(instance_handle);
+
+        let result = scheduler.wait_next_result().unwrap();
+        assert_eq!(result.instance_id, first_instance);
+        assert_eq!(
+            result.outcome,
+            Ok(N200OperationResult::ScalarI16(30))
+        );
+        assert!(!scheduler.has_tasks_for_instance(first_instance));
+    }
+}
+
+#[cfg(test)]
 mod panic_recovery_tests {
     use super::*;
 
@@ -363,3 +442,4 @@ mod panic_recovery_tests {
         assert_eq!(outcome, Err(N200Error::ResourceLimitExceeded));
     }
 }
+    
