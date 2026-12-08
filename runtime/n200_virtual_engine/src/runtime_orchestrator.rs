@@ -180,10 +180,7 @@ impl N200RuntimeOrchestrator {
     }
 
     /// Returns the current lifecycle status of an instance.
-    pub fn instance_status(
-        &self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<ProcessorStatus> {
+    pub fn instance_status(&self, instance_id: N200InstanceId) -> N200Result<ProcessorStatus> {
         let processor = self.instances.instance(instance_id)?;
 
         Ok(processor.execution_state().status())
@@ -191,10 +188,7 @@ impl N200RuntimeOrchestrator {
 
     /// Returns the number of successfully completed operations for an
     /// instance.
-    pub fn completed_operations(
-        &self,
-        instance_id: N200InstanceId,
-    ) -> N200Result<u64> {
+    pub fn completed_operations(&self, instance_id: N200InstanceId) -> N200Result<u64> {
         let processor = self.instances.instance(instance_id)?;
 
         Ok(processor.execution_state().completed_operations())
@@ -549,10 +543,7 @@ mod tests {
 
         let result = N200RuntimeOrchestrator::initialize(&path);
 
-        assert!(matches!(
-            result,
-            Err(N200Error::InvalidConfiguration(_))
-        ));
+        assert!(matches!(result, Err(N200Error::InvalidConfiguration(_))));
 
         std::fs::remove_file(path).unwrap();
     }
@@ -601,4 +592,4 @@ mod tests {
 
         std::fs::remove_file(path).unwrap();
     }
-}  
+}
