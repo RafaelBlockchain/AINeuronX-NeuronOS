@@ -17,9 +17,10 @@ pub mod execution_scheduler;
 pub mod execution_state;
 pub mod host_environment;
 pub mod instance_manager;
+pub mod persistent_config;
 pub mod processor;
 pub mod resource_manager;
-pub mod persistent_config;
+pub mod runtime_orchestrator;
 
 pub use compute_engine::N200ComputeEngine;
 
@@ -48,6 +49,8 @@ pub use instance_manager::{N200InstanceId, N200InstanceManager, N200_DEFAULT_MAX
 pub use processor::N200Processor;
 
 pub use persistent_config::PersistentConfig;
+
+pub use runtime_orchestrator::N200RuntimeOrchestrator;
 
 /// Official runtime name.
 pub const N200_RUNTIME_NAME: &str = "AINeuronX N200 Virtual Runtime";
