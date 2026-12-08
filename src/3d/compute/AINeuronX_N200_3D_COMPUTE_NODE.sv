@@ -54,9 +54,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     input logic clk,
     input logic rst_n,
 
-    // --------------------------------------------------------
     // SIX CARDINAL NETWORK INPUTS
-    // --------------------------------------------------------
 
     input logic [5:0] network_in_valid,
     output logic [5:0] network_in_ready,
@@ -65,9 +63,7 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         (3*COORD_WIDTH + 160)-1:0
     ] network_in_data,
 
-    // --------------------------------------------------------
     // SIX CARDINAL NETWORK OUTPUTS
-    // --------------------------------------------------------
 
     output logic [5:0] network_out_valid,
     input logic [5:0] network_out_ready,
@@ -76,18 +72,14 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         (3*COORD_WIDTH + 160)-1:0
     ] network_out_data,
 
-    // --------------------------------------------------------
     // RESULT INTERFACE
-    // --------------------------------------------------------
 
     output logic result_valid,
     input logic result_ready,
 
     output logic [127:0] result_data,
 
-    // --------------------------------------------------------
     // ROUTER DIAGNOSTICS
-    // --------------------------------------------------------
 
     output logic [6:0] route_error
 );
@@ -163,6 +155,17 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     logic local_response_valid;
 
     // ========================================================
+    // RESULT SKID BUFFER
+    // ========================================================
+
+    // Decouples local result delivery from router buffering.
+    // A response can be retained here while the router
+    // accepts and forwards subsequent packets.
+
+    logic result_pending;
+    logic [127:0] result_data_reg;
+
+    // ========================================================
     // TENSOR INTERFACE
     // ========================================================
 
@@ -211,10 +214,11 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     assign local_response_valid =
         router_out_valid[6] && response_marker;
 
-    assign result_valid = local_response_valid;
+    // Result interface is driven by the independent buffer.
 
-    assign result_data =
-        router_out_data[6][157:30];
+    assign result_valid = result_pending;
+
+    assign result_data = result_data_reg;
 
     // ========================================================
     // ROUTER INPUT CONNECTIONS
@@ -251,14 +255,16 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     //   accepted only when compute node is IDLE.
     //
     // Incoming response:
-    //   accepted according to result_ready.
+    //   accepted when the result buffer is empty,
+    //   or when its current result is being consumed.
     //
-    // IMPORTANT:
-    //   All seven bits of router_out_ready are driven by
-    //   continuous assignments. No mixed procedural driver.
+    // This permits simultaneous result consumption
+    // and capture of a new response.
 
     assign router_out_ready[6] =
-        response_marker ? result_ready : (state == IDLE);
+        response_marker
+            ? (!result_pending || result_ready)
+            : (state == IDLE);
 
     // ========================================================
     // CARDINAL ROUTER
@@ -335,6 +341,47 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
         .tensor_busy(unused_tensor_busy),
         .tensor_done(unused_tensor_done)
     );
+
+    // ========================================================
+    // RESULT BUFFER CONTROLLER
+    // ========================================================
+
+    always_ff @(posedge clk or negedge rst_n) begin
+
+        if (!rst_n) begin
+
+            result_pending <= 1'b0;
+            result_data_reg <= '0;
+
+        end
+        else begin
+
+            // Capture a response when the buffer is empty
+            // or when its previous result is consumed.
+
+            if (
+                local_response_valid &&
+                router_out_ready[6]
+            ) begin
+
+                result_pending <= 1'b1;
+
+                result_data_reg <=
+                    router_out_data[6][157:30];
+
+            end
+            else if (
+                result_pending &&
+                result_ready
+            ) begin
+
+                result_pending <= 1'b0;
+
+            end
+
+        end
+
+    end
 
     // ========================================================
     // COMMAND AND RESPONSE CONTROLLER
