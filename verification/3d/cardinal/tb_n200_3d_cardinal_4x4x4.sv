@@ -880,7 +880,9 @@ module tb_n200_3d_cardinal_4x4x4;
 // ============================================================
 
 initial begin : MAIN_VERIFICATION
-
+    
+    tests_passed = 0;
+    tests_failed = 0;
     $display("");
     $display("====================================================");
     $display("N200 3D CARDINAL 4X4X4 VERIFICATION");
