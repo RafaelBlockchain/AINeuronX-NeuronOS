@@ -363,13 +363,10 @@ mod scheduler_instance_activity_tests {
 
     #[test]
     fn reports_no_tasks_for_idle_instance() {
-        let manager = N200InstanceManager::default();
+        let mut manager = N200InstanceManager::default();
         let mut scheduler = N200ConcurrentExecutionScheduler::new(1, 8).unwrap();
-        let mut manager = manager;
 
-        let instance_id = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let instance_id = manager.create_instance(ProcessorConfig::default()).unwrap();
 
         assert!(!scheduler.has_tasks_for_instance(instance_id));
 
@@ -381,12 +378,8 @@ mod scheduler_instance_activity_tests {
         let mut manager = N200InstanceManager::default();
         let scheduler = N200ConcurrentExecutionScheduler::new(1, 8).unwrap();
 
-        let first_instance = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
-        let second_instance = manager
-            .create_instance(ProcessorConfig::default())
-            .unwrap();
+        let first_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
+        let second_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
 
         // Hold the first instance lock so its worker cannot complete the task.
         // The scheduler marks the instance active before attempting execution.
@@ -410,10 +403,7 @@ mod scheduler_instance_activity_tests {
 
         let result = scheduler.wait_next_result().unwrap();
         assert_eq!(result.instance_id, first_instance);
-        assert_eq!(
-            result.outcome,
-            Ok(N200OperationResult::ScalarI16(30))
-        );
+        assert_eq!(result.outcome, Ok(N200OperationResult::ScalarI16(30)));
         assert!(!scheduler.has_tasks_for_instance(first_instance));
     }
 }
@@ -442,4 +432,4 @@ mod panic_recovery_tests {
         assert_eq!(outcome, Err(N200Error::ResourceLimitExceeded));
     }
 }
-    
+  
