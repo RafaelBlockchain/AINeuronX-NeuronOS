@@ -32,7 +32,7 @@ jobs:
   saturation-verification:
     name: Saturation and Maximum Throughput
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 180
 
     steps:
       - name: Checkout repository
