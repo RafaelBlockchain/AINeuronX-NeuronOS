@@ -33,7 +33,7 @@ module tb_n200_3d_compute_mesh_4x4x4_extended;
     integer received [0:15];
 
     integer outstanding [0:15];
-    integer expected_data [0:15];
+    reg [127:0] expected_data [0:15];
 
     integer issue_cycle [0:15];
 
@@ -396,7 +396,7 @@ module tb_n200_3d_compute_mesh_4x4x4_extended;
             issued[h] = 0;
             received[h] = 0;
             outstanding[h] = 0;
-            expected_data[h] = 0;
+            expected_data[h] = 128'b0;
             issue_cycle[h] = 0;
         end
 
