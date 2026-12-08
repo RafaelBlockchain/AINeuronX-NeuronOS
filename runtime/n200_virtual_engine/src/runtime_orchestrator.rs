@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::{
     ExecutionMode, HostProfile, N200ConcurrentExecutionScheduler, N200Error, N200InstanceId,
-    N200InstanceManager, N200Operation, N200ResourceManager, N200Result,
-    N200ScheduledTaskResult, N200TaskId, PersistentConfig, ProcessorConfig,
+    N200InstanceManager, N200Operation, N200ResourceManager, N200Result, N200ScheduledTaskResult,
+    N200TaskId, PersistentConfig, ProcessorConfig,
 };
 
 /// Coordinates initialization and functional execution of N200 Virtual instances.
@@ -228,10 +228,7 @@ mod tests {
         assert_eq!(runtime.instance_count(), 1);
 
         let task_id = runtime
-            .submit_operation(
-                instance_id,
-                N200Operation::AddI16 { lhs: 19, rhs: 23 },
-            )
+            .submit_operation(instance_id, N200Operation::AddI16 { lhs: 19, rhs: 23 })
             .unwrap();
 
         let result = runtime.wait_next_result().unwrap();
@@ -261,10 +258,7 @@ mod tests {
         assert_eq!(runtime.instance_count(), 0);
 
         assert!(matches!(
-            runtime.submit_operation(
-                instance_id,
-                N200Operation::AddI16 { lhs: 1, rhs: 2 }
-            ),
+            runtime.submit_operation(instance_id, N200Operation::AddI16 { lhs: 1, rhs: 2 }),
             Err(N200Error::InstanceNotFound(_))
         ));
 
@@ -283,10 +277,7 @@ mod tests {
 
         let result = N200RuntimeOrchestrator::initialize(&path);
 
-        assert!(matches!(
-            result,
-            Err(N200Error::InvalidConfiguration(_))
-        ));
+        assert!(matches!(result, Err(N200Error::InvalidConfiguration(_))));
 
         std::fs::remove_file(path).unwrap();
     }
@@ -301,10 +292,7 @@ mod tests {
         runtime.shutdown();
 
         assert!(matches!(
-            runtime.submit_operation(
-                instance_id,
-                N200Operation::AddI16 { lhs: 1, rhs: 2 }
-            ),
+            runtime.submit_operation(instance_id, N200Operation::AddI16 { lhs: 1, rhs: 2 }),
             Err(N200Error::InvalidExecutionState)
         ));
 
@@ -326,4 +314,3 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
-            
