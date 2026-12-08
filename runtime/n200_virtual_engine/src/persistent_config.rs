@@ -37,10 +37,7 @@ impl PersistentConfig {
     /// Missing files are not silently replaced with defaults.
     pub fn load<P: AsRef<Path>>(path: P) -> N200Result<Self> {
         let contents = fs::read_to_string(path.as_ref()).map_err(|error| {
-            N200Error::InvalidConfiguration(format!(
-                "Unable to read configuration file: {}",
-                error
-            ))
+            N200Error::InvalidConfiguration(format!("Unable to read configuration file: {}", error))
         })?;
 
         Self::parse(&contents)
@@ -76,10 +73,7 @@ impl PersistentConfig {
         }
 
         fs::write(path, self.serialize()).map_err(|error| {
-            N200Error::InvalidConfiguration(format!(
-                "Unable to save configuration file: {}",
-                error
-            ))
+            N200Error::InvalidConfiguration(format!("Unable to save configuration file: {}", error))
         })
     }
 
@@ -128,10 +122,7 @@ impl PersistentConfig {
             }
 
             let (key, value) = line.split_once('=').ok_or_else(|| {
-                N200Error::InvalidConfiguration(format!(
-                    "Invalid configuration entry: {}",
-                    line
-                ))
+                N200Error::InvalidConfiguration(format!("Invalid configuration entry: {}", line))
             })?;
 
             let key = key.trim();
@@ -252,10 +243,7 @@ mod tests {
 
         let restored = PersistentConfig::parse(&serialized).unwrap();
 
-        assert_eq!(
-            restored.config().data_width,
-            persistent.config().data_width
-        );
+        assert_eq!(restored.config().data_width, persistent.config().data_width);
         assert_eq!(
             restored.config().accumulator_width,
             persistent.config().accumulator_width
@@ -264,14 +252,8 @@ mod tests {
             restored.config().vector_lanes,
             persistent.config().vector_lanes
         );
-        assert_eq!(
-            restored.config().mesh_rows,
-            persistent.config().mesh_rows
-        );
-        assert_eq!(
-            restored.config().mesh_cols,
-            persistent.config().mesh_cols
-        );
+        assert_eq!(restored.config().mesh_rows, persistent.config().mesh_rows);
+        assert_eq!(restored.config().mesh_cols, persistent.config().mesh_cols);
         assert_eq!(
             restored.config().execution_mode,
             persistent.config().execution_mode
@@ -287,10 +269,7 @@ mod tests {
 
         let restored = PersistentConfig::load(&path).unwrap();
 
-        assert_eq!(
-            restored.config().mesh_rows,
-            persistent.config().mesh_rows
-        );
+        assert_eq!(restored.config().mesh_rows, persistent.config().mesh_rows);
 
         fs::remove_file(path).unwrap();
     }
