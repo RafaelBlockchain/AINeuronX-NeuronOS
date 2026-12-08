@@ -1,0 +1,86 @@
+
+name: N200 3D Compute Node
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv'
+      - 'src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv'
+      - 'src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv'
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
+      - 'src/core_compute/**'
+      - 'src/core_compute/vector/**'
+      - 'src/core_compute/tensor/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_node.sv'
+      - '.github/workflows/n200_3d_compute_node.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv'
+      - 'src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv'
+      - 'src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv'
+      - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
+      - 'src/core_compute/**'
+      - 'src/core_compute/vector/**'
+      - 'src/core_compute/tensor/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_node.sv'
+      - '.github/workflows/n200_3d_compute_node.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-compute-node:
+    name: Verify N200 3D Compute Node
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Check source files
+        run: |
+          test -f src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv
+          test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv
+          test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv
+          test -f src/core_compute/Tile_Core_Compute.sv
+          test -f verification/3d/compute/tb_n200_3d_compute_node.sv
+
+      - name: Compile N200 3D Compute Node
+        run: |
+          mkdir -p build/compute_node
+
+          iverilog -g2012 \
+            -s tb_n200_3d_compute_node \
+            -o build/compute_node/compute_node.vvp \
+            src/core_compute/vector/vector_unit.sv \
+            src/core_compute/tensor/systolic_pe.sv \
+            src/core_compute/tensor/systolic_array.sv \
+            src/core_compute/tensor/systolic_ctrl.sv \
+            src/core_compute/tensor/systolic_buffer.sv \
+            src/core_compute/Tile_Core_Compute.sv \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
+            verification/3d/compute/tb_n200_3d_compute_node.sv
+
+      - name: Run N200 3D Compute Node Verification
+        run: |
+          vvp build/compute_node/compute_node.vvp
+
+      - name: Verification Summary
+        if: success()
+        run: |
+          echo "N200 3D COMPUTE NODE VERIFICATION SUCCESSFUL"
+          
