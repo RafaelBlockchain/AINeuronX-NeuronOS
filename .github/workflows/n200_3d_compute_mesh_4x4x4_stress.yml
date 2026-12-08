@@ -1,0 +1,73 @@
+
+name: N200 3D Compute Mesh 4x4x4 Stress
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/3d/cardinal/**'
+      - 'src/3d/compute/**'
+      - 'src/core_compute/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_stress.sv'
+      - '.github/workflows/n200_3d_compute_mesh_4x4x4_stress.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/3d/cardinal/**'
+      - 'src/3d/compute/**'
+      - 'src/core_compute/**'
+      - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_stress.sv'
+      - '.github/workflows/n200_3d_compute_mesh_4x4x4_stress.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-stress-mesh:
+    name: Stress and Contention on 64 Nodes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Display simulator version
+        run: iverilog -V
+
+      - name: Create build directory
+        run: |
+          mkdir -p build/n200_3d_compute_mesh_4x4x4_stress
+
+      - name: Compile stress testbench
+        run: |
+          iverilog -g2012 \
+            -s tb_n200_3d_compute_mesh_4x4x4_stress \
+            -o build/n200_3d_compute_mesh_4x4x4_stress/sim.vvp \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
+            src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_MESH_4X4X4.sv \
+            src/core_compute/vector/vector_unit.sv \
+            src/core_compute/tensor/systolic_pe.sv \
+            src/core_compute/tensor/systolic_array.sv \
+            src/core_compute/tensor/systolic_ctrl.sv \
+            src/core_compute/tensor/systolic_buffer.sv \
+            src/core_compute/Tile_Core_Compute.sv \
+            verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_stress.sv
+
+      - name: Run stress and contention verification
+        run: |
+          vvp build/n200_3d_compute_mesh_4x4x4_stress/sim.vvp
+          
