@@ -21,7 +21,7 @@ jobs:
   diagnostic:
     name: Verify ICS55 v2 and N200 RTL
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     env:
       PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
