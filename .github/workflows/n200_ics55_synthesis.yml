@@ -1,0 +1,479 @@
+name: N200 ICS55 Synthesis
+
+run-name: N200 Synthesis - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/n200_ics55_synthesis.yml'
+      - 'src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthesis:
+    name: Synthesize N200 16x16 with ICS55 SVT
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    env:
+      PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
+
+      RTL_TOP: AINeuronX_N200_SYSTOLIC_NXN
+      ARRAY_SIZE: "16"
+      DATA_WIDTH: "16"
+      VECTOR_LANES: "4"
+
+      CLOCK_PERIOD_PS: "13333"
+
+      LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
+      LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
+
+    steps:
+      # --------------------------------------------------
+      # 1. CHECKOUT
+      # --------------------------------------------------
+
+      - name: Checkout AINeuronX repository
+        uses: actions/checkout@v5
+
+      # --------------------------------------------------
+      # 2. INSTALL YOSYS
+      # --------------------------------------------------
+
+      - name: Install synthesis tools
+        id: install_tools
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sudo apt-get update
+
+          sudo apt-get install -y \
+            yosys \
+            python3 \
+            curl \
+            git \
+            bzip2
+
+          yosys -V
+          python3 --version
+          git --version
+          curl --version
+
+      # --------------------------------------------------
+      # 3. DOWNLOAD ONLY SVT NLDM LIBERTY ARCHIVE
+      # --------------------------------------------------
+
+      - name: Download and verify ICS55 SVT Liberty
+        id: pdk_liberty
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          ARCHIVE="ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2"
+
+          ARCHIVE_PATH="$RUNNER_TEMP/$ARCHIVE"
+
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" \
+            "$PDK_DIR"
+
+          PDK_COMMIT="$(git -C "$PDK_DIR" rev-parse HEAD)"
+
+          echo "$PDK_COMMIT" \
+            > "$RUNNER_TEMP/ics55-pdk-commit.txt"
+
+          echo "PDK commit: $PDK_COMMIT"
+
+          test -f "$PDK_DIR/release-assets.sha256"
+
+          curl \
+            --fail \
+            --location \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --connect-timeout 30 \
+            "https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${ARCHIVE}" \
+            --output "$ARCHIVE_PATH"
+
+          EXPECTED_SHA="$(
+            awk -v name="$ARCHIVE" \
+              '$2 == name { print $1; exit }' \
+              "$PDK_DIR/release-assets.sha256"
+          )"
+
+          if [ -z "$EXPECTED_SHA" ]; then
+            echo "ERROR: Archive checksum not found."
+            exit 1
+          fi
+
+          printf '%s  %s\n' \
+            "$EXPECTED_SHA" \
+            "$ARCHIVE_PATH" \
+            | sha256sum --check -
+
+          LIB_DIR="$PDK_DIR/IP/STD_cell/$PDK_VARIANT"
+
+          mkdir -p "$LIB_DIR"
+
+          tar -xjf "$ARCHIVE_PATH" -C "$LIB_DIR"
+
+          rm -f "$ARCHIVE_PATH"
+
+          test -f "$LIB_DIR/liberty/$LIB_TT"
+          test -f "$LIB_DIR/liberty/$LIB_SS"
+
+          echo "TT library: $LIB_TT"
+          echo "SS library: $LIB_SS"
+
+          echo "PDK_DIR=$PDK_DIR" >> "$GITHUB_ENV"
+          echo "LIB_DIR=$LIB_DIR/liberty" >> "$GITHUB_ENV"
+
+      # --------------------------------------------------
+      # 4. VERIFY LIBERTY CORNERS
+      # --------------------------------------------------
+
+      - name: Inspect selected Liberty corners
+        id: inspect_liberty
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - "$LIB_DIR" "$LIB_TT" "$LIB_SS" \
+            "$RUNNER_TEMP/liberty-inspection.txt" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          names = sys.argv[2:4]
+          output = Path(sys.argv[4])
+
+          lines = []
+
+          for name in names:
+              path = root / name
+
+              if not path.is_file():
+                  raise SystemExit(f"Missing Liberty file: {path}")
+
+              text = path.read_text(
+                  encoding="utf-8",
+                  errors="replace"
+              )
+
+              library = re.search(
+                  r"\blibrary\s*\(\s*([^)]+)\)",
+                  text
+              )
+
+              cells = re.findall(
+                  r"\bcell\s*\(",
+                  text
+              )
+
+              if not library or not cells:
+                  raise SystemExit(
+                      f"Invalid Liberty structure: {name}"
+                  )
+
+              line = (
+                  f"{name}: "
+                  f"library={library.group(1).strip()}, "
+                  f"cells={len(cells)}, "
+                  f"bytes={path.stat().st_size}"
+              )
+
+              lines.append(line)
+
+          output.write_text("\n".join(lines) + "\n")
+
+          print("\n".join(lines))
+          PY
+
+      # --------------------------------------------------
+      # 5. VERIFY RTL SOURCES
+      # --------------------------------------------------
+
+      - name: Verify N200 RTL sources
+        id: rtl_sources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CORE="src/AINeuronX_N200_CORE.SV"
+          TILE="src/tiles/AINeuronX_TILE_XY.sv"
+          ARRAY="src/array/AINeuronX_N200_SYSTOLIC_NXN.sv"
+
+          test -f "$CORE"
+          test -f "$TILE"
+          test -f "$ARRAY"
+
+          grep -Eq \
+            'parameter int ARRAY_SIZE[[:space:]]*=[[:space:]]*8' \
+            "$ARRAY"
+
+          echo "RTL top: $RTL_TOP"
+          echo "Default RTL ARRAY_SIZE: 8"
+          echo "Synthesis ARRAY_SIZE: $ARRAY_SIZE"
+          echo "Target tiles: $((ARRAY_SIZE * ARRAY_SIZE))"
+          echo "Data width: $DATA_WIDTH"
+          echo "Vector lanes: $VECTOR_LANES"
+
+      # --------------------------------------------------
+      # 6. GENERIC SYNTHESIS
+      # --------------------------------------------------
+
+      - name: Generate generic N200 netlist
+        id: generic_synthesis
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          GENERIC_IL="$RUNNER_TEMP/n200-generic.il"
+          YOSYS_LOG="$RUNNER_TEMP/yosys-generic.log"
+          YOSYS_SCRIPT="$RUNNER_TEMP/generic-synthesis.ys"
+
+          cat > "$YOSYS_SCRIPT" <<EOF
+          read_verilog -sv src/AINeuronX_N200_CORE.SV
+          read_verilog -sv src/tiles/AINeuronX_TILE_XY.sv
+          read_verilog -sv src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+          chparam -set ARRAY_SIZE $ARRAY_SIZE \
+            -set DATA_WIDTH $DATA_WIDTH \
+            -set VECTOR_LANES $VECTOR_LANES \
+            $RTL_TOP
+
+          hierarchy -check -top $RTL_TOP
+
+          synth -top $RTL_TOP -flatten -noabc
+
+          check -assert
+
+          stat
+
+          write_rtlil $GENERIC_IL
+          EOF
+
+          yosys \
+            -Q \
+            -T \
+            -l "$YOSYS_LOG" \
+            "$YOSYS_SCRIPT"
+
+          test -s "$GENERIC_IL"
+
+          echo "Generic synthesis completed."
+
+      # --------------------------------------------------
+      # 7. MAP TYPICAL CORNER
+      # --------------------------------------------------
+
+      - name: Map N200 to TT typical corner
+        id: map_tt
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          NETLIST="$RUNNER_TEMP/n200-synth-tt.v"
+          JSON="$RUNNER_TEMP/n200-synth-tt.json"
+          LOG="$RUNNER_TEMP/yosys-map-tt.log"
+
+          LIB="$LIB_DIR/$LIB_TT"
+
+          yosys \
+            -Q \
+            -T \
+            -l "$LOG" \
+            -p "
+              read_rtlil $RUNNER_TEMP/n200-generic.il;
+              dfflibmap -liberty $LIB;
+              abc -liberty $LIB -D $CLOCK_PERIOD_PS;
+              clean;
+              check -assert;
+              stat -liberty $LIB;
+              write_verilog -noattr $NETLIST;
+              write_json $JSON;
+            "
+
+          test -s "$NETLIST"
+          test -s "$JSON"
+
+          echo "TT mapping completed."
+
+      # --------------------------------------------------
+      # 8. MAP SLOW CORNER
+      # --------------------------------------------------
+
+      - name: Map N200 to SS slow corner
+        id: map_ss
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          NETLIST="$RUNNER_TEMP/n200-synth-ss.v"
+          JSON="$RUNNER_TEMP/n200-synth-ss.json"
+          LOG="$RUNNER_TEMP/yosys-map-ss.log"
+
+          LIB="$LIB_DIR/$LIB_SS"
+
+          yosys \
+            -Q \
+            -T \
+            -l "$LOG" \
+            -p "
+              read_rtlil $RUNNER_TEMP/n200-generic.il;
+              dfflibmap -liberty $LIB;
+              abc -liberty $LIB -D $CLOCK_PERIOD_PS;
+              clean;
+              check -assert;
+              stat -liberty $LIB;
+              write_verilog -noattr $NETLIST;
+              write_json $JSON;
+            "
+
+          test -s "$NETLIST"
+          test -s "$JSON"
+
+          echo "SS mapping completed."
+
+      # --------------------------------------------------
+      # 9. SYNTHESIS REPORT
+      # --------------------------------------------------
+
+      - name: Generate synthesis report
+        id: synthesis_report
+        if: always()
+        shell: bash
+        env:
+          PDK_STATUS: ${{ steps.pdk_liberty.outcome }}
+          LIBERTY_STATUS: ${{ steps.inspect_liberty.outcome }}
+          RTL_STATUS: ${{ steps.rtl_sources.outcome }}
+          GENERIC_STATUS: ${{ steps.generic_synthesis.outcome }}
+          TT_STATUS: ${{ steps.map_tt.outcome }}
+          SS_STATUS: ${{ steps.map_ss.outcome }}
+        run: |
+          set -u
+
+          REPORT="$RUNNER_TEMP/n200-synthesis-report.md"
+
+          {
+            echo "# AINeuronX N200 - ICS55 Synthesis Report"
+            echo
+            echo "## Configuration"
+            echo "- PDK: $PDK_TAG"
+            echo "- Library family: $PDK_VARIANT"
+            echo "- RTL top: $RTL_TOP"
+            echo "- Array: ${ARRAY_SIZE}x${ARRAY_SIZE}"
+            echo "- Tiles: $((ARRAY_SIZE * ARRAY_SIZE))"
+            echo "- Data width: $DATA_WIDTH"
+            echo "- Vector lanes: $VECTOR_LANES"
+            echo "- Target clock: 75 MHz"
+            echo "- Clock period: ${CLOCK_PERIOD_PS} ps"
+            echo
+            echo "## Execution status"
+            echo "- PDK Liberty: ${PDK_STATUS:-not_run}"
+            echo "- Liberty inspection: ${LIBERTY_STATUS:-not_run}"
+            echo "- RTL verification: ${RTL_STATUS:-not_run}"
+            echo "- Generic synthesis: ${GENERIC_STATUS:-not_run}"
+            echo "- TT mapping: ${TT_STATUS:-not_run}"
+            echo "- SS mapping: ${SS_STATUS:-not_run}"
+            echo
+            echo "## Liberty corners"
+            echo "- TT: $LIB_TT"
+            echo "- SS: $LIB_SS"
+            echo
+            echo "## PDK revision"
+            if [ -f "$RUNNER_TEMP/ics55-pdk-commit.txt" ]; then
+              cat "$RUNNER_TEMP/ics55-pdk-commit.txt"
+            else
+              echo "Unavailable"
+            fi
+            echo
+            echo "## Liberty inspection"
+            if [ -f "$RUNNER_TEMP/liberty-inspection.txt" ]; then
+              cat "$RUNNER_TEMP/liberty-inspection.txt"
+            else
+              echo "Not completed."
+            fi
+            echo
+            echo "## TT mapping statistics"
+            if [ -f "$RUNNER_TEMP/yosys-map-tt.log" ]; then
+              grep -E \
+                "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
+                "$RUNNER_TEMP/yosys-map-tt.log" || true
+            else
+              echo "TT mapping log unavailable."
+            fi
+            echo
+            echo "## SS mapping statistics"
+            if [ -f "$RUNNER_TEMP/yosys-map-ss.log" ]; then
+              grep -E \
+                "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
+                "$RUNNER_TEMP/yosys-map-ss.log" || true
+            else
+              echo "SS mapping log unavailable."
+            fi
+            echo
+            echo "## Timing interpretation"
+            echo "ABC receives a 13.333 ns delay target."
+            echo "Its mapping result is a preliminary cell-level estimate."
+            echo "It is not static timing sign-off."
+            echo
+            echo "No placement, routing or parasitic extraction was performed."
+            echo "Interconnect delays are not included."
+            echo "No timing closure is claimed."
+            echo
+            echo "## Physical design status"
+            echo "- Floorplanning: not executed"
+            echo "- Placement: not executed"
+            echo "- Clock tree synthesis: not executed"
+            echo "- Routing: not executed"
+            echo "- DRC: not executed"
+            echo "- LVS: not executed"
+            echo "- GDS output: not generated"
+            echo
+            echo "## PDK qualification"
+            echo "The ICS55 supplier describes this PDK release as a preview."
+            echo "It has not completed full silicon testing and reliability certification."
+            echo "This experiment is not commercial production qualification."
+          } > "$REPORT"
+
+          cat "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+      # --------------------------------------------------
+      # 10. UPLOAD ARTIFACTS
+      # --------------------------------------------------
+
+      - name: Upload synthesis artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-Synthesis
+          path: |
+            ${{ runner.temp }}/n200-synthesis-report.md
+            ${{ runner.temp }}/liberty-inspection.txt
+            ${{ runner.temp }}/ics55-pdk-commit.txt
+            ${{ runner.temp }}/n200-generic.il
+            ${{ runner.temp }}/n200-synth-tt.v
+            ${{ runner.temp }}/n200-synth-tt.json
+            ${{ runner.temp }}/n200-synth-ss.v
+            ${{ runner.temp }}/n200-synth-ss.json
+            ${{ runner.temp }}/yosys-generic.log
+            ${{ runner.temp }}/yosys-map-tt.log
+            ${{ runner.temp }}/yosys-map-ss.log
+          if-no-files-found: warn
+          retention-days: 14
+          
