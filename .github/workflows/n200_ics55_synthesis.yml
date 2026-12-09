@@ -250,14 +250,17 @@ jobs:
           read_verilog -sv src/tiles/AINeuronX_TILE_XY.sv
           read_verilog -sv src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
 
-          chparam -set ARRAY_SIZE $ARRAY_SIZE \
-            -set DATA_WIDTH $DATA_WIDTH \
-            -set VECTOR_LANES $VECTOR_LANES \
-            $RTL_TOP
+          # Elaborate the original top and apply all overrides
+          # in the same hierarchy pass.
+          hierarchy -check -top $RTL_TOP \\
+            -chparam ARRAY_SIZE $ARRAY_SIZE \\
+            -chparam DATA_WIDTH $DATA_WIDTH \\
+            -chparam VECTOR_LANES $VECTOR_LANES
 
-          hierarchy -check -top $RTL_TOP
-
-          synth -top $RTL_TOP -flatten -noabc
+          # The hierarchy pass has already selected and marked
+          # the parameterized top module. Do not pass the old
+          # unparameterized module name again.
+          synth -flatten -noabc
 
           check -assert
 
@@ -265,6 +268,9 @@ jobs:
 
           write_rtlil $GENERIC_IL
           EOF
+
+          echo "Generated Yosys script:"
+          cat "$YOSYS_SCRIPT"
 
           yosys \
             -Q \
