@@ -1,5 +1,6 @@
+
 name: N200 ICS55 v2 Environment Diagnostic
-   
+
 run-name: ICS55 v2 Diagnostic - ${{ github.ref_name }}
 
 on:
@@ -8,9 +9,7 @@ on:
       - main
     paths:
       - '.github/workflows/n200_ics55_environment_diagnostic.yml'
-      - 'src/AINeuronX_N200_CORE.SV'
-      - 'src/tiles/AINeuronX_TILE_XY.sv'
-      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+      - 'src/**'
 
   workflow_dispatch:
 
@@ -27,32 +26,61 @@ jobs:
       PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
       PDK_TAG: v2-2026.10.28
       TARGET_LIBRARY: ICsprout55_SC9T_BASIC_SVT
+
+      RTL_TOP: AINeuronX_N200_SYSTOLIC_NXN
       ARRAY_SIZE: "16"
+      DATA_WIDTH: "16"
+      VECTOR_LANES: "4"
+
       CLOCK_PERIOD_NS: "13.333"
 
     steps:
+      # --------------------------------------------------
+      # 1. CHECKOUT
+      # --------------------------------------------------
+
       - name: Checkout AINeuronX repository
         uses: actions/checkout@v5
 
-      - name: Check runner tools
+      # --------------------------------------------------
+      # 2. RUNNER TOOLS
+      # --------------------------------------------------
+
+      - name: Install and verify RTL tools
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
+
           echo "Runner: $RUNNER_OS"
           uname -a
           df -h .
-          git --version
-          make --version
-          python3 --version
 
-          for tool in git make curl bzip2 tar sha256sum; do
+          if ! command -v iverilog >/dev/null 2>&1 ||
+             ! command -v verilator >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y iverilog verilator
+          fi
+
+          for tool in git make curl bzip2 tar sha256sum \
+                      python3 iverilog vvp verilator; do
             command -v "$tool"
           done
 
+          git --version
+          make --version
+          python3 --version
+          iverilog -V
+          verilator --version
+
+      # --------------------------------------------------
+      # 3. CLONE OFFICIAL PDK
+      # --------------------------------------------------
+
       - name: Clone official ICS55 PDK
+        id: clone_pdk
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
 
           git clone --depth 1 \
             --branch "$PDK_TAG" \
@@ -61,114 +89,442 @@ jobs:
 
           cd "$RUNNER_TEMP/ics55"
 
+          PDK_COMMIT="$(git rev-parse HEAD)"
+
+          echo "$PDK_COMMIT" \
+            > "$RUNNER_TEMP/ics55-pdk-commit.txt"
+
           echo "PDK tag: $PDK_TAG"
-          echo "PDK commit:"
-          git rev-parse HEAD
+          echo "PDK commit: $PDK_COMMIT"
 
           test -f Makefile
           test -f release-assets.sha256
           test -f release-files.sha256
 
+      # --------------------------------------------------
+      # 4. DOWNLOAD AND VERIFY PDK
+      # --------------------------------------------------
+
       - name: Download and verify PDK release
+        id: verify_pdk
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
+
           cd "$RUNNER_TEMP/ics55"
+
+          echo "Starting official PDK release extraction."
+
+          # The official Makefile performs:
+          # 1. SHA-256 verification of release archives.
+          # 2. Archive extraction into a staging directory.
+          # 3. SHA-256 verification of extracted files.
+          # 4. Installation of verified library views.
 
           make unzip RELEASE_TAG="$PDK_TAG"
 
-          echo "PDK extraction command completed."
+          echo "PDK extraction and integrity verification completed."
+
+          test -d "IP/STD_cell/$TARGET_LIBRARY"
+
+          echo "PDK verification completed successfully."
+
+      # --------------------------------------------------
+      # 5. INSPECT SVT LIBERTY AND GDS
+      # --------------------------------------------------
 
       - name: Inspect SVT library
+        id: svt_inspect
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
 
-          cd "$RUNNER_TEMP/ics55"
-          LIB="IP/STD_cell/$TARGET_LIBRARY"
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          LIB_DIR="$PDK_DIR/IP/STD_cell/$TARGET_LIBRARY"
 
-          test -d "$LIB"
+          test -d "$LIB_DIR"
 
-          echo "Library: $LIB"
+          python3 - "$LIB_DIR" \
+            "$RUNNER_TEMP/svt-inspection.txt" <<'PY'
+          import gzip
+          import re
+          import sys
+          from pathlib import Path
 
-          echo "Liberty files:"
-          find "$LIB" -type f \
-            \( -iname '*.lib' -o -iname '*.lib.gz' \) -print
+          root = Path(sys.argv[1])
+          report = Path(sys.argv[2])
 
-          echo "GDS files:"
-          find "$LIB" -type f -iname '*.gds' -print
+          liberty_files = [
+              p for p in root.rglob("*")
+              if p.is_file()
+              and (
+                  p.name.lower().endswith(".lib")
+                  or p.name.lower().endswith(".lib.gz")
+              )
+          ]
 
-          LIB_COUNT=$(find "$LIB" -type f \
-            \( -iname '*.lib' -o -iname '*.lib.gz' \) | wc -l)
+          gds_files = [
+              p for p in root.rglob("*")
+              if p.is_file() and p.suffix.lower() == ".gds"
+          ]
 
-          GDS_COUNT=$(find "$LIB" -type f \
-            -iname '*.gds' | wc -l)
+          lines = []
+          lines.append(f"SVT library: {root}")
+          lines.append(f"Liberty files: {len(liberty_files)}")
+          lines.append(f"GDS files: {len(gds_files)}")
 
-          echo "Liberty count: $LIB_COUNT"
-          echo "GDS count: $GDS_COUNT"
+          if not liberty_files:
+              raise SystemExit("ERROR: No Liberty files found.")
 
-          test "$LIB_COUNT" -gt 0
-          test "$GDS_COUNT" -gt 0
+          if not gds_files:
+              raise SystemExit("ERROR: No GDS files found.")
 
-      - name: Verify N200 RTL sources
+          valid_liberty = 0
+          total_cells = 0
+
+          for path in liberty_files:
+              opener = (
+                  gzip.open
+                  if path.name.lower().endswith(".gz")
+                  else open
+              )
+
+              found_library = False
+              cell_count = 0
+
+              with opener(path, "rt", errors="replace") as stream:
+                  for line in stream:
+                      if re.search(r"\blibrary\s*\(", line):
+                          found_library = True
+                      if re.search(r"\bcell\s*\(", line):
+                          cell_count += 1
+
+              if not found_library or cell_count == 0:
+                  raise SystemExit(
+                      f"ERROR: Invalid Liberty structure: {path}"
+                  )
+
+              valid_liberty += 1
+              total_cells += cell_count
+
+              lines.append(
+                  f"LIBERTY OK: {path.name} "
+                  f"({cell_count} cell declarations)"
+              )
+
+          total_gds_bytes = 0
+
+          for path in gds_files:
+              size = path.stat().st_size
+
+              if size <= 0:
+                  raise SystemExit(
+                      f"ERROR: Empty GDS file: {path}"
+                  )
+
+              total_gds_bytes += size
+              lines.append(
+                  f"GDS PRESENT: {path.name} ({size} bytes)"
+              )
+
+          lines.append(
+              f"Valid Liberty files: {valid_liberty}"
+          )
+          lines.append(
+              f"Total cell declarations: {total_cells}"
+          )
+          lines.append(
+              f"Total GDS bytes: {total_gds_bytes}"
+          )
+
+          report.write_text("\n".join(lines) + "\n")
+
+          print("\n".join(lines))
+          PY
+
+      # --------------------------------------------------
+      # 6. RTL SOURCE AND ELABORATION
+      # --------------------------------------------------
+
+      - name: Compile and elaborate N200 RTL
+        id: rtl_verify
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
 
-          test -f src/AINeuronX_N200_CORE.SV
-          test -f src/tiles/AINeuronX_TILE_XY.sv
-          test -f src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+          CORE="src/AINeuronX_N200_CORE.SV"
+          TILE="src/tiles/AINeuronX_TILE_XY.sv"
+          ARRAY="src/array/AINeuronX_N200_SYSTOLIC_NXN.sv"
+
+          test -f "$CORE"
+          test -f "$TILE"
+          test -f "$ARRAY"
 
           grep -Eq \
             'parameter int ARRAY_SIZE[[:space:]]*=[[:space:]]*8' \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+            "$ARRAY"
 
-          echo "RTL source files found."
-          echo "Target array: ${ARRAY_SIZE}x${ARRAY_SIZE}"
-          echo "Tile count: 256"
-          echo "Data width: 16"
-          echo "Vector lanes: 4"
-          echo "Clock period: $CLOCK_PERIOD_NS ns"
+          EXPECTED_TILES=$((ARRAY_SIZE * ARRAY_SIZE))
 
-      - name: Report physical flow limitations
+          echo "RTL top: $RTL_TOP"
+          echo "RTL default ARRAY_SIZE: 8"
+          echo "Target ARRAY_SIZE: $ARRAY_SIZE"
+          echo "Target tile count: $EXPECTED_TILES"
+          echo "Data width: $DATA_WIDTH"
+          echo "Vector lanes: $VECTOR_LANES"
+
+          echo "Compiling and elaborating with Icarus Verilog."
+
+          iverilog \
+            -g2012 \
+            -s "$RTL_TOP" \
+            -P"$RTL_TOP".ARRAY_SIZE="$ARRAY_SIZE" \
+            -P"$RTL_TOP".DATA_WIDTH="$DATA_WIDTH" \
+            -P"$RTL_TOP".VECTOR_LANES="$VECTOR_LANES" \
+            -o "$RUNNER_TEMP/n200-rtl-elaboration.vvp" \
+            "$CORE" \
+            "$TILE" \
+            "$ARRAY" \
+            > "$RUNNER_TEMP/rtl-elaboration.log" 2>&1 || {
+              cat "$RUNNER_TEMP/rtl-elaboration.log"
+              exit 1
+            }
+
+          echo "Icarus elaboration PASS."
+
+          cat "$RUNNER_TEMP/rtl-elaboration.log"
+
+          echo "Running Verilator lint."
+
+          verilator \
+            --lint-only \
+            --timing \
+            -Wall \
+            -Wno-fatal \
+            --top-module "$RTL_TOP" \
+            -GARRAY_SIZE="$ARRAY_SIZE" \
+            -GDATA_WIDTH="$DATA_WIDTH" \
+            -GVECTOR_LANES="$VECTOR_LANES" \
+            "$CORE" \
+            "$TILE" \
+            "$ARRAY" \
+            > "$RUNNER_TEMP/verilator-lint.log" 2>&1 || {
+              cat "$RUNNER_TEMP/verilator-lint.log"
+              exit 1
+            }
+
+          echo "Verilator lint completed."
+
+          cat "$RUNNER_TEMP/verilator-lint.log"
+
+      # --------------------------------------------------
+      # 7. PRELIMINARY CLOCK SDC
+      # --------------------------------------------------
+
+      - name: Generate preliminary clock SDC
+        id: generate_sdc
         shell: bash
         run: |
-          echo "SDC: pending approval"
-          echo "Synthesis: NOT EXECUTED"
-          echo "Placement: NOT EXECUTED"
-          echo "Routing: NOT EXECUTED"
-          echo "GDS: NOT GENERATED"
-          echo "Physical sign-off: NOT CLAIMED"
+          set -euo pipefail
 
-      - name: Generate diagnostic report
+          cat > "$RUNNER_TEMP/n200-75mhz-clock-only.sdc" <<EOF
+          # AINeuronX N200 preliminary clock constraint
+          # Target frequency: approximately 75 MHz
+          # Clock period: ${CLOCK_PERIOD_NS} ns
+          #
+          # IMPORTANT:
+          # This is a clock-only draft.
+          # Input/output delays, clock uncertainty,
+          # transition limits, loads and exceptions
+          # still require engineering approval.
+          # This file is NOT sign-off ready.
+
+          create_clock -name core_clk \
+            -period ${CLOCK_PERIOD_NS} \
+            [get_ports {clk}]
+          EOF
+
+          cat "$RUNNER_TEMP/n200-75mhz-clock-only.sdc"
+
+      # --------------------------------------------------
+      # 8. TECHNOLOGY FILE INVENTORY
+      # --------------------------------------------------
+
+      - name: Inventory physical technology files
+        id: physical_inventory
+        if: always()
+        shell: bash
+        run: |
+          set -u
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          REPORT="$RUNNER_TEMP/physical-inventory.txt"
+
+          if [ ! -d "$PDK_DIR" ]; then
+            echo "PDK directory unavailable." > "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          python3 - "$PDK_DIR" "$REPORT" <<'PY'
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+
+          extensions = {
+              "LEF": {".lef"},
+              "LIBERTY": {".lib"},
+              "GDS": {".gds"},
+              "Verilog models": {".v", ".sv"},
+              "SPICE": {".sp", ".spi", ".spice"},
+              "SPEF": {".spef"},
+              "Technology files": {".tf"},
+          }
+
+          lines = []
+
+          for label, suffixes in extensions.items():
+              files = [
+                  p for p in root.rglob("*")
+                  if p.is_file()
+                  and p.suffix.lower() in suffixes
+              ]
+
+              lines.append(f"{label}: {len(files)}")
+
+              for path in files[:20]:
+                  lines.append(f"  {path.relative_to(root)}")
+
+          output.write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      # --------------------------------------------------
+      # 9. PHYSICAL FLOW STATUS
+      # --------------------------------------------------
+
+      - name: Report physical flow limitations
+        id: physical_limits
         if: always()
         shell: bash
         run: |
           {
+            echo "SDC: CLOCK-ONLY DRAFT GENERATED"
+            echo "STA: NOT EXECUTED"
+            echo "SYNTHESIS: NOT EXECUTED"
+            echo "FLOORPLANNING: NOT EXECUTED"
+            echo "PLACEMENT: NOT EXECUTED"
+            echo "CLOCK TREE SYNTHESIS: NOT EXECUTED"
+            echo "ROUTING: NOT EXECUTED"
+            echo "DRC: NOT EXECUTED"
+            echo "LVS: NOT EXECUTED"
+            echo "GDS OUTPUT: NOT GENERATED"
+            echo "PHYSICAL SIGN-OFF: NOT CLAIMED"
+          } | tee "$RUNNER_TEMP/physical-limitations.txt"
+
+      # --------------------------------------------------
+      # 10. DIAGNOSTIC REPORT
+      # --------------------------------------------------
+
+      - name: Generate diagnostic report
+        id: diagnostic_report
+        if: always()
+        shell: bash
+        env:
+          PDK_CLONE_STATUS: ${{ steps.clone_pdk.outcome }}
+          PDK_VERIFY_STATUS: ${{ steps.verify_pdk.outcome }}
+          SVT_STATUS: ${{ steps.svt_inspect.outcome }}
+          RTL_STATUS: ${{ steps.rtl_verify.outcome }}
+          SDC_STATUS: ${{ steps.generate_sdc.outcome }}
+          INVENTORY_STATUS: ${{ steps.physical_inventory.outcome }}
+        run: |
+          set -u
+
+          REPORT="$RUNNER_TEMP/ics55-report.md"
+
+          {
             echo "# N200 ICS55 v2 Environment Diagnostic"
             echo
-            echo "- PDK tag: $PDK_TAG"
+            echo "## Configuration"
+            echo "- PDK: $PDK_TAG"
+            echo "- PDK repository: $PDK_REPOSITORY"
             echo "- Library: $TARGET_LIBRARY"
-            echo "- Array: 16x16"
-            echo "- Tiles: 256"
-            echo "- Frequency target: 75 MHz"
+            echo "- RTL top: $RTL_TOP"
+            echo "- Target array: ${ARRAY_SIZE}x${ARRAY_SIZE}"
+            echo "- Target tiles: $((ARRAY_SIZE * ARRAY_SIZE))"
+            echo "- Data width: $DATA_WIDTH"
+            echo "- Vector lanes: $VECTOR_LANES"
+            echo "- Target frequency: approximately 75 MHz"
             echo "- Clock period: $CLOCK_PERIOD_NS ns"
-            echo "- SDC: pending"
-            echo "- Synthesis: NOT EXECUTED"
-            echo "- Placement: NOT EXECUTED"
-            echo "- Routing: NOT EXECUTED"
-            echo "- GDS: NOT GENERATED"
-            echo "- Physical sign-off: NOT CLAIMED"
-          } > "$RUNNER_TEMP/ics55-report.md"
+            echo
+            echo "## Diagnostic results"
+            echo "- PDK clone: ${PDK_CLONE_STATUS:-not_run}"
+            echo "- PDK integrity: ${PDK_VERIFY_STATUS:-not_run}"
+            echo "- SVT inspection: ${SVT_STATUS:-not_run}"
+            echo "- RTL elaboration and lint: ${RTL_STATUS:-not_run}"
+            echo "- Preliminary SDC: ${SDC_STATUS:-not_run}"
+            echo "- Physical inventory: ${INVENTORY_STATUS:-not_run}"
+            echo
+            echo "## PDK commit"
+            if [ -f "$RUNNER_TEMP/ics55-pdk-commit.txt" ]; then
+              cat "$RUNNER_TEMP/ics55-pdk-commit.txt"
+            else
+              echo "Unavailable"
+            fi
+            echo
+            echo "## SVT inspection"
+            if [ -f "$RUNNER_TEMP/svt-inspection.txt" ]; then
+              cat "$RUNNER_TEMP/svt-inspection.txt"
+            else
+              echo "Not completed."
+            fi
+            echo
+            echo "## Physical technology inventory"
+            if [ -f "$RUNNER_TEMP/physical-inventory.txt" ]; then
+              cat "$RUNNER_TEMP/physical-inventory.txt"
+            else
+              echo "Not available."
+            fi
+            echo
+            echo "## Physical flow limitations"
+            if [ -f "$RUNNER_TEMP/physical-limitations.txt" ]; then
+              cat "$RUNNER_TEMP/physical-limitations.txt"
+            fi
+            echo
+            echo "## Engineering interpretation"
+            echo "This workflow checks PDK integrity, library contents,"
+            echo "RTL elaboration and lint."
+            echo
+            echo "It does not demonstrate synthesis, timing closure,"
+            echo "placement, routing, DRC, LVS or physical sign-off."
+            echo
+            echo "The clock-only SDC is preliminary and incomplete."
+          } > "$REPORT"
 
-          cat "$RUNNER_TEMP/ics55-report.md"
+          cat "$REPORT"
 
-      - name: Upload diagnostic report
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+      # --------------------------------------------------
+      # 11. UPLOAD REPORTS AND LOGS
+      # --------------------------------------------------
+
+      - name: Upload diagnostic artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: N200-ICS55-v2-Environment-Diagnostic
-          path: ${{ runner.temp }}/ics55-report.md
+          path: |
+            ${{ runner.temp }}/ics55-report.md
+            ${{ runner.temp }}/svt-inspection.txt
+            ${{ runner.temp }}/physical-inventory.txt
+            ${{ runner.temp }}/physical-limitations.txt
+            ${{ runner.temp }}/n200-75mhz-clock-only.sdc
+            ${{ runner.temp }}/rtl-elaboration.log
+            ${{ runner.temp }}/verilator-lint.log
+            ${{ runner.temp }}/ics55-pdk-commit.txt
           if-no-files-found: warn
           retention-days: 14
           
