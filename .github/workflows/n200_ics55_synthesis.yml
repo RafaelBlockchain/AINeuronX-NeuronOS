@@ -1,3 +1,4 @@
+
 name: N200 ICS55 Synthesis
 
 run-name: N200 Synthesis - ${{ github.ref_name }}
@@ -26,6 +27,8 @@ jobs:
       PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
 
       RTL_TOP: AINeuronX_N200_SYSTOLIC_NXN
+      SYNTH_TOP: n200_synthesis_wrapper
+
       ARRAY_SIZE: "16"
       DATA_WIDTH: "16"
       VECTOR_LANES: "4"
@@ -68,7 +71,7 @@ jobs:
           curl --version
 
       # --------------------------------------------------
-      # 3. DOWNLOAD ONLY SVT NLDM LIBERTY ARCHIVE
+      # 3. DOWNLOAD AND VERIFY ICS55 SVT NLDM
       # --------------------------------------------------
 
       - name: Download and verify ICS55 SVT Liberty
@@ -79,7 +82,6 @@ jobs:
 
           PDK_DIR="$RUNNER_TEMP/ics55"
           ARCHIVE="ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2"
-
           ARCHIVE_PATH="$RUNNER_TEMP/$ARCHIVE"
 
           git clone \
@@ -134,11 +136,11 @@ jobs:
           test -f "$LIB_DIR/liberty/$LIB_TT"
           test -f "$LIB_DIR/liberty/$LIB_SS"
 
-          echo "TT library: $LIB_TT"
-          echo "SS library: $LIB_SS"
-
           echo "PDK_DIR=$PDK_DIR" >> "$GITHUB_ENV"
           echo "LIB_DIR=$LIB_DIR/liberty" >> "$GITHUB_ENV"
+
+          echo "TT library: $LIB_TT"
+          echo "SS library: $LIB_SS"
 
       # --------------------------------------------------
       # 4. VERIFY LIBERTY CORNERS
@@ -168,19 +170,19 @@ jobs:
               if not path.is_file():
                   raise SystemExit(f"Missing Liberty file: {path}")
 
-              text = path.read_text(
+              content = path.read_text(
                   encoding="utf-8",
                   errors="replace"
               )
 
               library = re.search(
                   r"\blibrary\s*\(\s*([^)]+)\)",
-                  text
+                  content
               )
 
               cells = re.findall(
                   r"\bcell\s*\(",
-                  text
+                  content
               )
 
               if not library or not cells:
@@ -188,14 +190,12 @@ jobs:
                       f"Invalid Liberty structure: {name}"
                   )
 
-              line = (
+              lines.append(
                   f"{name}: "
                   f"library={library.group(1).strip()}, "
                   f"cells={len(cells)}, "
                   f"bytes={path.stat().st_size}"
               )
-
-              lines.append(line)
 
           output.write_text("\n".join(lines) + "\n")
 
@@ -225,14 +225,102 @@ jobs:
             "$ARRAY"
 
           echo "RTL top: $RTL_TOP"
-          echo "Default RTL ARRAY_SIZE: 8"
+          echo "Synthesis wrapper: $SYNTH_TOP"
+          echo "RTL default ARRAY_SIZE: 8"
           echo "Synthesis ARRAY_SIZE: $ARRAY_SIZE"
           echo "Target tiles: $((ARRAY_SIZE * ARRAY_SIZE))"
           echo "Data width: $DATA_WIDTH"
           echo "Vector lanes: $VECTOR_LANES"
 
       # --------------------------------------------------
-      # 6. GENERIC SYNTHESIS
+      # 6. GENERATE TEMPORARY SYNTHESIS WRAPPER
+      # --------------------------------------------------
+
+      - name: Generate parameterized N200 synthesis wrapper
+        id: synthesis_wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          WRAPPER="$RUNNER_TEMP/n200-synthesis-wrapper.sv"
+
+          VECTOR_WIDTH=$((DATA_WIDTH * VECTOR_LANES))
+          STREAM_WIDTH=$((ARRAY_SIZE * VECTOR_WIDTH))
+          RESULT_COUNT=$((ARRAY_SIZE * ARRAY_SIZE))
+          RESULT_WIDTH=$((RESULT_COUNT * VECTOR_WIDTH))
+
+          cat > "$WRAPPER" <<EOF
+          module n200_synthesis_wrapper (
+              input  wire clk,
+              input  wire rst_n,
+
+              input  wire [${ARRAY_SIZE}-1:0] a_west_valid,
+              output wire [${ARRAY_SIZE}-1:0] a_west_ready,
+              input  wire [${STREAM_WIDTH}-1:0] a_west_data,
+
+              input  wire [${ARRAY_SIZE}-1:0] b_north_valid,
+              output wire [${ARRAY_SIZE}-1:0] b_north_ready,
+              input  wire [${STREAM_WIDTH}-1:0] b_north_data,
+
+              output wire [${ARRAY_SIZE}-1:0] a_east_valid,
+              input  wire [${ARRAY_SIZE}-1:0] a_east_ready,
+              output wire [${STREAM_WIDTH}-1:0] a_east_data,
+
+              output wire [${ARRAY_SIZE}-1:0] b_south_valid,
+              input  wire [${ARRAY_SIZE}-1:0] b_south_ready,
+              output wire [${STREAM_WIDTH}-1:0] b_south_data,
+
+              output wire [${RESULT_COUNT}-1:0] result_valid,
+              input  wire [${RESULT_COUNT}-1:0] result_ready,
+              output wire [${RESULT_WIDTH}-1:0] result_data
+          );
+
+              ${RTL_TOP} #(
+                  .ARRAY_SIZE(${ARRAY_SIZE}),
+                  .DATA_WIDTH(${DATA_WIDTH}),
+                  .VECTOR_LANES(${VECTOR_LANES})
+              ) u_n200 (
+                  .clk(clk),
+                  .rst_n(rst_n),
+
+                  .a_west_valid(a_west_valid),
+                  .a_west_ready(a_west_ready),
+                  .a_west_data(a_west_data),
+
+                  .b_north_valid(b_north_valid),
+                  .b_north_ready(b_north_ready),
+                  .b_north_data(b_north_data),
+
+                  .a_east_valid(a_east_valid),
+                  .a_east_ready(a_east_ready),
+                  .a_east_data(a_east_data),
+
+                  .b_south_valid(b_south_valid),
+                  .b_south_ready(b_south_ready),
+                  .b_south_data(b_south_data),
+
+                  .result_valid(result_valid),
+                  .result_ready(result_ready),
+                  .result_data(result_data)
+              );
+
+          endmodule
+          EOF
+
+          echo "Generated wrapper:"
+          cat "$WRAPPER"
+
+          echo "WRAPPER=$WRAPPER" >> "$GITHUB_ENV"
+
+          echo "Vector width: $VECTOR_WIDTH"
+          echo "Stream width: $STREAM_WIDTH"
+          echo "Result count: $RESULT_COUNT"
+          echo "Result width: $RESULT_WIDTH"
+
+          test -s "$WRAPPER"
+
+      # --------------------------------------------------
+      # 7. GENERIC SYNTHESIS
       # --------------------------------------------------
 
       - name: Generate generic N200 netlist
@@ -249,18 +337,11 @@ jobs:
           read_verilog -sv src/AINeuronX_N200_CORE.SV
           read_verilog -sv src/tiles/AINeuronX_TILE_XY.sv
           read_verilog -sv src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+          read_verilog -sv $WRAPPER
 
-          # Elaborate the original top and apply all overrides
-          # in the same hierarchy pass.
-          hierarchy -check -top $RTL_TOP \\
-            -chparam ARRAY_SIZE $ARRAY_SIZE \\
-            -chparam DATA_WIDTH $DATA_WIDTH \\
-            -chparam VECTOR_LANES $VECTOR_LANES
+          hierarchy -check -top $SYNTH_TOP
 
-          # The hierarchy pass has already selected and marked
-          # the parameterized top module. Do not pass the old
-          # unparameterized module name again.
-          synth -flatten -noabc
+          synth -top $SYNTH_TOP -flatten -noabc
 
           check -assert
 
@@ -283,7 +364,7 @@ jobs:
           echo "Generic synthesis completed."
 
       # --------------------------------------------------
-      # 7. MAP TYPICAL CORNER
+      # 8. MAP TYPICAL CORNER
       # --------------------------------------------------
 
       - name: Map N200 to TT typical corner
@@ -319,7 +400,7 @@ jobs:
           echo "TT mapping completed."
 
       # --------------------------------------------------
-      # 8. MAP SLOW CORNER
+      # 9. MAP SLOW CORNER
       # --------------------------------------------------
 
       - name: Map N200 to SS slow corner
@@ -355,7 +436,7 @@ jobs:
           echo "SS mapping completed."
 
       # --------------------------------------------------
-      # 9. SYNTHESIS REPORT
+      # 10. SYNTHESIS REPORT
       # --------------------------------------------------
 
       - name: Generate synthesis report
@@ -366,6 +447,7 @@ jobs:
           PDK_STATUS: ${{ steps.pdk_liberty.outcome }}
           LIBERTY_STATUS: ${{ steps.inspect_liberty.outcome }}
           RTL_STATUS: ${{ steps.rtl_sources.outcome }}
+          WRAPPER_STATUS: ${{ steps.synthesis_wrapper.outcome }}
           GENERIC_STATUS: ${{ steps.generic_synthesis.outcome }}
           TT_STATUS: ${{ steps.map_tt.outcome }}
           SS_STATUS: ${{ steps.map_ss.outcome }}
@@ -381,6 +463,7 @@ jobs:
             echo "- PDK: $PDK_TAG"
             echo "- Library family: $PDK_VARIANT"
             echo "- RTL top: $RTL_TOP"
+            echo "- Synthesis top: $SYNTH_TOP"
             echo "- Array: ${ARRAY_SIZE}x${ARRAY_SIZE}"
             echo "- Tiles: $((ARRAY_SIZE * ARRAY_SIZE))"
             echo "- Data width: $DATA_WIDTH"
@@ -392,6 +475,7 @@ jobs:
             echo "- PDK Liberty: ${PDK_STATUS:-not_run}"
             echo "- Liberty inspection: ${LIBERTY_STATUS:-not_run}"
             echo "- RTL verification: ${RTL_STATUS:-not_run}"
+            echo "- Wrapper generation: ${WRAPPER_STATUS:-not_run}"
             echo "- Generic synthesis: ${GENERIC_STATUS:-not_run}"
             echo "- TT mapping: ${TT_STATUS:-not_run}"
             echo "- SS mapping: ${SS_STATUS:-not_run}"
@@ -460,7 +544,7 @@ jobs:
           cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 10. UPLOAD ARTIFACTS
+      # 11. UPLOAD ARTIFACTS
       # --------------------------------------------------
 
       - name: Upload synthesis artifacts
@@ -472,6 +556,7 @@ jobs:
             ${{ runner.temp }}/n200-synthesis-report.md
             ${{ runner.temp }}/liberty-inspection.txt
             ${{ runner.temp }}/ics55-pdk-commit.txt
+            ${{ runner.temp }}/n200-synthesis-wrapper.sv
             ${{ runner.temp }}/n200-generic.il
             ${{ runner.temp }}/n200-synth-tt.v
             ${{ runner.temp }}/n200-synth-tt.json
