@@ -1,4 +1,3 @@
-
 name: N200 ICS55 Synthesis
 
 run-name: N200 Synthesis - ${{ github.ref_name }}
@@ -25,54 +24,30 @@ jobs:
       PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
       PDK_TAG: v2-2026.10.28
       PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
-
       RTL_TOP: AINeuronX_N200_SYSTOLIC_NXN
       SYNTH_TOP: n200_synthesis_wrapper
-
       ARRAY_SIZE: "16"
       DATA_WIDTH: "16"
       VECTOR_LANES: "4"
-
       CLOCK_PERIOD_PS: "13333"
-
       LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
       LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
 
     steps:
-      # --------------------------------------------------
-      # 1. CHECKOUT
-      # --------------------------------------------------
-
       - name: Checkout AINeuronX repository
         uses: actions/checkout@v5
-
-      # --------------------------------------------------
-      # 2. INSTALL YOSYS
-      # --------------------------------------------------
 
       - name: Install synthesis tools
         id: install_tools
         shell: bash
         run: |
           set -euo pipefail
-
           sudo apt-get update
-
-          sudo apt-get install -y \
-            yosys \
-            python3 \
-            curl \
-            git \
-            bzip2
-
+          sudo apt-get install -y yosys python3 curl git bzip2
           yosys -V
           python3 --version
           git --version
           curl --version
-
-      # --------------------------------------------------
-      # 3. DOWNLOAD AND VERIFY ICS55 SVT NLDM
-      # --------------------------------------------------
 
       - name: Download and verify ICS55 SVT Liberty
         id: pdk_liberty
@@ -84,34 +59,20 @@ jobs:
           ARCHIVE="ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2"
           ARCHIVE_PATH="$RUNNER_TEMP/$ARCHIVE"
 
-          git clone \
-            --depth 1 \
-            --branch "$PDK_TAG" \
-            "$PDK_REPOSITORY" \
-            "$PDK_DIR"
-
+          git clone --depth 1 --branch "$PDK_TAG" "$PDK_REPOSITORY" "$PDK_DIR"
           PDK_COMMIT="$(git -C "$PDK_DIR" rev-parse HEAD)"
-
-          echo "$PDK_COMMIT" \
-            > "$RUNNER_TEMP/ics55-pdk-commit.txt"
-
+          echo "$PDK_COMMIT" > "$RUNNER_TEMP/ics55-pdk-commit.txt"
           echo "PDK commit: $PDK_COMMIT"
 
           test -f "$PDK_DIR/release-assets.sha256"
 
-          curl \
-            --fail \
-            --location \
-            --silent \
-            --show-error \
-            --retry 3 \
+          curl --fail --location --silent --show-error --retry 3 \
             --connect-timeout 30 \
             "https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${ARCHIVE}" \
             --output "$ARCHIVE_PATH"
 
           EXPECTED_SHA="$(
-            awk -v name="$ARCHIVE" \
-              '$2 == name { print $1; exit }' \
+            awk -v name="$ARCHIVE" '$2 == name { print $1; exit }' \
               "$PDK_DIR/release-assets.sha256"
           )"
 
@@ -120,17 +81,11 @@ jobs:
             exit 1
           fi
 
-          printf '%s  %s\n' \
-            "$EXPECTED_SHA" \
-            "$ARCHIVE_PATH" \
-            | sha256sum --check -
+          printf '%s  %s\n' "$EXPECTED_SHA" "$ARCHIVE_PATH" | sha256sum --check -
 
           LIB_DIR="$PDK_DIR/IP/STD_cell/$PDK_VARIANT"
-
           mkdir -p "$LIB_DIR"
-
           tar -xjf "$ARCHIVE_PATH" -C "$LIB_DIR"
-
           rm -f "$ARCHIVE_PATH"
 
           test -f "$LIB_DIR/liberty/$LIB_TT"
@@ -138,13 +93,8 @@ jobs:
 
           echo "PDK_DIR=$PDK_DIR" >> "$GITHUB_ENV"
           echo "LIB_DIR=$LIB_DIR/liberty" >> "$GITHUB_ENV"
-
           echo "TT library: $LIB_TT"
           echo "SS library: $LIB_SS"
-
-      # --------------------------------------------------
-      # 4. VERIFY LIBERTY CORNERS
-      # --------------------------------------------------
 
       - name: Inspect selected Liberty corners
         id: inspect_liberty
@@ -161,50 +111,28 @@ jobs:
           root = Path(sys.argv[1])
           names = sys.argv[2:4]
           output = Path(sys.argv[4])
-
           lines = []
 
           for name in names:
               path = root / name
-
               if not path.is_file():
                   raise SystemExit(f"Missing Liberty file: {path}")
 
-              content = path.read_text(
-                  encoding="utf-8",
-                  errors="replace"
-              )
-
-              library = re.search(
-                  r"\blibrary\s*\(\s*([^)]+)\)",
-                  content
-              )
-
-              cells = re.findall(
-                  r"\bcell\s*\(",
-                  content
-              )
+              content = path.read_text(encoding="utf-8", errors="replace")
+              library = re.search(r"\blibrary\s*\(\s*([^)]+)\)", content)
+              cells = re.findall(r"\bcell\s*\(", content)
 
               if not library or not cells:
-                  raise SystemExit(
-                      f"Invalid Liberty structure: {name}"
-                  )
+                  raise SystemExit(f"Invalid Liberty structure: {name}")
 
               lines.append(
-                  f"{name}: "
-                  f"library={library.group(1).strip()}, "
-                  f"cells={len(cells)}, "
-                  f"bytes={path.stat().st_size}"
+                  f"{name}: library={library.group(1).strip()}, "
+                  f"cells={len(cells)}, bytes={path.stat().st_size}"
               )
 
           output.write_text("\n".join(lines) + "\n")
-
           print("\n".join(lines))
           PY
-
-      # --------------------------------------------------
-      # 5. VERIFY RTL SOURCES
-      # --------------------------------------------------
 
       - name: Verify N200 RTL sources
         id: rtl_sources
@@ -232,10 +160,6 @@ jobs:
           echo "Data width: $DATA_WIDTH"
           echo "Vector lanes: $VECTOR_LANES"
 
-      # --------------------------------------------------
-      # 6. GENERATE TEMPORARY SYNTHESIS WRAPPER
-      # --------------------------------------------------
-
       - name: Generate parameterized N200 synthesis wrapper
         id: synthesis_wrapper
         shell: bash
@@ -243,7 +167,6 @@ jobs:
           set -euo pipefail
 
           WRAPPER="$RUNNER_TEMP/n200-synthesis-wrapper.sv"
-
           VECTOR_WIDTH=$((DATA_WIDTH * VECTOR_LANES))
           STREAM_WIDTH=$((ARRAY_SIZE * VECTOR_WIDTH))
           RESULT_COUNT=$((ARRAY_SIZE * ARRAY_SIZE))
@@ -253,23 +176,18 @@ jobs:
           module n200_synthesis_wrapper (
               input  wire clk,
               input  wire rst_n,
-
               input  wire [${ARRAY_SIZE}-1:0] a_west_valid,
               output wire [${ARRAY_SIZE}-1:0] a_west_ready,
               input  wire [${STREAM_WIDTH}-1:0] a_west_data,
-
               input  wire [${ARRAY_SIZE}-1:0] b_north_valid,
               output wire [${ARRAY_SIZE}-1:0] b_north_ready,
               input  wire [${STREAM_WIDTH}-1:0] b_north_data,
-
               output wire [${ARRAY_SIZE}-1:0] a_east_valid,
               input  wire [${ARRAY_SIZE}-1:0] a_east_ready,
               output wire [${STREAM_WIDTH}-1:0] a_east_data,
-
               output wire [${ARRAY_SIZE}-1:0] b_south_valid,
               input  wire [${ARRAY_SIZE}-1:0] b_south_ready,
               output wire [${STREAM_WIDTH}-1:0] b_south_data,
-
               output wire [${RESULT_COUNT}-1:0] result_valid,
               input  wire [${RESULT_COUNT}-1:0] result_ready,
               output wire [${RESULT_WIDTH}-1:0] result_data
@@ -282,23 +200,18 @@ jobs:
               ) u_n200 (
                   .clk(clk),
                   .rst_n(rst_n),
-
                   .a_west_valid(a_west_valid),
                   .a_west_ready(a_west_ready),
                   .a_west_data(a_west_data),
-
                   .b_north_valid(b_north_valid),
                   .b_north_ready(b_north_ready),
                   .b_north_data(b_north_data),
-
                   .a_east_valid(a_east_valid),
                   .a_east_ready(a_east_ready),
                   .a_east_data(a_east_data),
-
                   .b_south_valid(b_south_valid),
                   .b_south_ready(b_south_ready),
                   .b_south_data(b_south_data),
-
                   .result_valid(result_valid),
                   .result_ready(result_ready),
                   .result_data(result_data)
@@ -309,19 +222,12 @@ jobs:
 
           echo "Generated wrapper:"
           cat "$WRAPPER"
-
           echo "WRAPPER=$WRAPPER" >> "$GITHUB_ENV"
-
           echo "Vector width: $VECTOR_WIDTH"
           echo "Stream width: $STREAM_WIDTH"
           echo "Result count: $RESULT_COUNT"
           echo "Result width: $RESULT_WIDTH"
-
           test -s "$WRAPPER"
-
-      # --------------------------------------------------
-      # 7. GENERIC SYNTHESIS
-      # --------------------------------------------------
 
       - name: Generate generic N200 netlist
         id: generic_synthesis
@@ -338,34 +244,19 @@ jobs:
           read_verilog -sv src/tiles/AINeuronX_TILE_XY.sv
           read_verilog -sv src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
           read_verilog -sv $WRAPPER
-
           hierarchy -check -top $SYNTH_TOP
-
           synth -top $SYNTH_TOP -flatten -noabc
-
           check -assert
-
           stat
-
           write_rtlil $GENERIC_IL
           EOF
 
           echo "Generated Yosys script:"
           cat "$YOSYS_SCRIPT"
 
-          yosys \
-            -Q \
-            -T \
-            -l "$YOSYS_LOG" \
-            "$YOSYS_SCRIPT"
-
+          yosys -Q -T -l "$YOSYS_LOG" "$YOSYS_SCRIPT"
           test -s "$GENERIC_IL"
-
           echo "Generic synthesis completed."
-
-      # --------------------------------------------------
-      # 8. MAP TYPICAL CORNER
-      # --------------------------------------------------
 
       - name: Map N200 to TT typical corner
         id: map_tt
@@ -376,32 +267,23 @@ jobs:
           NETLIST="$RUNNER_TEMP/n200-synth-tt.v"
           JSON="$RUNNER_TEMP/n200-synth-tt.json"
           LOG="$RUNNER_TEMP/yosys-map-tt.log"
-
           LIB="$LIB_DIR/$LIB_TT"
 
-          yosys \
-            -Q \
-            -T \
-            -l "$LOG" \
-            -p "
-              read_rtlil $RUNNER_TEMP/n200-generic.il;
-              dfflibmap -liberty $LIB;
-              abc -liberty $LIB -D $CLOCK_PERIOD_PS;
-              clean;
-              check -assert;
-              stat -liberty $LIB;
-              write_verilog -noattr $NETLIST;
-              write_json $JSON;
-            "
+          yosys -Q -T -l "$LOG" -p "
+            read_liberty -lib $LIB;
+            read_rtlil $RUNNER_TEMP/n200-generic.il;
+            dfflibmap -liberty $LIB;
+            abc -liberty $LIB -D $CLOCK_PERIOD_PS;
+            clean;
+            check -assert;
+            stat -liberty $LIB;
+            write_verilog -noattr $NETLIST;
+            write_json $JSON;
+          "
 
           test -s "$NETLIST"
           test -s "$JSON"
-
           echo "TT mapping completed."
-
-      # --------------------------------------------------
-      # 9. MAP SLOW CORNER
-      # --------------------------------------------------
 
       - name: Map N200 to SS slow corner
         id: map_ss
@@ -412,32 +294,23 @@ jobs:
           NETLIST="$RUNNER_TEMP/n200-synth-ss.v"
           JSON="$RUNNER_TEMP/n200-synth-ss.json"
           LOG="$RUNNER_TEMP/yosys-map-ss.log"
-
           LIB="$LIB_DIR/$LIB_SS"
 
-          yosys \
-            -Q \
-            -T \
-            -l "$LOG" \
-            -p "
-              read_rtlil $RUNNER_TEMP/n200-generic.il;
-              dfflibmap -liberty $LIB;
-              abc -liberty $LIB -D $CLOCK_PERIOD_PS;
-              clean;
-              check -assert;
-              stat -liberty $LIB;
-              write_verilog -noattr $NETLIST;
-              write_json $JSON;
-            "
+          yosys -Q -T -l "$LOG" -p "
+            read_liberty -lib $LIB;
+            read_rtlil $RUNNER_TEMP/n200-generic.il;
+            dfflibmap -liberty $LIB;
+            abc -liberty $LIB -D $CLOCK_PERIOD_PS;
+            clean;
+            check -assert;
+            stat -liberty $LIB;
+            write_verilog -noattr $NETLIST;
+            write_json $JSON;
+          "
 
           test -s "$NETLIST"
           test -s "$JSON"
-
           echo "SS mapping completed."
-
-      # --------------------------------------------------
-      # 10. SYNTHESIS REPORT
-      # --------------------------------------------------
 
       - name: Generate synthesis report
         id: synthesis_report
@@ -500,8 +373,7 @@ jobs:
             echo
             echo "## TT mapping statistics"
             if [ -f "$RUNNER_TEMP/yosys-map-tt.log" ]; then
-              grep -E \
-                "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
+              grep -E "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
                 "$RUNNER_TEMP/yosys-map-tt.log" || true
             else
               echo "TT mapping log unavailable."
@@ -509,8 +381,7 @@ jobs:
             echo
             echo "## SS mapping statistics"
             if [ -f "$RUNNER_TEMP/yosys-map-ss.log" ]; then
-              grep -E \
-                "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
+              grep -E "Chip area|Number of cells|ABC RESULTS|Delay =|Warning|ERROR" \
                 "$RUNNER_TEMP/yosys-map-ss.log" || true
             else
               echo "SS mapping log unavailable."
@@ -542,10 +413,6 @@ jobs:
 
           cat "$REPORT"
           cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
-
-      # --------------------------------------------------
-      # 11. UPLOAD ARTIFACTS
-      # --------------------------------------------------
 
       - name: Upload synthesis artifacts
         if: always()
