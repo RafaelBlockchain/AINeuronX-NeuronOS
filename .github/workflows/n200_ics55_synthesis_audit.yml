@@ -1,0 +1,548 @@
+
+name: N200 ICS55 Synthesis Audit
+
+run-name: N200 Synthesis Audit - ${{ github.ref_name }}
+
+on:
+  workflow_run:
+    workflows:
+      - N200 ICS55 Synthesis
+    types:
+      - completed
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID de la ejecución N200 ICS55 Synthesis que se auditará"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  audit:
+    name: Audit N200 mapped netlists and ICS55 Liberty
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    env:
+      PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
+      LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
+      LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
+      CLOCK_PERIOD_PS: "13333"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Select synthesis run
+        id: source
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            if [ "$EVENT_CONCLUSION" != "success" ]; then
+              echo "Source synthesis workflow did not succeed."
+              exit 1
+            fi
+            RUN_ID="$EVENT_RUN_ID"
+          else
+            RUN_ID="$INPUT_RUN_ID"
+          fi
+
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid workflow run ID."
+            exit 1
+          fi
+
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Auditing synthesis run: $RUN_ID"
+
+      - name: Install audit tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y yosys python3 git bzip2 curl
+          yosys -V
+          python3 --version
+
+      - name: Download synthesis artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: N200-ICS55-Synthesis
+          path: ${{ runner.temp }}/n200-artifacts
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+
+      - name: Verify required synthesis artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          A="$RUNNER_TEMP/n200-artifacts"
+
+          required=(
+            n200-synthesis-report.md
+            n200-generic.il
+            n200-synth-tt.v
+            n200-synth-tt.json
+            n200-synth-ss.v
+            n200-synth-ss.json
+            yosys-map-tt.log
+            yosys-map-ss.log
+            ics55-pdk-commit.txt
+          )
+
+          for file in "${required[@]}"; do
+            if [ ! -s "$A/$file" ]; then
+              echo "ERROR: Missing artifact: $file"
+              find "$A" -maxdepth 2 -type f
+              exit 1
+            fi
+          done
+
+          echo "All required synthesis artifacts are present."
+
+      - name: Clone and verify pinned ICS55 PDK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PDK="$RUNNER_TEMP/ics55"
+
+          git clone --depth 1 \
+            --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" "$PDK"
+
+          cd "$PDK"
+
+          EXPECTED_COMMIT="$(cat "$RUNNER_TEMP/n200-artifacts/ics55-pdk-commit.txt")"
+          ACTUAL_COMMIT="$(git rev-parse HEAD)"
+
+          echo "Synthesis PDK commit: $EXPECTED_COMMIT"
+          echo "Audit PDK commit:     $ACTUAL_COMMIT"
+
+          if [ "$EXPECTED_COMMIT" != "$ACTUAL_COMMIT" ]; then
+            echo "ERROR: PDK revision mismatch."
+            exit 1
+          fi
+
+          make unzip RELEASE_TAG="$PDK_TAG"
+
+          LIB_DIR="$PDK/IP/STD_cell/$PDK_VARIANT/liberty"
+
+          test -s "$LIB_DIR/$LIB_TT"
+          test -s "$LIB_DIR/$LIB_SS"
+
+          echo "LIB_DIR=$LIB_DIR" >> "$GITHUB_ENV"
+          echo "PDK_DIR=$PDK" >> "$GITHUB_ENV"
+
+      - name: Parse both Liberty corners with Yosys
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for corner in TT SS; do
+            if [ "$corner" = "TT" ]; then
+              LIB="$LIB_DIR/$LIB_TT"
+            else
+              LIB="$LIB_DIR/$LIB_SS"
+            fi
+
+            yosys -Q -T -p "
+              read_liberty -lib $LIB;
+              stat;
+            " > "$RUNNER_TEMP/liberty-$corner.log" 2>&1
+
+            echo "$corner Liberty parser: PASS"
+          done
+
+      - name: Audit Liberty structure and mapped cell usage
+        id: cell_audit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - \
+            "$LIB_DIR/$LIB_TT" \
+            "$LIB_DIR/$LIB_SS" \
+            "$RUNNER_TEMP/n200-artifacts/n200-synth-tt.json" \
+            "$RUNNER_TEMP/n200-artifacts/n200-synth-ss.json" \
+            "$RUNNER_TEMP/n200-cell-audit.md" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          from collections import Counter
+
+          tt_path, ss_path, tt_json, ss_json, report = map(Path, sys.argv[1:])
+          lines = []
+          failed = False
+
+          def cell_groups(path):
+              text = path.read_text(errors="replace")
+              pattern = re.compile(r'\bcell\s*\(\s*"?([^")]+)"?\s*\)\s*\{')
+              result = {}
+
+              for match in pattern.finditer(text):
+                  name = match.group(1).strip()
+                  start = match.end()
+                  depth = 1
+                  pos = start
+                  in_string = False
+                  escaped = False
+
+                  while pos < len(text) and depth:
+                      ch = text[pos]
+
+                      if in_string:
+                          if escaped:
+                              escaped = False
+                          elif ch == "\\":
+                              escaped = True
+                          elif ch == '"':
+                              in_string = False
+                      else:
+                          if ch == '"':
+                              in_string = True
+                          elif ch == "{":
+                              depth += 1
+                          elif ch == "}":
+                              depth -= 1
+                      pos += 1
+
+                  if depth == 0:
+                      result[name] = text[start:pos-1]
+
+              return result
+
+          def inspect_liberty(path):
+              cells = cell_groups(path)
+              if not cells:
+                  raise RuntimeError(f"No cell groups parsed in {path.name}")
+
+              text = path.read_text(errors="replace")
+              summary = Counter()
+              missing_area = []
+              no_function = []
+              no_timing = []
+              sequential = []
+              dont_use = []
+
+              for name, body in cells.items():
+                  if re.search(r'\barea\s*:', body) is None:
+                      missing_area.append(name)
+
+                  if re.search(r'\bff\s*\(', body):
+                      sequential.append(name)
+                  elif not re.search(r'\bfunction\s*:', body):
+                      no_function.append(name)
+
+                  if re.search(r'\btiming\s*\(', body):
+                      summary["cells_with_timing"] += 1
+                  else:
+                      no_timing.append(name)
+
+                  if re.search(r'\bdont_use\s*:\s*true', body, re.I):
+                      dont_use.append(name)
+
+                  if name.upper().startswith(("CLK", "CK")):
+                      summary["clock_named_cells"] += 1
+
+                  if len(re.findall(r'\bpin\s*\(', body)) > 1:
+                      summary["multi_pin_cells"] += 1
+
+              summary["cells"] = len(cells)
+              summary["sequential_cells"] = len(sequential)
+              summary["missing_area"] = len(missing_area)
+              summary["no_function"] = len(no_function)
+              summary["no_timing"] = len(no_timing)
+              summary["dont_use"] = len(dont_use)
+
+              return cells, summary, {
+                  "missing_area": missing_area,
+                  "no_function": no_function,
+                  "no_timing": no_timing,
+                  "dont_use": dont_use,
+              }
+
+          tt_cells, tt_summary, tt_issues = inspect_liberty(tt_path)
+          ss_cells, ss_summary, ss_issues = inspect_liberty(ss_path)
+
+          lines.append("# N200 ICS55 Cell Audit")
+          lines.append("")
+          lines.append("## Liberty inventory")
+          lines.append("")
+
+          for label, summary in (("TT", tt_summary), ("SS", ss_summary)):
+              lines.append(f"### {label}")
+              for key, value in summary.items():
+                  lines.append(f"- {key}: {value}")
+              lines.append("")
+
+          common = set(tt_cells) & set(ss_cells)
+          lines.append(f"- Common cell names: {len(common)}")
+          lines.append(f"- TT-only cells: {len(set(tt_cells)-set(ss_cells))}")
+          lines.append(f"- SS-only cells: {len(set(ss_cells)-set(tt_cells))}")
+          lines.append("")
+
+          def audit_netlist(label, json_path, liberty_cells, issues):
+              global failed
+
+              data = json.loads(json_path.read_text())
+              modules = data.get("modules", {})
+              counts = Counter()
+
+              for module in modules.values():
+                  for cell in module.get("cells", {}).values():
+                      counts[cell["type"]] += 1
+
+              missing = sorted(set(counts) - set(liberty_cells))
+              forbidden = sorted(set(counts) & set(issues["dont_use"]))
+
+              lines.append(f"## {label} mapped netlist")
+              lines.append(f"- Instances: {sum(counts.values())}")
+              lines.append(f"- Unique cell types: {len(counts)}")
+              lines.append(f"- Missing Liberty definitions: {len(missing)}")
+              lines.append(f"- dont_use cells instantiated: {len(forbidden)}")
+              lines.append("")
+              lines.append("### Cell counts")
+              for name, count in counts.most_common():
+                  lines.append(f"- `{name}`: {count}")
+
+              clock_cells = [
+                  (name, count) for name, count in counts.items()
+                  if name.upper().startswith(("CLK", "CK"))
+              ]
+
+              lines.append("")
+              lines.append("### Clock-prefixed cell usage")
+              if clock_cells:
+                  for name, count in sorted(clock_cells):
+                      lines.append(f"- `{name}`: {count}")
+              else:
+                  lines.append("- None")
+
+              if missing:
+                  lines.append(f"- Missing cells: {missing}")
+                  failed = True
+
+              if forbidden:
+                  lines.append(f"- dont_use violations: {forbidden}")
+                  failed = True
+
+              lines.append("")
+
+          audit_netlist("TT", tt_json, tt_cells, tt_issues)
+          audit_netlist("SS", ss_json, ss_cells, ss_issues)
+
+          for label, issues in (("TT", tt_issues), ("SS", ss_issues)):
+              for category in ("missing_area", "no_function", "no_timing"):
+                  values = issues[category]
+                  lines.append(f"## {label} {category}: {len(values)}")
+                  for name in values[:100]:
+                      lines.append(f"- {name}")
+                  lines.append("")
+
+          # Only mapped cells must have complete usable definitions.
+          # Unused library cells may legitimately lack a function or timing arc.
+
+          report.write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+
+          if failed:
+              raise SystemExit("Mapped netlist audit failed.")
+          PY
+
+      - name: Audit sequential mapping and compare corners
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          A="$RUNNER_TEMP/n200-artifacts"
+
+          python3 - "$A" "$RUNNER_TEMP/n200-mapping-audit.md" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+          from collections import Counter
+
+          root = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+
+          lines = ["# N200 Sequential Mapping Audit", ""]
+
+          generic = (root / "n200-generic.il").read_text(errors="replace")
+
+          generic_ff = sum(
+              generic.count(token) for token in (
+                  "$_DFF_", "$_DFFE_", "$_SDFF_", "$_SDFFE_"
+              )
+          )
+
+          lines.append(f"- Generic sequential primitive token count: {generic_ff}")
+          lines.append("")
+
+          hashes = {}
+
+          for corner in ("tt", "ss"):
+              path = root / f"n200-synth-{corner}.v"
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              hashes[corner] = digest
+
+              text = path.read_text(errors="replace")
+              lines.append(f"## {corner.upper()}")
+              lines.append(f"- Netlist SHA-256: `{digest}`")
+              lines.append(
+                  f"- DFFQX1 instances: {text.count('DFFQX1_9TSVT')}"
+              )
+              lines.append("")
+
+          same = hashes["tt"] == hashes["ss"]
+          lines.append(f"- TT and SS netlists byte-identical: {same}")
+          lines.append("")
+          lines.append(
+              "Identical netlists do not establish identical timing. "
+              "Corner-specific timing must be evaluated using the "
+              "respective Liberty timing tables and a valid timing environment."
+          )
+          lines.append("")
+          lines.append(
+              "The generic sequential token count is a textual indicator, "
+              "not a proof of one-to-one flip-flop mapping."
+          )
+
+          output.write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      - name: Check synthesis warnings
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          A="$RUNNER_TEMP/n200-artifacts"
+
+          for corner in tt ss; do
+            LOG="$A/yosys-map-$corner.log"
+
+            echo "===== $corner warning summary ====="
+
+            grep -Ei \
+              'warning|unsupported|malformed|not mapped|unmapped|error' \
+              "$LOG" || true
+          done
+
+      - name: Record formal and timing limitations
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > "$RUNNER_TEMP/n200-audit-limitations.md" <<'EOF'
+          # Verification boundaries
+
+          ## Formal equivalence
+
+          Sequential formal equivalence is NOT claimed by this workflow.
+
+          The generic RTLIL and mapped netlists are inspected, but a valid
+          sequential proof requires compatible behavioral models for every
+          mapped sequential cell, including reset, enable, polarity and
+          initialization semantics.
+
+          A structural Yosys check is not a formal equivalence proof.
+
+          ## Timing
+
+          The 13.333 ns value is the synthesis mapping target.
+
+          This audit does not execute sign-off STA.
+
+          No complete I/O timing environment is assumed. Input/output delays,
+          clock uncertainty, transition constraints, output loads and timing
+          exceptions require explicit engineering definitions.
+
+          ## Physical implementation
+
+          Placement, clock tree synthesis, routing, parasitic extraction,
+          DRC, LVS and GDS generation are not executed.
+
+          No 75 MHz timing closure or physical sign-off is claimed.
+          EOF
+
+          cat "$RUNNER_TEMP/n200-audit-limitations.md"
+
+      - name: Generate final audit report
+        if: always()
+        shell: bash
+        env:
+          CELL_STATUS: ${{ steps.cell_audit.outcome }}
+        run: |
+          set -u
+
+          REPORT="$RUNNER_TEMP/n200-ics55-audit-report.md"
+
+          {
+            echo "# AINeuronX N200 - ICS55 Synthesis Audit"
+            echo
+            echo "- Source synthesis run: ${{ steps.source.outputs.run_id }}"
+            echo "- PDK: $PDK_TAG"
+            echo "- Library family: $PDK_VARIANT"
+            echo "- Clock mapping target: 13.333 ns"
+            echo
+            echo "## Audit status"
+            echo "- Cell audit: ${CELL_STATUS:-not_run}"
+            echo
+            echo "## Cell and mapping report"
+            if [ -f "$RUNNER_TEMP/n200-cell-audit.md" ]; then
+              cat "$RUNNER_TEMP/n200-cell-audit.md"
+            else
+              echo "Cell audit report unavailable."
+            fi
+            echo
+            echo "## Sequential mapping"
+            if [ -f "$RUNNER_TEMP/n200-mapping-audit.md" ]; then
+              cat "$RUNNER_TEMP/n200-mapping-audit.md"
+            else
+              echo "Mapping report unavailable."
+            fi
+            echo
+            echo "## Verification limitations"
+            if [ -f "$RUNNER_TEMP/n200-audit-limitations.md" ]; then
+              cat "$RUNNER_TEMP/n200-audit-limitations.md"
+            fi
+          } > "$REPORT"
+
+          cat "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-Synthesis-Audit
+          path: |
+            ${{ runner.temp }}/n200-ics55-audit-report.md
+            ${{ runner.temp }}/n200-cell-audit.md
+            ${{ runner.temp }}/n200-mapping-audit.md
+            ${{ runner.temp }}/n200-audit-limitations.md
+            ${{ runner.temp }}/liberty-TT.log
+            ${{ runner.temp }}/liberty-SS.log
+          if-no-files-found: warn
+          retention-days: 180
+          
