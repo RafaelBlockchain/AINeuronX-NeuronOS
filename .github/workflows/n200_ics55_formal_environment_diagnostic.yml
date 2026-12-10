@@ -1,0 +1,596 @@
+name: N200 ICS55 Formal Environment Diagnostic
+
+run-name: N200 Formal Environment Diagnostic - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/n200_ics55_formal_environment_diagnostic.yml'
+      - 'src/AINeuronX_N200_CORE.SV'
+      - 'src/tiles/AINeuronX_TILE_XY.sv'
+      - 'src/array/AINeuronX_N200_SYSTOLIC_NXN.sv'
+      - 'constraints/n200_16x16_75mhz/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  environment-diagnostic:
+    name: Inventory tools and audit sequential model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    env:
+      PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
+      MODEL_RELATIVE_PATH: IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v
+      LIBERTY_ARCHIVE: ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2
+      LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
+      LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
+
+    steps:
+      - name: Checkout AINeuronX repository
+        uses: actions/checkout@v5
+
+      - name: Install baseline diagnostic tools
+        id: install_tools
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sudo apt-get update
+          sudo apt-get install -y \
+            yosys \
+            iverilog \
+            verilator \
+            git \
+            curl \
+            bzip2 \
+            tar \
+            python3
+
+          echo "Baseline tools installed."
+
+      - name: Record runner and tool inventory
+        id: tool_inventory
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          REPORT="$RUNNER_TEMP/tool-inventory.txt"
+          mkdir -p "$RUNNER_TEMP"
+
+          {
+            echo "N200 FORMAL ENVIRONMENT TOOL INVENTORY"
+            echo "Date UTC: $(date -u --iso-8601=seconds)"
+            echo "Runner OS: $RUNNER_OS"
+            echo "Kernel:"
+            uname -a
+            echo
+            echo "Repository commit:"
+            git rev-parse HEAD 2>&1
+            echo
+            echo "Tool availability, executable paths and versions:"
+          } > "$REPORT"
+
+          check_tool() {
+            TOOL="$1"
+            VERSION_COMMAND="$2"
+
+            {
+              echo
+              echo "### $TOOL"
+
+              if command -v "$TOOL" >/dev/null 2>&1; then
+                echo "STATUS: AVAILABLE"
+                echo "PATH: $(command -v "$TOOL")"
+                eval "$VERSION_COMMAND" 2>&1
+                echo "VERSION_EXIT_CODE: $?"
+              else
+                echo "STATUS: NOT AVAILABLE"
+              fi
+            } >> "$REPORT"
+          }
+
+          check_tool yosys "yosys -V"
+          check_tool iverilog "iverilog -V"
+          check_tool vvp "vvp -V"
+          check_tool verilator "verilator --version"
+          check_tool sby "sby --version"
+          check_tool eqy "eqy --version"
+          check_tool sta "sta -version"
+          check_tool openroad "openroad -version"
+          check_tool abc "abc -c 'version'"
+          check_tool yosys-abc "yosys-abc -c 'version'"
+          check_tool git "git --version"
+          check_tool python3 "python3 --version"
+          check_tool curl "curl --version"
+
+          {
+            echo
+            echo "### Yosys equivalence command availability"
+          } >> "$REPORT"
+
+          if command -v yosys >/dev/null 2>&1; then
+            for COMMAND in \
+              equiv_make \
+              equiv_simple \
+              equiv_induct \
+              equiv_status; do
+
+              LOG="$RUNNER_TEMP/yosys-help-${COMMAND}.log"
+
+              yosys -Q -p "help ${COMMAND}" \
+                > "$LOG" 2>&1
+
+              RC=$?
+
+              {
+                echo
+                echo "COMMAND: ${COMMAND}"
+                echo "EXIT_CODE: ${RC}"
+
+                if [ "$RC" -eq 0 ]; then
+                  echo "STATUS: AVAILABLE"
+                else
+                  echo "STATUS: UNAVAILABLE_OR_UNSUPPORTED"
+                fi
+
+                cat "$LOG"
+              } >> "$REPORT"
+            done
+          else
+            echo "Yosys unavailable; command checks not executed." >> "$REPORT"
+          fi
+
+          cat "$REPORT"
+          exit 0
+
+      - name: Record repository and RTL fingerprints
+        id: rtl_fingerprints
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          REPORT="$RUNNER_TEMP/rtl-fingerprints.txt"
+
+          {
+            echo "AINeuronX REPOSITORY AND RTL FINGERPRINTS"
+            echo "Repository: RafaelBlockchain/AINeuronX-NeuronOS"
+            echo "Commit: $(git rev-parse HEAD 2>&1)"
+            echo
+            echo "SHA-256:"
+          } > "$REPORT"
+
+          FILES=(
+            "src/AINeuronX_N200_CORE.SV"
+            "src/tiles/AINeuronX_TILE_XY.sv"
+            "src/array/AINeuronX_N200_SYSTOLIC_NXN.sv"
+            "constraints/n200_16x16_75mhz/clock_only.sdc"
+          )
+
+          for FILE in "${FILES[@]}"; do
+            if [ -f "$FILE" ]; then
+              sha256sum "$FILE" >> "$REPORT"
+            else
+              echo "MISSING: $FILE" >> "$REPORT"
+            fi
+          done
+
+          cat "$REPORT"
+          exit 0
+
+      - name: Clone the exact ICS55 PDK release
+        id: clone_pdk
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          LOG="$RUNNER_TEMP/pdk-clone.log"
+
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" \
+            "$PDK_DIR" \
+            > "$LOG" 2>&1
+
+          RC=$?
+
+          {
+            echo "PDK_CLONE_EXIT_CODE=$RC"
+            if [ "$RC" -eq 0 ]; then
+              PDK_COMMIT="$(git -C "$PDK_DIR" rev-parse HEAD)"
+              echo "PDK_COMMIT=$PDK_COMMIT"
+              echo "$PDK_COMMIT" > "$RUNNER_TEMP/pdk-commit.txt"
+            else
+              echo "PDK_COMMIT=UNAVAILABLE"
+            fi
+            cat "$LOG"
+          } | tee "$RUNNER_TEMP/pdk-clone-status.txt"
+
+          exit 0
+
+      - name: Inspect official sequential model and primitive references
+        id: model_inspection
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          MODEL="$PDK_DIR/$MODEL_RELATIVE_PATH"
+          REPORT="$RUNNER_TEMP/sequential-model-inspection.txt"
+
+          {
+            echo "ICS55 SVT SEQUENTIAL MODEL INSPECTION"
+            echo "PDK tag: $PDK_TAG"
+            echo "PDK repository: $PDK_REPOSITORY"
+            echo "Expected model: $MODEL_RELATIVE_PATH"
+            echo
+          } > "$REPORT"
+
+          if [ ! -d "$PDK_DIR" ]; then
+            echo "STATUS: BLOCKED - PDK clone unavailable." >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          echo "PDK commit: $(git -C "$PDK_DIR" rev-parse HEAD 2>&1)" >> "$REPORT"
+
+          if [ -f "$MODEL" ]; then
+            echo "MODEL_STATUS: FOUND" >> "$REPORT"
+            echo "MODEL_SHA256:" >> "$REPORT"
+            sha256sum "$MODEL" >> "$REPORT"
+
+            echo >> "$REPORT"
+            echo "DFFQX1_9TSVT declaration:" >> "$REPORT"
+            grep -n -A 35 -B 5 \
+              'module[[:space:]]\+DFFQX1_9TSVT' \
+              "$MODEL" >> "$REPORT" 2>&1
+
+            echo >> "$REPORT"
+            echo "empyrean_dff references in the selected model:" >> "$REPORT"
+            grep -n -C 4 'empyrean_dff' "$MODEL" >> "$REPORT" 2>&1
+          else
+            echo "MODEL_STATUS: NOT FOUND" >> "$REPORT"
+          fi
+
+          echo >> "$REPORT"
+          echo "Primitive references across PDK Verilog/SystemVerilog files:" >> "$REPORT"
+
+          grep -RIn \
+            --include='*.v' \
+            --include='*.sv' \
+            'empyrean_dff' \
+            "$PDK_DIR" \
+            >> "$REPORT" 2>&1
+
+          echo >> "$REPORT"
+          echo "Primitive module or primitive declarations:" >> "$REPORT"
+
+          grep -RInE \
+            --include='*.v' \
+            --include='*.sv' \
+            '^[[:space:]]*(module|primitive)[[:space:]]+empyrean_dff([[:space:]#;(]|$)' \
+            "$PDK_DIR" \
+            >> "$REPORT" 2>&1
+
+          cat "$REPORT"
+          exit 0
+
+      - name: Attempt unmodified DFFQX1_9TSVT model elaboration
+        id: model_compile
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          MODEL="$PDK_DIR/$MODEL_RELATIVE_PATH"
+          LOG="$RUNNER_TEMP/dff-model-compile.log"
+
+          if [ ! -f "$MODEL" ]; then
+            echo "BLOCKED: Official model file is unavailable." | tee "$LOG"
+            echo "MODEL_COMPILE_STATUS=BLOCKED" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if ! command -v iverilog >/dev/null 2>&1; then
+            echo "BLOCKED: Icarus Verilog is unavailable." | tee "$LOG"
+            echo "MODEL_COMPILE_STATUS=BLOCKED" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          echo "Compiling the official model without modifications."
+          echo "Top module: DFFQX1_9TSVT"
+          echo "No replacement primitive or behavioral patch is permitted."
+          echo
+
+          iverilog \
+            -g2012 \
+            -s DFFQX1_9TSVT \
+            -o "$RUNNER_TEMP/dff-model-test.vvp" \
+            "$MODEL" \
+            > "$LOG" 2>&1
+
+          RC=$?
+
+          {
+            echo
+            echo "IVERILOG_EXIT_CODE=$RC"
+
+            if [ "$RC" -eq 0 ]; then
+              echo "MODEL_COMPILE_STATUS=PASS"
+              echo "The selected model elaborated with Icarus Verilog."
+            else
+              echo "MODEL_COMPILE_STATUS=BLOCKED"
+              echo "The selected model did not elaborate successfully."
+            fi
+
+            echo
+            echo "Exact compiler output:"
+            cat "$LOG"
+          } | tee "$RUNNER_TEMP/dff-model-compile-result.txt"
+
+          if [ "$RC" -eq 0 ]; then
+            echo "MODEL_COMPILE_STATUS=PASS" >> "$GITHUB_ENV"
+          else
+            echo "MODEL_COMPILE_STATUS=BLOCKED" >> "$GITHUB_ENV"
+          fi
+
+          exit 0
+
+      - name: Download and fingerprint TT and SS Liberty files
+        id: liberty_fingerprints
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          PDK_DIR="$RUNNER_TEMP/ics55"
+          ARCHIVE_PATH="$RUNNER_TEMP/$LIBERTY_ARCHIVE"
+          LIB_DIR="$PDK_DIR/IP/STD_cell/$PDK_VARIANT/liberty"
+          REPORT="$RUNNER_TEMP/liberty-fingerprints.txt"
+          LOG="$RUNNER_TEMP/liberty-download.log"
+
+          {
+            echo "ICS55 SVT LIBERTY FINGERPRINTS"
+            echo "PDK tag: $PDK_TAG"
+            echo "TT library: $LIB_TT"
+            echo "SS library: $LIB_SS"
+            echo
+          } > "$REPORT"
+
+          if [ ! -d "$PDK_DIR" ]; then
+            echo "STATUS: BLOCKED - PDK clone unavailable." >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          RELEASE_URL="https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${LIBERTY_ARCHIVE}"
+
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 30 \
+            "$RELEASE_URL" \
+            --output "$ARCHIVE_PATH" \
+            > "$LOG" 2>&1
+
+          CURL_RC=$?
+
+          if [ "$CURL_RC" -ne 0 ]; then
+            echo "STATUS: BLOCKED - Liberty archive download failed." >> "$REPORT"
+            cat "$LOG" >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          CHECKSUM_FILE="$PDK_DIR/release-assets.sha256"
+
+          if [ ! -f "$CHECKSUM_FILE" ]; then
+            echo "STATUS: BLOCKED - release-assets.sha256 unavailable." >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          EXPECTED_SHA="$(
+            awk -v name="$LIBERTY_ARCHIVE" '$2 == name { print $1; exit }' \
+              "$CHECKSUM_FILE"
+          )"
+
+          if [ -z "$EXPECTED_SHA" ]; then
+            echo "STATUS: BLOCKED - archive checksum not found." >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE_PATH" | awk '{print $1}')"
+
+          echo "Archive expected SHA-256: $EXPECTED_SHA" >> "$REPORT"
+          echo "Archive actual SHA-256:   $ACTUAL_SHA" >> "$REPORT"
+
+          if [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
+            echo "STATUS: BLOCKED - archive checksum mismatch." >> "$REPORT"
+            cat "$REPORT"
+            exit 0
+          fi
+
+          mkdir -p "$LIB_DIR"
+          tar -xjf "$ARCHIVE_PATH" -C "$LIB_DIR" >> "$REPORT" 2>&1
+
+          for LIB in "$LIB_TT" "$LIB_SS"; do
+            FILE="$LIB_DIR/$LIB"
+
+            echo >> "$REPORT"
+            echo "CORNER FILE: $LIB"
+
+            if [ -f "$FILE" ]; then
+              sha256sum "$FILE" >> "$REPORT"
+              echo "STATUS: FOUND" >> "$REPORT"
+            else
+              echo "STATUS: NOT FOUND" >> "$REPORT"
+            fi
+          done
+
+          cat "$REPORT"
+          exit 0
+
+      - name: Generate diagnostic report
+        id: diagnostic_report
+        if: always()
+        shell: bash
+        env:
+          INSTALL_STATUS: ${{ steps.install_tools.outcome }}
+          INVENTORY_STATUS: ${{ steps.tool_inventory.outcome }}
+          FINGERPRINT_STATUS: ${{ steps.rtl_fingerprints.outcome }}
+          PDK_STATUS: ${{ steps.clone_pdk.outcome }}
+          MODEL_INSPECTION_STATUS: ${{ steps.model_inspection.outcome }}
+          MODEL_COMPILE_STEP_STATUS: ${{ steps.model_compile.outcome }}
+          LIBERTY_STATUS: ${{ steps.liberty_fingerprints.outcome }}
+        run: |
+          set +e
+
+          REPORT="$RUNNER_TEMP/N200-ICS55-Formal-Environment-Diagnostic.md"
+
+          {
+            echo "# N200 ICS55 Formal Environment Diagnostic"
+            echo
+            echo "## Scope"
+            echo
+            echo "This workflow inventories the runner and inspects the official"
+            echo "ICS55 sequential-cell model. It does not execute formal proof,"
+            echo "sequential equivalence, static timing analysis or physical sign-off."
+            echo
+            echo "## Frozen configuration"
+            echo
+            echo "- Design: AINeuronX N200"
+            echo "- Array: 16x16"
+            echo "- Tiles: 256"
+            echo "- Data width: 16 bits"
+            echo "- Vector lanes: 4"
+            echo "- Target frequency: 75 MHz"
+            echo "- Target period: 13.333333 ns"
+            echo "- Library: $PDK_VARIANT"
+            echo "- PDK tag: $PDK_TAG"
+            echo "- AINeuronX commit: $(git rev-parse HEAD 2>&1)"
+            echo
+            echo "## Workflow step outcomes"
+            echo
+            echo "- Baseline tool installation: ${INSTALL_STATUS:-not_run}"
+            echo "- Tool inventory: ${INVENTORY_STATUS:-not_run}"
+            echo "- RTL fingerprints: ${FINGERPRINT_STATUS:-not_run}"
+            echo "- PDK clone: ${PDK_STATUS:-not_run}"
+            echo "- Model inspection: ${MODEL_INSPECTION_STATUS:-not_run}"
+            echo "- Model compile attempt: ${MODEL_COMPILE_STEP_STATUS:-not_run}"
+            echo "- Liberty fingerprints: ${LIBERTY_STATUS:-not_run}"
+            echo
+            echo "## Model compilation result"
+            echo
+            echo "- Result: ${MODEL_COMPILE_STATUS:-NOT RUN}"
+            echo "- Model source was not modified."
+            echo "- No replacement primitive was introduced."
+            echo
+            echo "## Tool inventory"
+            echo
+            if [ -f "$RUNNER_TEMP/tool-inventory.txt" ]; then
+              cat "$RUNNER_TEMP/tool-inventory.txt"
+            else
+              echo "Tool inventory unavailable."
+            fi
+            echo
+            echo "## Sequential model inspection"
+            echo
+            if [ -f "$RUNNER_TEMP/sequential-model-inspection.txt" ]; then
+              cat "$RUNNER_TEMP/sequential-model-inspection.txt"
+            else
+              echo "Model inspection unavailable."
+            fi
+            echo
+            echo "## Model compilation log"
+            echo
+            if [ -f "$RUNNER_TEMP/dff-model-compile-result.txt" ]; then
+              cat "$RUNNER_TEMP/dff-model-compile-result.txt"
+            elif [ -f "$RUNNER_TEMP/dff-model-compile.log" ]; then
+              cat "$RUNNER_TEMP/dff-model-compile.log"
+            else
+              echo "Compilation log unavailable."
+            fi
+            echo
+            echo "## RTL fingerprints"
+            echo
+            if [ -f "$RUNNER_TEMP/rtl-fingerprints.txt" ]; then
+              cat "$RUNNER_TEMP/rtl-fingerprints.txt"
+            else
+              echo "RTL fingerprints unavailable."
+            fi
+            echo
+            echo "## PDK revision"
+            echo
+            if [ -f "$RUNNER_TEMP/pdk-commit.txt" ]; then
+              cat "$RUNNER_TEMP/pdk-commit.txt"
+            else
+              echo "PDK commit unavailable."
+            fi
+            echo
+            echo "## Liberty fingerprints"
+            echo
+            if [ -f "$RUNNER_TEMP/liberty-fingerprints.txt" ]; then
+              cat "$RUNNER_TEMP/liberty-fingerprints.txt"
+            else
+              echo "Liberty fingerprint report unavailable."
+            fi
+            echo
+            echo "## Validation status"
+            echo
+            echo "- RTL versus generic netlist equivalence: NOT RUN"
+            echo "- Generic versus technology netlist equivalence: NOT RUN"
+            echo "- TT sequential equivalence: NOT RUN"
+            echo "- SS sequential equivalence: NOT RUN"
+            echo "- Static timing analysis: NOT RUN"
+            echo "- Physical implementation: NOT RUN"
+            echo
+            echo "## Interpretation"
+            echo
+            echo "Tool availability is an inventory result, not proof that a"
+            echo "formal flow is correctly configured or valid for this design."
+            echo
+            echo "A successful model compilation alone does not establish"
+            echo "equivalence between the RTL and the technology-mapped netlist."
+            echo
+            echo "If the official DFFQX1_9TSVT model cannot elaborate because"
+            echo "of an unresolved empyrean_dff dependency, technology-mapped"
+            echo "sequential equivalence remains BLOCKED."
+            echo
+            echo "No formal PASS, timing PASS or physical sign-off is claimed."
+          } > "$REPORT"
+
+          cat "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-Formal-Environment-Diagnostic
+          path: |
+            ${{ runner.temp }}/N200-ICS55-Formal-Environment-Diagnostic.md
+            ${{ runner.temp }}/tool-inventory.txt
+            ${{ runner.temp }}/rtl-fingerprints.txt
+            ${{ runner.temp }}/pdk-commit.txt
+            ${{ runner.temp }}/pdk-clone.log
+            ${{ runner.temp }}/pdk-clone-status.txt
+            ${{ runner.temp }}/sequential-model-inspection.txt
+            ${{ runner.temp }}/dff-model-compile.log
+            ${{ runner.temp }}/dff-model-compile-result.txt
+            ${{ runner.temp }}/liberty-fingerprints.txt
+            ${{ runner.temp }}/yosys-help-*.log
+          if-no-files-found: warn
+          retention-days: 180
