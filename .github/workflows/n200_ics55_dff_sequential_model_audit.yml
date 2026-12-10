@@ -1,0 +1,276 @@
+Ruta: ".github/workflows/n200_ics55_dff_sequential_model_audit.yml"
+
+name: N200 ICS55 DFF Sequential Model Audit
+
+run-name: N200 ICS55 DFF Sequential Model Audit - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/n200_ics55_dff_sequential_model_audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sequential-audit:
+    name: Audit DFFQX1 sequential definitions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    env:
+      PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
+      LIBERTY_ARCHIVE: ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2
+      LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
+      LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
+      TARGET_CELL: DFFQX1_9TSVT
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install audit tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git curl bzip2 tar python3 coreutils
+
+      - name: Clone exact PDK release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git clone --depth 1 --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" "$RUNNER_TEMP/ics55"
+
+          echo "PDK_DIR=$RUNNER_TEMP/ics55" >> "$GITHUB_ENV"
+          echo "PDK_COMMIT=$(git -C "$RUNNER_TEMP/ics55" rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Audit Verilog model dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BASIC="$PDK_DIR/IP/STD_cell/$PDK_VARIANT/verilog/ICsprout55_9TSVT_basic.v"
+          PG="$PDK_DIR/IP/STD_cell/$PDK_VARIANT/verilog/ICsprout55_9TSVT_basic_pg.v"
+
+          test -f "$BASIC"
+          test -f "$PG"
+
+          python3 - "$BASIC" "$PG" "$RUNNER_TEMP/verilog-model-audit.txt" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          basic, pg, output = map(pathlib.Path, sys.argv[1:])
+
+          report = [
+              "N200 ICS55 SEQUENTIAL VERILOG MODEL AUDIT",
+              ""
+          ]
+
+          for path in (basic, pg):
+              source = path.read_text(errors="replace")
+
+              declarations = re.findall(
+                  r"\bmodule\s+empyrean_dff\b|\bprimitive\s+empyrean_dff\b",
+                  source
+              )
+
+              calls = re.findall(
+                  r"\bempyrean_dff\s*\(",
+                  source
+              )
+
+              target = re.search(
+                  r"module\s+DFFQX1_9TSVT\b(.*?)endmodule",
+                  source,
+                  re.S
+              )
+
+              report.extend([
+                  f"File: {path.name}",
+                  f"Primitive declarations: {len(declarations)}",
+                  f"Primitive instantiations: {len(calls)}",
+                  f"Target DFFQX1 module present: {target is not None}"
+              ])
+
+              if target:
+                  report.append(
+                      "Target instantiates empyrean_dff: " +
+                      str(bool(re.search(r"\bempyrean_dff\s*\(", target.group(1))))
+                  )
+
+              report.append("")
+
+          pathlib.Path(output).write_text("\n".join(report))
+          print("\n".join(report))
+          PY
+
+      - name: Download and verify Liberty archive
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="$RUNNER_TEMP/$LIBERTY_ARCHIVE"
+          CHECKSUM_FILE="$PDK_DIR/release-assets.sha256"
+
+          URL="https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${LIBERTY_ARCHIVE}"
+
+          curl --fail --location --retry 3 "$URL" -o "$ARCHIVE"
+
+          EXPECTED="$(
+            awk -v name="$LIBERTY_ARCHIVE" \
+              '$2 == name || $2 == "*" name { print $1; exit }' \
+              "$CHECKSUM_FILE"
+          )"
+
+          ACTUAL="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA256=$ACTUAL" >> "$GITHUB_ENV"
+
+      - name: Extract Liberty archive
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DEST="$RUNNER_TEMP/liberty"
+          mkdir -p "$DEST"
+
+          tar -xjf "$ARCHIVE" -C "$DEST"
+
+          TT="$(find "$DEST" -type f -name "$LIB_TT")"
+          SS="$(find "$DEST" -type f -name "$LIB_SS")"
+
+          test "$(printf '%s\n' "$TT" | grep -c .)" -eq 1
+          test "$(printf '%s\n' "$SS" | grep -c .)" -eq 1
+
+          echo "TT_PATH=$TT" >> "$GITHUB_ENV"
+          echo "SS_PATH=$SS" >> "$GITHUB_ENV"
+
+      - name: Inspect TT and SS sequential cell definitions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - "$TT_PATH" "$SS_PATH" "$TARGET_CELL" "$RUNNER_TEMP/sequential-liberty-audit.txt" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          tt_path, ss_path, cell_name, output = sys.argv[1:]
+          report = [
+              "N200 ICS55 DFF SEQUENTIAL LIBERTY AUDIT",
+              ""
+          ]
+
+          def extract_group(source, pattern):
+              match = re.search(pattern, source)
+              if not match:
+                  return None
+
+              start = match.end() - 1
+              depth = 0
+              quoted = False
+              escaped = False
+
+              for index in range(start, len(source)):
+                  char = source[index]
+
+                  if quoted:
+                      if escaped:
+                          escaped = False
+                      elif char == "\\":
+                          escaped = True
+                      elif char == '"':
+                          quoted = False
+                      continue
+
+                  if char == '"':
+                      quoted = True
+                  elif char == "{":
+                      depth += 1
+                  elif char == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[match.start():index + 1]
+
+              raise RuntimeError("Unbalanced Liberty group")
+
+          signatures = {}
+
+          for label, filename in (("TT", tt_path), ("SS", ss_path)):
+              source = pathlib.Path(filename).read_text(errors="replace")
+
+              cell = extract_group(
+                  source,
+                  r"\bcell\s*\(\s*"?"+re.escape(cell_name)+r""?"\s*\)\s*\{"
+              )
+
+              if cell is None:
+                  report.append(f"{label}: TARGET CELL NOT FOUND")
+                  continue
+
+              ff_groups = re.findall(
+                  r"\bff\s*\([^)]*\)\s*\{.*?\}",
+                  cell,
+                  re.S
+              )
+
+              signature = []
+
+              for group in ff_groups:
+                  fields = re.findall(
+                      r"\b(clocked_on|next_state|clear|preset)\s*:\s*([^;]+);",
+                      group
+                  )
+                  signature.extend(fields)
+
+              signatures[label] = signature
+
+              report.extend([
+                  f"{label}: TARGET CELL FOUND",
+                  f"{label}: Sequential FF groups: {len(ff_groups)}",
+                  f"{label}: Sequential signature: {signature}",
+                  ""
+              ])
+
+              if len(ff_groups) != 1:
+                  raise SystemExit(f"{label}: expected exactly one FF group")
+
+              if not signature:
+                  raise SystemExit(f"{label}: sequential signature missing")
+
+          if set(signatures) != {"TT", "SS"}:
+              raise SystemExit("TT and SS cell definitions are both required")
+
+          if signatures["TT"] != signatures["SS"]:
+              report.append("TT/SS LOGICAL SEQUENTIAL SIGNATURE: DIFFERENT")
+              raise SystemExit("\n".join(report))
+
+          report.append("TT/SS LOGICAL SEQUENTIAL SIGNATURE: IDENTICAL")
+
+          pathlib.Path(output).write_text("\n".join(report))
+          print("\n".join(report))
+          PY
+
+      - name: Publish audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-DFF-Sequential-Model-Audit
+          path: |
+            ${{ runner.temp }}/verilog-model-audit.txt
+            ${{ runner.temp }}/sequential-liberty-audit.txt
+          if-no-files-found: warn
+          retention-days: 90
