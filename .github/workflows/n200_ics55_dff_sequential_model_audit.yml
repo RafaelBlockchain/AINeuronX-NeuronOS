@@ -63,15 +63,16 @@ jobs:
           test -f "$BASIC"
           test -f "$PG"
 
-          python3 - "$BASIC" "$PG" "$RUNNER_TEMP/verilog-model-audit.txt" <<'PY'
+          python3 - "$BASIC" "$PG" "$TARGET_CELL" "$RUNNER_TEMP/verilog-model-audit.txt" <<'PY'
           import pathlib
           import re
           import sys
 
-          basic, pg, output = map(pathlib.Path, sys.argv[1:])
+          basic, pg, target_cell, output = map(pathlib.Path, sys.argv[1:])
 
           report = [
               "N200 ICS55 SEQUENTIAL VERILOG MODEL AUDIT",
+              f"Target cell: {target_cell}",
               ""
           ]
 
@@ -89,7 +90,7 @@ jobs:
               )
 
               target = re.search(
-                  r"module\s+DFFQX1_9TSVT\b(.*?)endmodule",
+                  rf"\bmodule\s+{re.escape(str(target_cell))}\b(.*?)\bendmodule\b",
                   source,
                   re.S
               )
@@ -98,18 +99,24 @@ jobs:
                   f"File: {path.name}",
                   f"Primitive declarations: {len(declarations)}",
                   f"Primitive instantiations: {len(calls)}",
-                  f"Target DFFQX1 module present: {target is not None}"
+                  f"Target DFF module present: {target is not None}"
               ])
 
               if target:
+                  target_calls = re.findall(
+                      r"\bempyrean_dff\s*\(",
+                      target.group(1)
+                  )
                   report.append(
-                      "Target instantiates empyrean_dff: " +
-                      str(bool(re.search(r"\bempyrean_dff\s*\(", target.group(1))))
+                      f"Target instantiates empyrean_dff: {bool(target_calls)}"
+                  )
+                  report.append(
+                      f"Target primitive instantiation count: {len(target_calls)}"
                   )
 
               report.append("")
 
-          pathlib.Path(output).write_text("\n".join(report))
+          output.write_text("\n".join(report) + "\n")
           print("\n".join(report))
           PY
 
@@ -163,28 +170,37 @@ jobs:
         run: |
           set -euo pipefail
 
-          python3 - "$TT_PATH" "$SS_PATH" "$TARGET_CELL" "$RUNNER_TEMP/sequential-liberty-audit.txt" <<'PY'
+          python3 - "$TT_PATH" "$SS_PATH" "$TARGET_CELL" "$ARCHIVE_SHA256" "$RUNNER_TEMP/sequential-liberty-audit.txt" <<'PY'
+          import hashlib
           import pathlib
           import re
           import sys
 
-          tt_path, ss_path, cell_name, output = sys.argv[1:]
+          tt_path, ss_path, cell_name, archive_sha256, output = sys.argv[1:]
+
           report = [
               "N200 ICS55 DFF SEQUENTIAL LIBERTY AUDIT",
+              f"Target cell: {cell_name}",
+              f"Liberty archive SHA256: {archive_sha256}",
               ""
           ]
 
           def extract_group(source, pattern):
               match = re.search(pattern, source)
+
               if not match:
                   return None
 
-              start = match.end() - 1
+              opening = source.find("{", match.start(), match.end())
+
+              if opening < 0:
+                  raise RuntimeError("Liberty group opening brace not found")
+
               depth = 0
               quoted = False
               escaped = False
 
-              for index in range(start, len(source)):
+              for index in range(opening, len(source)):
                   char = source[index]
 
                   if quoted:
@@ -202,66 +218,142 @@ jobs:
                       depth += 1
                   elif char == "}":
                       depth -= 1
+
                       if depth == 0:
                           return source[match.start():index + 1]
 
               raise RuntimeError("Unbalanced Liberty group")
 
+          def normalize_expression(value):
+              return " ".join(value.strip().split())
+
+          def write_report():
+              pathlib.Path(output).write_text("\n".join(report) + "\n")
+              print("\n".join(report))
+
           signatures = {}
 
-          for label, filename in (("TT", tt_path), ("SS", ss_path)):
-              source = pathlib.Path(filename).read_text(errors="replace")
+          cell_pattern = (
+              r'\bcell\s*\(\s*"?'
+              + re.escape(cell_name)
+              + r'"?\s*\)\s*\{'
+          )
 
-              cell = extract_group(
-                  source,
-                  r"\bcell\s*\(\s*"?"+re.escape(cell_name)+r""?"\s*\)\s*\{"
-              )
+          for label, filename in (("TT", tt_path), ("SS", ss_path)):
+              source_path = pathlib.Path(filename)
+              source = source_path.read_text(errors="replace")
+
+              report.extend([
+                  f"Corner: {label}",
+                  f"File: {source_path.name}",
+                  f"File SHA256: {hashlib.sha256(source_path.read_bytes()).hexdigest()}"
+              ])
+
+              try:
+                  cell = extract_group(source, cell_pattern)
+              except Exception as error:
+                  report.append(f"{label}: CELL EXTRACTION ERROR: {error}")
+                  write_report()
+                  raise SystemExit(1)
 
               if cell is None:
                   report.append(f"{label}: TARGET CELL NOT FOUND")
-                  continue
+                  write_report()
+                  raise SystemExit(1)
 
-              ff_groups = re.findall(
-                  r"\bff\s*\([^)]*\)\s*\{.*?\}",
-                  cell,
-                  re.S
-              )
+              ff_pattern = r'\bff\s*\([^)]*\)\s*\{'
+              ff_groups = []
+              search_position = 0
 
-              signature = []
+              while True:
+                  match = re.search(ff_pattern, cell[search_position:])
 
-              for group in ff_groups:
-                  fields = re.findall(
-                      r"\b(clocked_on|next_state|clear|preset)\s*:\s*([^;]+);",
-                      group
+                  if not match:
+                      break
+
+                  absolute_start = search_position + match.start()
+
+                  try:
+                      group = extract_group(
+                          cell[absolute_start:],
+                          ff_pattern
+                      )
+                  except Exception as error:
+                      report.append(f"{label}: FF GROUP EXTRACTION ERROR: {error}")
+                      write_report()
+                      raise SystemExit(1)
+
+                  if group is None:
+                      break
+
+                  ff_groups.append(group)
+                  search_position = absolute_start + len(group)
+
+              if len(ff_groups) != 1:
+                  report.append(
+                      f"{label}: EXPECTED ONE FF GROUP, FOUND {len(ff_groups)}"
                   )
-                  signature.extend(fields)
+                  write_report()
+                  raise SystemExit(1)
 
-              signatures[label] = signature
+              fields = {}
+
+              for field_name in ("clocked_on", "next_state", "clear", "preset"):
+                  matches = re.findall(
+                      rf'\b{field_name}\s*:\s*([^;]+);',
+                      ff_groups[0]
+                  )
+
+                  if len(matches) > 1:
+                      report.append(
+                          f"{label}: DUPLICATE SEQUENTIAL FIELD: {field_name}"
+                      )
+                      write_report()
+                      raise SystemExit(1)
+
+                  if matches:
+                      fields[field_name] = normalize_expression(matches[0])
+
+              if "clocked_on" not in fields or "next_state" not in fields:
+                  report.append(
+                      f"{label}: REQUIRED SEQUENTIAL FIELDS MISSING"
+                  )
+                  report.append(f"{label}: Extracted fields: {fields}")
+                  write_report()
+                  raise SystemExit(1)
+
+              signatures[label] = fields
 
               report.extend([
                   f"{label}: TARGET CELL FOUND",
                   f"{label}: Sequential FF groups: {len(ff_groups)}",
-                  f"{label}: Sequential signature: {signature}",
+                  f"{label}: Sequential fields: {fields}",
                   ""
               ])
 
-              if len(ff_groups) != 1:
-                  raise SystemExit(f"{label}: expected exactly one FF group")
-
-              if not signature:
-                  raise SystemExit(f"{label}: sequential signature missing")
-
           if set(signatures) != {"TT", "SS"}:
-              raise SystemExit("TT and SS cell definitions are both required")
+              report.append("AUDIT RESULT: INCOMPLETE TT/SS COMPARISON")
+              write_report()
+              raise SystemExit(1)
 
           if signatures["TT"] != signatures["SS"]:
               report.append("TT/SS LOGICAL SEQUENTIAL SIGNATURE: DIFFERENT")
-              raise SystemExit("\n".join(report))
+              report.append(f"TT signature: {signatures['TT']}")
+              report.append(f"SS signature: {signatures['SS']}")
+              write_report()
+              raise SystemExit(1)
 
           report.append("TT/SS LOGICAL SEQUENTIAL SIGNATURE: IDENTICAL")
+          report.append("")
+          report.append("AUDIT SCOPE:")
+          report.append("- Liberty sequential group inspection")
+          report.append("- clocked_on and next_state comparison")
+          report.append("- clear and preset comparison when present")
+          report.append("- No RTL equivalence claim")
+          report.append("- No simulation primitive implementation")
+          report.append("- No timing sign-off claim")
 
-          pathlib.Path(output).write_text("\n".join(report))
-          print("\n".join(report))
+          write_report()
           PY
 
       - name: Publish audit evidence
