@@ -593,4 +593,4 @@ jobs:
             ${{ runner.temp }}/liberty-fingerprints.txt
             ${{ runner.temp }}/yosys-help-*.log
           if-no-files-found: warn
-          retention-days: 180
+          retention-days: 90
