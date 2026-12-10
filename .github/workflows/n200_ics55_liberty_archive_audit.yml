@@ -1,293 +1,293 @@
-.github/workflows/n200_ics55_liberty_archive_audit.yml
 
 name: N200 ICS55 Liberty Archive Audit
 
 run-name: N200 ICS55 Liberty Archive Audit - ${{ github.ref_name }}
 
 on:
-workflow_dispatch:
-push:
-branches:
-- main
-paths:
-- '.github/workflows/n200_ics55_liberty_archive_audit.yml'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/n200_ics55_liberty_archive_audit.yml'
 
 permissions:
-contents: read
+  contents: read
 
 jobs:
-liberty-audit:
-name: Verify TT and SS Liberty archive
-runs-on: ubuntu-24.04
-timeout-minutes: 30
+  liberty-audit:
+    name: Verify TT and SS Liberty archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
-env:
-  PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
-  PDK_TAG: v2-2026.10.28
-  PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
-  LIBERTY_ARCHIVE: ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2
-  LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
-  LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
+    env:
+      PDK_REPOSITORY: https://github.com/openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      PDK_VARIANT: ICsprout55_SC9T_BASIC_SVT
+      LIBERTY_ARCHIVE: ICsprout55_SC9T_BASIC_SVT_liberty_nldm.tar.bz2
+      LIB_TT: ICsprout55_9TSVT_tt_v1p0_25c_basic_nldm.lib
+      LIB_SS: ICsprout55_9TSVT_ss_v0p9_125c_basic_nldm.lib
 
-steps:
-  - name: Checkout AINeuronX repository
-    uses: actions/checkout@v5
+    steps:
+      - name: Checkout AINeuronX repository
+        uses: actions/checkout@v5
 
-  - name: Install archive and verification tools
-    shell: bash
-    run: |
-      set -euo pipefail
-      sudo apt-get update
-      sudo apt-get install -y git curl bzip2 tar findutils coreutils
+      - name: Install archive and verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git curl bzip2 tar findutils coreutils
 
-  - name: Clone exact PDK release
-    id: pdk
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Clone exact PDK release
+        id: pdk
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      PDK_DIR="$RUNNER_TEMP/ics55"
+          PDK_DIR="$RUNNER_TEMP/ics55"
 
-      git clone \
-        --depth 1 \
-        --branch "$PDK_TAG" \
-        "$PDK_REPOSITORY" \
-        "$PDK_DIR"
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "$PDK_REPOSITORY" \
+            "$PDK_DIR"
 
-      PDK_COMMIT="$(git -C "$PDK_DIR" rev-parse HEAD)"
+          PDK_COMMIT="$(git -C "$PDK_DIR" rev-parse HEAD)"
 
-      echo "PDK_DIR=$PDK_DIR" >> "$GITHUB_ENV"
-      echo "PDK_COMMIT=$PDK_COMMIT" >> "$GITHUB_ENV"
+          echo "PDK_DIR=$PDK_DIR" >> "$GITHUB_ENV"
+          echo "PDK_COMMIT=$PDK_COMMIT" >> "$GITHUB_ENV"
 
-      {
-        echo "## PDK release"
-        echo
-        echo "- Repository: $PDK_REPOSITORY"
-        echo "- Tag: $PDK_TAG"
-        echo "- Commit: $PDK_COMMIT"
-        echo "- Variant: $PDK_VARIANT"
-      } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## PDK release"
+            echo
+            echo "- Repository: $PDK_REPOSITORY"
+            echo "- Tag: $PDK_TAG"
+            echo "- Commit: $PDK_COMMIT"
+            echo "- Variant: $PDK_VARIANT"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  - name: Download and verify Liberty archive
-    id: archive
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Download and verify Liberty archive
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      ARCHIVE_PATH="$RUNNER_TEMP/$LIBERTY_ARCHIVE"
-      CHECKSUM_FILE="$PDK_DIR/release-assets.sha256"
+          ARCHIVE_PATH="$RUNNER_TEMP/$LIBERTY_ARCHIVE"
+          CHECKSUM_FILE="$PDK_DIR/release-assets.sha256"
 
-      RELEASE_URL="https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${LIBERTY_ARCHIVE}"
+          RELEASE_URL="https://github.com/openecos-projects/icsprout55-pdk/releases/download/${PDK_TAG}/${LIBERTY_ARCHIVE}"
 
-      curl \
-        --fail \
-        --location \
-        --silent \
-        --show-error \
-        --retry 3 \
-        --connect-timeout 30 \
-        "$RELEASE_URL" \
-        --output "$ARCHIVE_PATH"
+          curl \
+            --fail \
+            --location \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --connect-timeout 30 \
+            "$RELEASE_URL" \
+            --output "$ARCHIVE_PATH"
 
-      test -s "$ARCHIVE_PATH"
-      test -f "$CHECKSUM_FILE"
+          test -s "$ARCHIVE_PATH"
+          test -f "$CHECKSUM_FILE"
 
-      EXPECTED_SHA="$(
-        awk -v name="$LIBERTY_ARCHIVE" \
-          '$2 == name || $2 == "*" name { print $1; exit }' \
-          "$CHECKSUM_FILE"
-      )"
+          EXPECTED_SHA="$(
+            awk -v name="$LIBERTY_ARCHIVE" \
+              '$2 == name || $2 == "*" name { print $1; exit }' \
+              "$CHECKSUM_FILE"
+          )"
 
-      if [ -z "$EXPECTED_SHA" ]; then
-        echo "ERROR: Expected archive checksum not found."
-        exit 1
-      fi
+          if [ -z "$EXPECTED_SHA" ]; then
+            echo "ERROR: Expected archive checksum not found."
+            exit 1
+          fi
 
-      ACTUAL_SHA="$(sha256sum "$ARCHIVE_PATH" | awk '{print $1}')"
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE_PATH" | awk '{print $1}')"
 
-      {
-        echo "## Archive integrity"
-        echo
-        echo "- Archive: $LIBERTY_ARCHIVE"
-        echo "- Expected SHA-256: $EXPECTED_SHA"
-        echo "- Actual SHA-256: $ACTUAL_SHA"
-      } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Archive integrity"
+            echo
+            echo "- Archive: $LIBERTY_ARCHIVE"
+            echo "- Expected SHA-256: $EXPECTED_SHA"
+            echo "- Actual SHA-256: $ACTUAL_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      if [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
-        echo "ERROR: Liberty archive checksum mismatch."
-        exit 1
-      fi
+          if [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
+            echo "ERROR: Liberty archive checksum mismatch."
+            exit 1
+          fi
 
-      echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
-      echo "ARCHIVE_SHA256=$ACTUAL_SHA" >> "$GITHUB_ENV"
+          echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA256=$ACTUAL_SHA" >> "$GITHUB_ENV"
 
-      echo "- Checksum verification: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Checksum verification: PASS" >> "$GITHUB_STEP_SUMMARY"
 
-  - name: Inspect archive directory structure
-    id: archive_listing
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Inspect archive directory structure
+        id: archive_listing
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      LIST="$RUNNER_TEMP/liberty-archive-members.txt"
+          LIST="$RUNNER_TEMP/liberty-archive-members.txt"
 
-      tar -tjf "$ARCHIVE_PATH" | tee "$LIST"
+          tar -tjf "$ARCHIVE_PATH" | tee "$LIST"
 
-      if [ ! -s "$LIST" ]; then
-        echo "ERROR: Archive contains no listed files."
-        exit 1
-      fi
+          if [ ! -s "$LIST" ]; then
+            echo "ERROR: Archive contains no listed files."
+            exit 1
+          fi
 
-      {
-        echo
-        echo "## Archive member listing"
-        echo
-        echo '```text'
-        cat "$LIST"
-        echo '```'
-      } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "## Archive member listing"
+            echo
+            echo '```text'
+            cat "$LIST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  - name: Extract verified archive
-    id: extraction
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Extract verified archive
+        id: extraction
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      EXTRACT_DIR="$RUNNER_TEMP/liberty-extracted"
+          EXTRACT_DIR="$RUNNER_TEMP/liberty-extracted"
 
-      mkdir -p "$EXTRACT_DIR"
+          mkdir -p "$EXTRACT_DIR"
 
-      tar -xjf "$ARCHIVE_PATH" -C "$EXTRACT_DIR"
+          tar -xjf "$ARCHIVE_PATH" -C "$EXTRACT_DIR"
 
-      if [ -z "$(find "$EXTRACT_DIR" -type f -print -quit)" ]; then
-        echo "ERROR: Extraction produced no files."
-        exit 1
-      fi
+          if [ -z "$(find "$EXTRACT_DIR" -type f -print -quit)" ]; then
+            echo "ERROR: Extraction produced no files."
+            exit 1
+          fi
 
-      echo "EXTRACT_DIR=$EXTRACT_DIR" >> "$GITHUB_ENV"
+          echo "EXTRACT_DIR=$EXTRACT_DIR" >> "$GITHUB_ENV"
 
-      echo "## Extraction" >> "$GITHUB_STEP_SUMMARY"
-      echo >> "$GITHUB_STEP_SUMMARY"
-      echo "Archive extracted into an isolated runner directory." >> "$GITHUB_STEP_SUMMARY"
+          echo "## Extraction" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Archive extracted into an isolated runner directory." >> "$GITHUB_STEP_SUMMARY"
 
-  - name: Locate TT and SS Liberty files recursively
-    id: locate
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Locate TT and SS Liberty files recursively
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      REPORT="$RUNNER_TEMP/liberty-location-report.txt"
+          REPORT="$RUNNER_TEMP/liberty-location-report.txt"
 
-      TT_MATCHES="$RUNNER_TEMP/tt-matches.txt"
-      SS_MATCHES="$RUNNER_TEMP/ss-matches.txt"
+          TT_MATCHES="$RUNNER_TEMP/tt-matches.txt"
+          SS_MATCHES="$RUNNER_TEMP/ss-matches.txt"
 
-      find "$EXTRACT_DIR" \
-        -type f \
-        -name "$LIB_TT" \
-        -print | sort > "$TT_MATCHES"
+          find "$EXTRACT_DIR" \
+            -type f \
+            -name "$LIB_TT" \
+            -print | sort > "$TT_MATCHES"
 
-      find "$EXTRACT_DIR" \
-        -type f \
-        -name "$LIB_SS" \
-        -print | sort > "$SS_MATCHES"
+          find "$EXTRACT_DIR" \
+            -type f \
+            -name "$LIB_SS" \
+            -print | sort > "$SS_MATCHES"
 
-      TT_COUNT="$(wc -l < "$TT_MATCHES" | tr -d ' ')"
-      SS_COUNT="$(wc -l < "$SS_MATCHES" | tr -d ' ')"
+          TT_COUNT="$(wc -l < "$TT_MATCHES" | tr -d ' ')"
+          SS_COUNT="$(wc -l < "$SS_MATCHES" | tr -d ' ')"
 
-      {
-        echo "N200 ICS55 LIBERTY LOCATION REPORT"
-        echo
-        echo "PDK tag: $PDK_TAG"
-        echo "PDK commit: $PDK_COMMIT"
-        echo "Archive SHA-256: $ARCHIVE_SHA256"
-        echo
-        echo "TT expected filename: $LIB_TT"
-        echo "TT matches: $TT_COUNT"
-        cat "$TT_MATCHES"
-        echo
-        echo "SS expected filename: $LIB_SS"
-        echo "SS matches: $SS_COUNT"
-        cat "$SS_MATCHES"
-        echo
-      } > "$REPORT"
+          {
+            echo "N200 ICS55 LIBERTY LOCATION REPORT"
+            echo
+            echo "PDK tag: $PDK_TAG"
+            echo "PDK commit: $PDK_COMMIT"
+            echo "Archive SHA-256: $ARCHIVE_SHA256"
+            echo
+            echo "TT expected filename: $LIB_TT"
+            echo "TT matches: $TT_COUNT"
+            cat "$TT_MATCHES"
+            echo
+            echo "SS expected filename: $LIB_SS"
+            echo "SS matches: $SS_COUNT"
+            cat "$SS_MATCHES"
+            echo
+          } > "$REPORT"
 
-      if [ "$TT_COUNT" -eq 1 ]; then
-        TT_PATH="$(cat "$TT_MATCHES")"
-        echo "LIB_TT_PATH=$TT_PATH" >> "$GITHUB_ENV"
-        echo "TT_LOCATION_STATUS=FOUND" >> "$GITHUB_ENV"
-      else
-        echo "TT_LOCATION_STATUS=NOT_UNIQUE" >> "$GITHUB_ENV"
-      fi
+          if [ "$TT_COUNT" -eq 1 ]; then
+            TT_PATH="$(cat "$TT_MATCHES")"
+            echo "LIB_TT_PATH=$TT_PATH" >> "$GITHUB_ENV"
+            echo "TT_LOCATION_STATUS=FOUND" >> "$GITHUB_ENV"
+          else
+            echo "TT_LOCATION_STATUS=NOT_UNIQUE" >> "$GITHUB_ENV"
+          fi
 
-      if [ "$SS_COUNT" -eq 1 ]; then
-        SS_PATH="$(cat "$SS_MATCHES")"
-        echo "LIB_SS_PATH=$SS_PATH" >> "$GITHUB_ENV"
-        echo "SS_LOCATION_STATUS=FOUND" >> "$GITHUB_ENV"
-      else
-        echo "SS_LOCATION_STATUS=NOT_UNIQUE" >> "$GITHUB_ENV"
-      fi
+          if [ "$SS_COUNT" -eq 1 ]; then
+            SS_PATH="$(cat "$SS_MATCHES")"
+            echo "LIB_SS_PATH=$SS_PATH" >> "$GITHUB_ENV"
+            echo "SS_LOCATION_STATUS=FOUND" >> "$GITHUB_ENV"
+          else
+            echo "SS_LOCATION_STATUS=NOT_UNIQUE" >> "$GITHUB_ENV"
+          fi
 
-      cat "$REPORT"
+          cat "$REPORT"
 
-      {
-        echo
-        echo "## Recursive Liberty file discovery"
-        echo
-        echo '```text'
-        cat "$REPORT"
-        echo '```'
-      } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "## Recursive Liberty file discovery"
+            echo
+            echo '```text'
+            cat "$REPORT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      if [ "$TT_COUNT" -ne 1 ] || [ "$SS_COUNT" -ne 1 ]; then
-        echo "ERROR: Both TT and SS files must each resolve to exactly one file."
-        exit 1
-      fi
+          if [ "$TT_COUNT" -ne 1 ] || [ "$SS_COUNT" -ne 1 ]; then
+            echo "ERROR: Both TT and SS files must each resolve to exactly one file."
+            exit 1
+          fi
 
-  - name: Calculate individual Liberty fingerprints
-    id: fingerprints
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Calculate individual Liberty fingerprints
+        id: fingerprints
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      REPORT="$RUNNER_TEMP/liberty-file-fingerprints.txt"
+          REPORT="$RUNNER_TEMP/liberty-file-fingerprints.txt"
 
-      TT_SHA="$(sha256sum "$LIB_TT_PATH" | awk '{print $1}')"
-      SS_SHA="$(sha256sum "$LIB_SS_PATH" | awk '{print $1}')"
+          TT_SHA="$(sha256sum "$LIB_TT_PATH" | awk '{print $1}')"
+          SS_SHA="$(sha256sum "$LIB_SS_PATH" | awk '{print $1}')"
 
-      {
-        echo "N200 ICS55 INDIVIDUAL LIBERTY FINGERPRINTS"
-        echo
-        echo "PDK tag: $PDK_TAG"
-        echo "PDK commit: $PDK_COMMIT"
-        echo "Archive SHA-256: $ARCHIVE_SHA256"
-        echo
-        echo "TT path: $LIB_TT_PATH"
-        echo "TT SHA-256: $TT_SHA"
-        echo
-        echo "SS path: $LIB_SS_PATH"
-        echo "SS SHA-256: $SS_SHA"
-      } | tee "$REPORT"
+          {
+            echo "N200 ICS55 INDIVIDUAL LIBERTY FINGERPRINTS"
+            echo
+            echo "PDK tag: $PDK_TAG"
+            echo "PDK commit: $PDK_COMMIT"
+            echo "Archive SHA-256: $ARCHIVE_SHA256"
+            echo
+            echo "TT path: $LIB_TT_PATH"
+            echo "TT SHA-256: $TT_SHA"
+            echo
+            echo "SS path: $LIB_SS_PATH"
+            echo "SS SHA-256: $SS_SHA"
+          } | tee "$REPORT"
 
-      {
-        echo
-        echo "## Individual Liberty fingerprints"
-        echo
-        echo "- TT path: \`$LIB_TT_PATH\`"
-        echo "- TT SHA-256: \`$TT_SHA\`"
-        echo "- SS path: \`$LIB_SS_PATH\`"
-        echo "- SS SHA-256: \`$SS_SHA\`"
-      } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "## Individual Liberty fingerprints"
+            echo
+            echo "- TT path: \`$LIB_TT_PATH\`"
+            echo "- TT SHA-256: \`$TT_SHA\`"
+            echo "- SS path: \`$LIB_SS_PATH\`"
+            echo "- SS SHA-256: \`$SS_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  - name: Publish audit evidence
-    if: always()
-    uses: actions/upload-artifact@v4
-    with:
-      name: N200-ICS55-Liberty-Archive-Audit
-      path: |
-        ${{ runner.temp }}/liberty-archive-members.txt
-        ${{ runner.temp }}/liberty-location-report.txt
-        ${{ runner.temp }}/liberty-file-fingerprints.txt
-        ${{ runner.temp }}/tt-matches.txt
-        ${{ runner.temp }}/ss-matches.txt
-      if-no-files-found: warn
-      retention-days: 90
+      - name: Publish audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-Liberty-Archive-Audit
+          path: |
+            ${{ runner.temp }}/liberty-archive-members.txt
+            ${{ runner.temp }}/liberty-location-report.txt
+            ${{ runner.temp }}/liberty-file-fingerprints.txt
+            ${{ runner.temp }}/tt-matches.txt
+            ${{ runner.temp }}/ss-matches.txt
+          if-no-files-found: warn
+          retention-days: 90
+          
