@@ -381,6 +381,12 @@ mod scheduler_instance_activity_tests {
         let first_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
         let second_instance = manager.create_instance(ProcessorConfig::default()).unwrap();
 
+        manager
+            .instance_mut(first_instance)
+            .unwrap()
+            .start()
+            .unwrap();
+
         // Hold the first instance lock so its worker cannot complete the task.
         // The scheduler marks the instance active before attempting execution.
         let instance_handle = manager.instance_handle(first_instance).unwrap();
