@@ -1,6 +1,8 @@
 
 name: N200 Virtual Runtime CI
 
+run-name: N200 Virtual Runtime CI - ${{ github.ref_name }}
+
 on:
   push:
     branches:
@@ -21,11 +23,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: n200-virtual-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
 jobs:
   validate-runtime:
-    name: Validate N200 Virtual Runtime
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Validate N200 Runtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
 
     defaults:
       run:
@@ -43,9 +61,21 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
-      - name: Run Rust tests
+      - name: Check runtime compilation
+        run: cargo check --all-targets --all-features
+
+      - name: Run debug tests
         run: cargo test --all-targets --all-features
+
+      - name: Run release tests
+        run: cargo test --release --all-targets --all-features
 
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Build optimized runtime
+        run: cargo build --release --all-features
+
+      - name: Report runtime validation
+        run: echo "N200 Virtual Runtime validation completed successfully."
         
