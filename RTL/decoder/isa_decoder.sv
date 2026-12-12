@@ -1,3 +1,4 @@
+
 module isa_decoder (
     input  logic [31:0] instr,
     output logic [3:0]  domain,
@@ -10,25 +11,55 @@ module isa_decoder (
     output logic        illegal_instr
 );
 
-    // 1. Cabecera fija (10 bits superiores)
+    // ============================================================
+    // AINeuronX N200 ISA v2.0.0
+    // Decoder con validacion de dominio y opcode.
+    //
+    // Canonical specification:
+    // Docs/architecture/N200_ISA_SPEC.md
+    //
+    // Legality definitions:
+    // src/isa/ax_isa_defs.sv
+    // Package: ax_isa_pkg
+    // ============================================================
+
+    import ax_isa_pkg::*;
+
+    // ------------------------------------------------------------
+    // 1. Instruction field extraction
+    // ------------------------------------------------------------
+
     assign domain = instr[31:28];
     assign opcode = instr[27:22];
 
-    // 2. Extracción de registros de 5 bits (32 registros por archivo)
     assign dst    = instr[21:17];
     assign src0   = instr[16:12];
     assign src1   = instr[11:7];
-    assign flags  = instr[6:0];
 
-    // 3. Inmediato extendido de 12 bits para Memoria, DMA y Saltos
+    assign flags  = instr[6:0];
     assign imm    = instr[11:0];
 
-    // 4. Validación básica de dominios legales en N200 (0x0 a 0x4)
+    // ------------------------------------------------------------
+    // 2. Architectural legality validation
+    //
+    // The canonical package validates:
+    // - Legal N200 domains.
+    // - Exact opcode allocation for each domain.
+    // - Rejection of unassigned opcode values.
+    // - Rejection of reserved domains.
+    //
+    // No opcode is accepted merely because it falls inside
+    // a numerical opcode range.
+    // ------------------------------------------------------------
+
     always_comb begin
+
         illegal_instr = 1'b0;
-        if (domain > 4'h4) begin
-            illegal_instr = 1'b1; // Dominios 0x5..0xF reservados para N300
+
+        if (!is_legal_instruction_header(instr)) begin
+            illegal_instr = 1'b1;
         end
+
     end
 
 endmodule
