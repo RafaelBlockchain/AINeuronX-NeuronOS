@@ -1,1 +1,221 @@
 
+name: N200 ICS55 DFF Sequential Equivalence
+
+run-name: N200 ICS55 DFF Sequential Equivalence - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/n200_ics55_dff_sequential_equivalence.yml"
+      - "verification/ics55/tb_dffqx1_9tsvt_sequential_equivalence.sv"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-ics55-dff-sequential-equivalence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sequential-equivalence:
+    name: DFFQX1_9TSVT Sequential Equivalence Simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      PDK_REPOSITORY: openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      MODEL_RELATIVE_PATH: IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v
+      TESTBENCH_RELATIVE_PATH: verification/ics55/tb_dffqx1_9tsvt_sequential_equivalence.sv
+
+    steps:
+      - name: Checkout AINeuronX-NeuronOS
+        uses: actions/checkout@v4
+
+      - name: Install simulation dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git iverilog
+
+          iverilog -V
+          vvp -V
+
+      - name: Clone pinned ICsprout55 PDK release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "https://github.com/$PDK_REPOSITORY.git" \
+            "$RUNNER_TEMP/icsprout55-pdk"
+
+          cd "$RUNNER_TEMP/icsprout55-pdk"
+
+          echo "PDK_TAG=$PDK_TAG"
+          echo "PDK_COMMIT=$(git rev-parse HEAD)"
+
+      - name: Validate source files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MODEL="$RUNNER_TEMP/icsprout55-pdk/$MODEL_RELATIVE_PATH"
+          TESTBENCH="$GITHUB_WORKSPACE/$TESTBENCH_RELATIVE_PATH"
+
+          test -s "$MODEL"
+          test -s "$TESTBENCH"
+
+          grep -qE 'module[[:space:]]+DFFQX1_9TSVT' "$MODEL"
+          grep -qE 'primitive[[:space:]]+empyrean_dff' "$MODEL"
+          grep -qF 'module tb_dffqx1_9tsvt_sequential_equivalence' "$TESTBENCH"
+
+          echo "PDK_MODEL_STATUS=FOUND"
+          echo "TESTBENCH_STATUS=FOUND"
+          echo "DFF_MODULE_STATUS=FOUND"
+          echo "EMPYREAN_DFF_PRIMITIVE_STATUS=FOUND"
+
+          sha256sum "$MODEL" "$TESTBENCH"
+
+      - name: Compile sequential equivalence testbench
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MODEL="$RUNNER_TEMP/icsprout55-pdk/$MODEL_RELATIVE_PATH"
+          TESTBENCH="$GITHUB_WORKSPACE/$TESTBENCH_RELATIVE_PATH"
+          OUTPUT="$RUNNER_TEMP/n200_dff_sequential_equivalence.vvp"
+
+          set +e
+          iverilog \
+            -g2012 \
+            -gspecify \
+            -s tb_dffqx1_9tsvt_sequential_equivalence \
+            -o "$OUTPUT" \
+            "$MODEL" \
+            "$TESTBENCH" \
+            2>&1 | tee "$RUNNER_TEMP/compile.log"
+
+          COMPILE_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo "COMPILE_EXIT_CODE=$COMPILE_STATUS"
+
+          if [ "$COMPILE_STATUS" -ne 0 ]; then
+            echo "COMPILE_STATUS=FAIL" >> "$GITHUB_ENV"
+            exit "$COMPILE_STATUS"
+          fi
+
+          test -s "$OUTPUT"
+
+          echo "COMPILE_STATUS=PASS" >> "$GITHUB_ENV"
+          echo "SIMULATION_EXECUTABLE=$OUTPUT" >> "$GITHUB_ENV"
+
+      - name: Run sequential equivalence simulation
+        id: simulation
+        if: steps.compile.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="$RUNNER_TEMP/n200_dff_sequential_equivalence.vvp"
+          LOG="$RUNNER_TEMP/simulation.log"
+
+          set +e
+          vvp "$OUTPUT" 2>&1 | tee "$LOG"
+          SIMULATION_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo "SIMULATION_EXIT_CODE=$SIMULATION_STATUS"
+
+          if [ "$SIMULATION_STATUS" -ne 0 ]; then
+            echo "SIMULATION_STATUS=FAIL" >> "$GITHUB_ENV"
+            exit "$SIMULATION_STATUS"
+          fi
+
+          if ! grep -qF "SEQUENTIAL EQUIVALENCE SIMULATION: PASS" "$LOG"; then
+            echo "SIMULATION_STATUS=FAIL" >> "$GITHUB_ENV"
+            echo "Required PASS marker was not found."
+            exit 1
+          fi
+
+          if ! grep -qF "Total failures: 0" "$LOG"; then
+            echo "SIMULATION_STATUS=FAIL" >> "$GITHUB_ENV"
+            echo "Zero-failure condition was not confirmed."
+            exit 1
+          fi
+
+          echo "SIMULATION_STATUS=PASS" >> "$GITHUB_ENV"
+
+      - name: Generate sequential equivalence report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT="$RUNNER_TEMP/N200_ICS55_DFF_SEQUENTIAL_EQUIVALENCE_REPORT.md"
+
+          {
+            echo "# N200 ICS55 DFF Sequential Equivalence Simulation"
+            echo
+            echo "## Execution metadata"
+            echo
+            echo "- Repository: $GITHUB_REPOSITORY"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Workflow: $GITHUB_WORKFLOW"
+            echo "- Run ID: $GITHUB_RUN_ID"
+            echo "- PDK repository: $PDK_REPOSITORY"
+            echo "- PDK release: $PDK_TAG"
+            echo "- PDK model: $MODEL_RELATIVE_PATH"
+            echo "- Testbench: $TESTBENCH_RELATIVE_PATH"
+            echo
+            echo "## Results"
+            echo
+            echo "- Compilation: ${COMPILE_STATUS:-NOT_COMPLETED}"
+            echo "- Sequential simulation: ${SIMULATION_STATUS:-NOT_COMPLETED}"
+            echo
+            echo "## Test scope"
+            echo
+            echo "- PDK DFFQX1_9TSVT compared against an independent positive-edge RTL register."
+            echo "- Data capture on rising clock edges."
+            echo "- Output stability when data changes without a clock edge."
+            echo "- Output stability across falling clock edges."
+            echo "- Repeated zero and one transitions."
+            echo "- Exhaustive traversal of all 256 eight-bit patterns, one bit per clock cycle."
+            echo "- Total expected clock cycles: 2056."
+            echo
+            echo "## Limitations"
+            echo
+            echo "- This is differential sequential simulation, not a formal mathematical equivalence proof."
+            echo "- The reference is a standalone RTL register, not the synthesized N200 core."
+            echo "- The test does not establish timing signoff, physical signoff, or silicon validation."
+            echo "- The PDK model's delayed internal signals are driven by testbench forces for this simulation environment."
+            echo
+            echo "## Final status"
+            echo
+            if [ "${COMPILE_STATUS:-}" = "PASS" ] && [ "${SIMULATION_STATUS:-}" = "PASS" ]; then
+              echo "**SEQUENTIAL EQUIVALENCE SIMULATION: PASS**"
+            else
+              echo "**SEQUENTIAL EQUIVALENCE SIMULATION: NOT PASSED**"
+            fi
+          } > "$REPORT"
+
+          cat "$REPORT"
+
+      - name: Upload sequential equivalence evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-DFF-Sequential-Equivalence
+          path: |
+            ${{ runner.temp }}/N200_ICS55_DFF_SEQUENTIAL_EQUIVALENCE_REPORT.md
+            ${{ runner.temp }}/compile.log
+            ${{ runner.temp }}/simulation.log
+          if-no-files-found: warn
+          retention-days: 30
+          
