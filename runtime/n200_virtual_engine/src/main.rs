@@ -12,9 +12,21 @@ enum Command {
     Status,
     Create,
     Instances,
-    SubmitAdd { instance_id: u64, lhs: i16, rhs: i16 },
-    SubmitSub { instance_id: u64, lhs: i16, rhs: i16 },
-    SubmitMul { instance_id: u64, lhs: i16, rhs: i16 },
+    SubmitAdd {
+        instance_id: u64,
+        lhs: i16,
+        rhs: i16,
+    },
+    SubmitSub {
+        instance_id: u64,
+        lhs: i16,
+        rhs: i16,
+    },
+    SubmitMul {
+        instance_id: u64,
+        lhs: i16,
+        rhs: i16,
+    },
     SubmitMac {
         instance_id: u64,
         accumulator: i32,
@@ -22,9 +34,15 @@ enum Command {
         rhs: i16,
     },
     Result,
-    Finish { instance_id: u64 },
-    Reset { instance_id: u64 },
-    Remove { instance_id: u64 },
+    Finish {
+        instance_id: u64,
+    },
+    Reset {
+        instance_id: u64,
+    },
+    Remove {
+        instance_id: u64,
+    },
     Exit,
 }
 
@@ -82,9 +100,8 @@ fn parse_command(input: &str) -> Result<Command, String> {
             instance_id: parse_u64(parts[1], "instance ID")?,
         }),
 
-        "help" | "status" | "create" | "instances" | "result"
-        | "exit" | "quit" | "add" | "sub" | "mul" | "mac"
-        | "finish" | "reset" | "remove" => {
+        "help" | "status" | "create" | "instances" | "result" | "exit" | "quit" | "add"
+        | "sub" | "mul" | "mac" | "finish" | "reset" | "remove" => {
             Err("Invalid number of arguments. Use 'help' for command syntax.".into())
         }
 
@@ -123,7 +140,10 @@ fn print_help<W: Write>(output: &mut W) -> io::Result<()> {
     writeln!(output, "exit                         Shutdown and exit")?;
     writeln!(output)?;
     writeln!(output, "Instance IDs are valid only during the current runtime session.")?;
-    writeln!(output, "Configuration is persisted separately from instance execution state.")?;
+    writeln!(
+        output,
+        "Configuration is persisted separately from instance execution state."
+    )?;
     writeln!(output)?;
     Ok(())
 }
@@ -140,7 +160,11 @@ fn print_status<W: Write>(
     writeln!(output, "==============================================")?;
     writeln!(output, "Runtime:              {N200_RUNTIME_NAME}")?;
     writeln!(output, "Version:              {N200_RUNTIME_VERSION}")?;
-    writeln!(output, "Execution mode:       {:?}", runtime.config().execution_mode)?;
+    writeln!(
+        output,
+        "Execution mode:       {:?}",
+        runtime.config().execution_mode
+    )?;
     writeln!(output, "Runtime status:       ACTIVE")?;
     writeln!(output)?;
     writeln!(output, "HOST ENVIRONMENT")?;
@@ -151,7 +175,11 @@ fn print_status<W: Write>(
     writeln!(output, "----------------------------------------------")?;
     writeln!(output, "Maximum workers:      {}", limits.max_workers)?;
     writeln!(output, "Maximum instances:    {}", limits.max_instances)?;
-    writeln!(output, "Maximum pending tasks: {}", limits.max_pending_tasks)?;
+    writeln!(
+        output,
+        "Maximum pending tasks: {}",
+        limits.max_pending_tasks
+    )?;
     writeln!(output)?;
     writeln!(output, "RUNTIME ACTIVITY")?;
     writeln!(output, "----------------------------------------------")?;
@@ -216,9 +244,14 @@ fn execute_command<W: Write>(
         }
 
         Command::Create => {
-            let instance_id = runtime.create_instance().map_err(|error| error.to_string())?;
-            writeln!(output, "N200 instance created successfully. ID: {instance_id}")
+            let instance_id = runtime
+                .create_instance()
                 .map_err(|error| error.to_string())?;
+            writeln!(
+                output,
+                "N200 instance created successfully. ID: {instance_id}"
+            )
+            .map_err(|error| error.to_string())?;
         }
 
         Command::Instances => {
@@ -226,7 +259,11 @@ fn execute_command<W: Write>(
                 .map_err(|error| error.to_string())?;
         }
 
-        Command::SubmitAdd { instance_id, lhs, rhs } => {
+        Command::SubmitAdd {
+            instance_id,
+            lhs,
+            rhs,
+        } => {
             let task_id = runtime
                 .submit_operation(instance_id, N200Operation::AddI16 { lhs, rhs })
                 .map_err(|error| error.to_string())?;
@@ -234,7 +271,11 @@ fn execute_command<W: Write>(
                 .map_err(|error| error.to_string())?;
         }
 
-        Command::SubmitSub { instance_id, lhs, rhs } => {
+        Command::SubmitSub {
+            instance_id,
+            lhs,
+            rhs,
+        } => {
             let task_id = runtime
                 .submit_operation(instance_id, N200Operation::SubI16 { lhs, rhs })
                 .map_err(|error| error.to_string())?;
@@ -242,7 +283,11 @@ fn execute_command<W: Write>(
                 .map_err(|error| error.to_string())?;
         }
 
-        Command::SubmitMul { instance_id, lhs, rhs } => {
+        Command::SubmitMul {
+            instance_id,
+            lhs,
+            rhs,
+        } => {
             let task_id = runtime
                 .submit_operation(instance_id, N200Operation::MulI16 { lhs, rhs })
                 .map_err(|error| error.to_string())?;
@@ -270,29 +315,34 @@ fn execute_command<W: Write>(
                 .map_err(|error| error.to_string())?;
         }
 
-        Command::Result => {
-            match runtime.wait_next_result() {
-                Some(result) => print_result(&result, output)
-                    .map_err(|error| error.to_string())?,
-                None => writeln!(output, "No task result is available.")
-                    .map_err(|error| error.to_string())?,
+        Command::Result => match runtime.wait_next_result() {
+            Some(result) => {
+                print_result(&result, output).map_err(|error| error.to_string())?
             }
-        }
+            None => writeln!(output, "No task result is available.")
+                .map_err(|error| error.to_string())?,
+        },
 
         Command::Finish { instance_id } => {
-            runtime.finish_instance(instance_id).map_err(|error| error.to_string())?;
+            runtime
+                .finish_instance(instance_id)
+                .map_err(|error| error.to_string())?;
             writeln!(output, "Instance {instance_id} finished.")
                 .map_err(|error| error.to_string())?;
         }
 
         Command::Reset { instance_id } => {
-            runtime.reset_instance(instance_id).map_err(|error| error.to_string())?;
+            runtime
+                .reset_instance(instance_id)
+                .map_err(|error| error.to_string())?;
             writeln!(output, "Instance {instance_id} reset to Ready.")
                 .map_err(|error| error.to_string())?;
         }
 
         Command::Remove { instance_id } => {
-            runtime.remove_instance(instance_id).map_err(|error| error.to_string())?;
+            runtime
+                .remove_instance(instance_id)
+                .map_err(|error| error.to_string())?;
             writeln!(output, "Instance {instance_id} removed.")
                 .map_err(|error| error.to_string())?;
         }
@@ -468,9 +518,8 @@ mod tests {
         let path = temporary_config_path();
         let mut runtime = N200RuntimeOrchestrator::initialize(&path).unwrap();
 
-        let mut input = io::Cursor::new(
-            b"create\nadd 1 19 23\nresult\nstatus\nexit\n".to_vec(),
-        );
+        let mut input =
+            io::Cursor::new(b"create\nadd 1 19 23\nresult\nstatus\nexit\n".to_vec());
         let mut output = Vec::new();
 
         run_cli(&mut runtime, &mut input, &mut output).unwrap();
@@ -521,17 +570,11 @@ mod tests {
         let instance_id = runtime.create_instance().unwrap();
 
         let add_task = runtime
-            .submit_operation(
-                instance_id,
-                N200Operation::AddI16 { lhs: 19, rhs: 23 },
-            )
+            .submit_operation(instance_id, N200Operation::AddI16 { lhs: 19, rhs: 23 })
             .unwrap();
 
         let mul_task = runtime
-            .submit_operation(
-                instance_id,
-                N200Operation::MulI16 { lhs: 6, rhs: 7 },
-            )
+            .submit_operation(instance_id, N200Operation::MulI16 { lhs: 6, rhs: 7 })
             .unwrap();
 
         let mut results = Vec::new();
@@ -540,8 +583,14 @@ mod tests {
             results.push(runtime.wait_next_result().unwrap());
         }
 
-        let add_result = results.iter().find(|result| result.task_id == add_task).unwrap();
-        let mul_result = results.iter().find(|result| result.task_id == mul_task).unwrap();
+        let add_result = results
+            .iter()
+            .find(|result| result.task_id == add_task)
+            .unwrap();
+        let mul_result = results
+            .iter()
+            .find(|result| result.task_id == mul_task)
+            .unwrap();
 
         assert_eq!(
             add_result.outcome,
@@ -551,8 +600,7 @@ mod tests {
             mul_result.outcome,
             Ok(N200OperationResult::ScalarI16(42))
         );
-
-        assert_eq!(runtime.completed_operations(instance_id).unwrap(), 2);
+                assert_eq!(runtime.completed_operations(instance_id).unwrap(), 2);
 
         runtime.finish_instance(instance_id).unwrap();
         runtime.remove_instance(instance_id).unwrap();
