@@ -1,5 +1,3 @@
-Ruta: ".github/workflows/n200_ics55_dff_sequential_model_audit.yml"
-
 name: N200 ICS55 DFF Sequential Model Audit
 
 run-name: N200 ICS55 DFF Sequential Model Audit - ${{ github.ref_name }}
