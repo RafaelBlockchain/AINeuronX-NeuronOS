@@ -1,128 +1,472 @@
-# AINeuronX N200 — ISA Instruction Matrix & Architecture Specification
-**Version:** 1.0.0-FREEZE  
-**Status:** Official / Production (Synced with `RTL/decoder/isa_decoder.sv`)  
-**Instruction Width:** 32-bit (Fixed-Length, Little-Endian)  
-**Copyright (c) 2026 AINeuronX. All rights reserved.**
+
+# AINeuronX N200 — ISA Instruction Matrix
+
+- **Document ID:** `N200-ISA-MATRIX-001`
+- **Architecture Version:** `v2.0.0`
+- **Status:** `NORMATIVE-MATRIX / IMPLEMENTATION-STATUS-PENDING`
+- **Canonical Specification:** `Docs/architecture/N200_ISA_SPEC.md`
+- **Instruction Width:** Fixed 32-bit, Little-Endian
+- **Vector Register Width:** 512-bit (64 bytes)
+- **Vector Register Count:** 32 (`V0`–`V31`)
+- **Copyright:** Copyright (c) 2026 AINeuronX. All rights reserved.
 
 ---
 
-## 1. General Instruction Format (32-Bit)
+## 1. Purpose and Normative Authority
 
-All instructions in the N200 architecture have a fixed length of **32 bits** with a 10-bit upper header (`[31:22]`) and 5-bit register addressing (32 registers per register file):
+This document provides the instruction matrix and implementation tracking reference for the AINeuronX N200 Instruction Set Architecture.
+
+The canonical normative specification is:
+
+`Docs/architecture/N200_ISA_SPEC.md`
+
+If any discrepancy exists between this matrix and the canonical specification, the canonical specification takes precedence.
+
+This matrix MUST NOT independently introduce instruction encodings, register widths, data types, or architectural semantics that contradict the canonical specification.
+
+Instruction definition and implementation status are separate concepts.
+
+- `SPECIFIED`: Architectural behavior is defined.
+- `IMPLEMENTED`: Implementation exists but has not completed conformance validation.
+- `CONFORMANT`: Implementation has passed the applicable architectural conformance tests.
+- `RESERVED`: Not available for execution.
+
+No instruction is considered `CONFORMANT` solely because it appears in this matrix.
+
+---
+
+## 2. Architectural Register Matrix
+
+All architectural register specifiers use five bits unless explicitly stated otherwise.
+
+| Register File | Registers | Count | Width | Architectural Purpose |
+| :--- | :--- | :---: | :---: | :--- |
+| Scalar | `S0`–`S31` | 32 | 32-bit | Scalar arithmetic, counters, addresses and predicates |
+| Vector | `V0`–`V31` | 32 | 512-bit | Variable-lane SIMD processing |
+| Tensor | `T0`–`T31` | 32 | Descriptor | Tensor tile descriptors and execution state |
+| DMA | `D0`–`D31` | 32 | 64-bit | DMA transfer descriptors |
+| Vector Mask | `M0`–`M7` | 8 | 64-bit | Per-lane predication |
+
+### 2.1 Scalar Registers
+
+- All 32 scalar registers are general-purpose.
+- `S0` is not hardwired to zero.
+- Scalar arithmetic uses 32-bit modular arithmetic unless otherwise specified.
+- Source operands are read before destination writeback.
+- Source/destination aliasing is permitted.
+
+### 2.2 Vector Registers
+
+The N200 vector register architecture is fixed at 512 bits per register.
+
+| Property | Architectural Requirement |
+| :--- | :--- |
+| Register count | 32 |
+| Register identifiers | `V0`–`V31` |
+| Register width | 512 bits |
+| Register size | 64 bytes |
+| Element ordering | Little-endian |
+| Lane 0 | Least significant element |
+| Aliasing | Permitted |
+| Source read behavior | Read before destination writeback |
+
+### 2.3 Variable Lane Capacity
+
+| Element Width | Maximum Lanes | Register Width |
+| :---: | :---: | :---: |
+| 8-bit | 64 | 512-bit |
+| 16-bit | 32 | 512-bit |
+| 32-bit | 16 | 512-bit |
+| 64-bit | 8 | 512-bit |
+
+The 64-bit row defines storage capacity only. It does not establish FP64 or INT64 arithmetic support.
+
+### 2.4 Vector Length and Masks
+
+- `VLEN` is a seven-bit architectural value.
+- Valid range is 0–64.
+- Active lanes MUST NOT exceed the capacity of the selected element type.
+- Eight mask registers are defined: `M0`–`M7`.
+- Each mask register contains 64 bits.
+- A mask bit of `1` enables its corresponding lane.
+- A mask bit of `0` disables its corresponding lane.
+- Masked-off destination lanes MUST preserve their previous values.
+- Inactive tail lanes MUST NOT cause architecturally visible out-of-range memory accesses.
+
+The exact instruction encoding for dedicated VLEN and mask-control operations is not allocated in this ISA version.
+
+---
+
+## 3. Instruction Encoding
+
+All instructions use a fixed 32-bit encoding.
+
+### 3.1 Format R — Compute
 
 ```text
- 31    28 27      22 21     17 16     12 11      7 6         0
-+--------+----------+---------+---------+---------+-----------+
-
-| DOMAIN |  OPCODE  |   DST   |  SRC0   |  SRC1   |   FLAGS   |
-+--------+----------+---------+---------+---------+-----------+
-  4 bits    6 bits     5 bits    5 bits    5 bits     7 bits
-
-                                        |<-   IMM [11:0]    ->|
+ 31      28 27      22 21      17 16      12 11       7 6         0
++----------+----------+----------+----------+----------+-----------+
+|  Domain  |  Opcode  |   dst    |   src0   |   src1   |   flags   |
+|  4 bits  |  6 bits  |  5 bits  |  5 bits  |  5 bits  |  7 bits   |
++----------+----------+----------+----------+----------+-----------+
 ```
 
-### 1.1 Domain Encoding (`DOMAIN [31:28]`)
+### 3.2 Format M — Memory / DMA
 
-| Binary Code | Hex | Domain | Execution Unit | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `0000` | `0x0` | **SCALAR** | Scalar ALU / Control | Integer arithmetic, control flow, loops, and address management. |
-| `0001` | `0x1` | **VECTOR** | Vector SIMD Unit | Activation functions (ReLU, GELU, Softmax), normalization, and scaling. |
-| `0010` | `0x2` | **TENSOR** | Systolic Array (2x2–16x16) | Matrix multiplication (GEMM), convolutions, and FP16/FP8 accumulation. |
-| `0011` | `0x3` | **DMA** | Asynchronous DMA Engine | Block transfers between DRAM, L2 Cache, and L1 Tile Buffers. |
-| `0100` | `0x4` | **SYNC** | Sync & Cluster Controller | Synchronization barriers, semaphores, and multi-chip coordination. |
-| `0101`–`1111` | `0x5`–`0xF` | **RESERVED** | — | Reserved for N300–N900 generations. Asserts `illegal_instr = 1`. |
+```text
+ 31      28 27      22 21      17 16      12 11                    0
++----------+----------+----------+----------+----------------------+
+|  Domain  |  Opcode  |   reg    |   base   |         imm          |
+|  4 bits  |  6 bits  |  5 bits  |  5 bits  |       12 bits        |
++----------+----------+----------+----------+----------------------+
+```
 
----
+### 3.3 Format S — Control / Synchronization
 
-## 2. Register File Architecture (32 Registers per Bank)
+```text
+ 31      28 27      22 21      17 16      12 11                    0
++----------+----------+----------+----------+----------------------+
+|  Domain  |  Opcode  |  scope   |   cond   |      imm / offset    |
+|  4 bits  |  6 bits  |  5 bits  |  5 bits  |       12 bits        |
++----------+----------+----------+----------+----------------------+
+```
 
-Each N200 core provides independent register banks addressable via 5 bits (`0` to `31`):
+### 3.4 Field Interpretation
 
-* **Scalar Registers (`S0` – `S31`):** 32 **32-bit** registers (`INT32` / memory addresses). `S0` is hardwired to zero (`0x00000000`).
-* **Vector Registers (`V0` – `V31`):** 32 **256-bit** registers (storing 16 `FP16` elements or 32 `FP8` elements).
-* **Tensor Registers / Tile Descriptors (`T0` – `T31`):** 32 **128-bit** descriptors pointing to matrix blocks in local L1 memory (`Base_Addr`, `Rows`, `Cols`, `Stride`, `DType`).
-* **Special & Control Registers (`C0` – `C31`):** 32 status registers (`PC`, `STATUS`, `CLUSTER_ID`, `TILE_DIM`, `ERR_CODE`, `CYCLE_CNT`).
+| Field | Bits | Width | Meaning |
+| :--- | :---: | :---: | :--- |
+| Domain | `[31:28]` | 4 | Architectural execution domain |
+| Opcode | `[27:22]` | 6 | Operation identifier |
+| Destination / Register / Scope | `[21:17]` | 5 | Destination, descriptor register or scope |
+| Source 0 / Base / Condition | `[16:12]` | 5 | Source, base register or condition |
+| Source 1 | `[11:7]` | 5 | Second source register |
+| Flags | `[6:0]` | 7 | Data type and instruction modifiers |
+| Immediate | `[11:0]` | 12 | Immediate or offset in Formats M and S |
 
----
-
-## 3. Data Types and Flags (`FLAGS [6:0]`)
-
-In the **Vector** and **Tensor** domains, field `[6:0]` specifies numerical precision and execution modes:
-
-| Bits `[1:0]` | Data Type (`DTYPE`) | Format | Primary Use |
-| :--- | :--- | :--- | :--- |
-| `00` | `FP16` | IEEE 754 Half (1-5-10) | Activations, high-precision weights. |
-| `01` | `FP8_E4M3` | 1 sign, 4 exp, 3 mantissa | Fast inference, weights, and activations. |
-| `10` | `FP8_E5M2` | 1 sign, 5 exp, 2 mantissa | Gradients and high-dynamic-range training. |
-| `11` | `INT32` / `FP32` | Standard 32-bit | Internal accumulation without precision loss. |
-
-* **Bit `[2]` (`ACC_EN`):** `1` = Accumulate into destination (`DST += SRC0 * SRC1`), `0` = Overwrite (`DST = SRC0 * SRC1`).
-* **Bit `[3]` (`SAT_EN`):** `1` = Saturate on overflow, `0` = Wrap / IEEE Infinity.
-* **Bits `[6:4]`:** Reserved (must be `000` in N200 v1.0).
+Format-specific field interpretation MUST follow the canonical specification.
 
 ---
 
-## 4. Instruction Matrix by Domain (`OPCODE [27:22]`)
+## 4. Domain Allocation
 
-### 4.1 SCALAR Domain (`DOMAIN = 0x0`)
+| Domain | Hex | Execution Unit | Legal Opcode Allocation |
+| :--- | :---: | :--- | :--- |
+| `DOMAIN_SCALAR` | `0x0` | Scalar Control ALU | `0x00`–`0x0F` |
+| `DOMAIN_VECTOR` | `0x1` | 512-bit Variable-Lane SIMD | `0x10`–`0x1F` |
+| `DOMAIN_TENSOR` | `0x2` | 8×8 Systolic Array | `0x20`–`0x2F` |
+| `DOMAIN_DMA` | `0x3` | DMA Engine | `0x30`–`0x37` |
+| `DOMAIN_SYNC` | `0x4` | Synchronization Controller | `0x38`–`0x3F` |
+| Reserved | `0x5`–`0xE` | N300 and future architectures | Reserved |
+| `DOMAIN_RSVD` | `0xF` | System Trap / Debug | Reserved |
 
-| Mnemonic | Opcode (`[27:22]`) | Syntax | Semantic Operation |
-| :--- | :--- | :--- | :--- |
-| `S.NOP` | `000000` (`0x00`) | `S.NOP` | No operation (consumes 1 cycle). |
-| `S.ADD` | `000001` (`0x01`) | `S.ADD Sd, Ss0, Ss1` | `Sd = Ss0 + Ss1` |
-| `S.SUB` | `000010` (`0x02`) | `S.SUB Sd, Ss0, Ss1` | `Sd = Ss0 - Ss1` |
-| `S.MUL` | `000011` (`0x03`) | `S.MUL Sd, Ss0, Ss1` | `Sd = (Ss0 * Ss1)[31:0]` |
-| `S.ADDI` | `000100` (`0x04`) | `S.ADDI Sd, Ss0, imm12` | `Sd = Ss0 + sign_ext(imm[11:0])` |
-| `S.LDW` | `000101` (`0x05`) | `S.LDW Sd, [Ss0 + imm12]` | Load 32-bit word from L1 into `Sd`. |
-| `S.STW` | `000110` (`0x06`) | `S.STW dst, [Ss0 + imm12]` | Store 32-bit word from `dst` into L1. |
-| `S.BEQ` | `000111` (`0x07`) | `S.BEQ dst, Ss0, imm12` | If `dst == Ss0`, `PC += sign_ext(imm[11:0])` |
-| `S.BLT` | `001000` (`0x08`) | `S.BLT dst, Ss0, imm12` | If `dst < Ss0` (signed), `PC += sign_ext(imm[11:0])` |
-| `S.JMP` | `001001` (`0x09`) | `S.JMP imm12` | Unconditional `PC`-relative jump (`PC += sign_ext(imm[11:0])`). |
-| `S.CSRR` | `001010` (`0x0A`) | `S.CSRR Sd, Cs0` | Read control register `Cs0` into `Sd`. |
-| `S.CSRW` | `001011` (`0x0B`) | `S.CSRW Cd, Ss0` | Write `Ss0` into control register `Cd`. |
-| `S.HALT` | `111111` (`0x3F`) | `S.HALT` | Halt core execution and notify NeuronOS. |
+Reserved domains and unassigned opcodes MUST raise `illegal_instr`.
 
-### 4.2 VECTOR Domain (`DOMAIN = 0x1`)
+---
 
-| Mnemonic | Opcode (`[27:22]`) | Syntax | Semantic Operation |
-| :--- | :--- | :--- | :--- |
-| `V.ADD` | `000001` (`0x01`) | `V.ADD Vd, Vs0, Vs1, flags` | Element-wise addition (`FP16`/`FP8`). |
-| `V.SUB` | `000010` (`0x02`) | `V.SUB Vd, Vs0, Vs1, flags` | Element-wise subtraction (`FP16`/`FP8`). |
-| `V.MUL` | `000011` (`0x03`) | `V.MUL Vd, Vs0, Vs1, flags` | Element-wise multiplication. |
-| `V.FMA` | `000100` (`0x04`) | `V.FMA Vd, Vs0, Vs1, flags` | `Vd = (Vs0 * Vs1) + Vd` |
-| `V.RELU` | `000101` (`0x05`) | `V.RELU Vd, Vs0, flags` | `Vd[i] = max(0.0, Vs0[i])` |
-| `V.GELU` | `000110` (`0x06`) | `V.GELU Vd, Vs0, flags` | Element-wise hardware GELU approximation. |
-| `V.EXP` | `000111` (`0x07`) | `V.EXP Vd, Vs0, flags` | Fast exponential for Softmax. |
-| `V.RSQRT` | `001000` (`0x08`) | `V.RSQRT Vd, Vs0, flags` | Reciprocal square root (`1/sqrt(x)`) for LayerNorm. |
-| `V.REDUCE` | `001001` (`0x09`) | `V.REDUCE Sd, Vs0, flags` | Horizontal sum across all lanes of `Vs0` into `Sd`. |
-| `V.CVT` | `001010` (`0x0A`) | `V.CVT Vd, Vs0, flags` | Format conversion (`FP16 <-> FP8_E4M3 / E5M2`). |
+## 5. Numeric Data Types
 
-### 4.3 TENSOR Domain (`DOMAIN = 0x2`) — Systolic Array
+The following data types are defined by the canonical N200 ISA.
 
-| Mnemonic | Opcode (`[27:22]`) | Syntax | Semantic Operation |
-| :--- | :--- | :--- | :--- |
-| `T.CFG` | `000001` (`0x01`) | `T.CFG Td, Ss0, imm12` | Configure tile descriptor `Td` (dimension and stride). |
-| `T.LOAD.A` | `000010` (`0x02`) | `T.LOAD.A Td, [Ss0 + imm12]` | Load activation matrix `A` into north/west systolic buffer. |
-| `T.LOAD.B` | `000011` (`0x03`) | `T.LOAD.B Td, [Ss0 + imm12]` | Load weight matrix `B` into local registers of each tile. |
-| `T.GEMM` | `000100` (`0x04`) | `T.GEMM Td, Ts0, Ts1, flags` | Execute `Td = Ts0 × Ts1` (+ `Td` if `ACC_EN=1`) on systolic array. |
-| `T.STORE` | `000101` (`0x05`) | `T.STORE Td, [Ss0 + imm12]` | Drain accumulated results from tiles into L1 memory. |
-| `T.ZERO` | `000110` (`0x06`) | `T.ZERO Td` | Clear internal accumulators of tile `Td` to zero. |
-| `T.TRANS` | `000111` (`0x07`) | `T.TRANS Td, Ts0, flags` | Transpose matrix block `Ts0` into `Td`. |
+| Encoding | Identifier | Element Width | Arithmetic Accumulator |
+| :---: | :--- | :---: | :--- |
+| `000` | `DTYPE_INT8` | 8-bit | 32-bit integer |
+| `001` | `DTYPE_INT16` | 16-bit | 32-bit integer |
+| `010` | `DTYPE_FP8` | 8-bit | FP32 |
+| `011` | `DTYPE_FP16` | 16-bit | FP32 |
+| `100` | `DTYPE_FP32` | 32-bit | FP32 |
+| `101`–`111` | Reserved | — | — |
 
-### 4.4 DMA Domain (`DOMAIN = 0x3`)
+FP8 supports the explicitly defined E4M3 and E5M2 representations.
 
-| Mnemonic | Opcode (`[27:22]`) | Syntax | Semantic Operation |
-| :--- | :--- | :--- | :--- |
-| `D.COPY.IN` | `000001` (`0x01`) | `D.COPY.IN Td, [Ss0 + imm12]` | Copy `imm12` blocks from DRAM/L2 (`Ss0`) into L1 (`Td`). |
-| `D.COPY.OUT` | `000010` (`0x02`) | `D.COPY.OUT Td, [Ss0 + imm12]` | Copy `imm12` blocks from L1 (`Td`) into DRAM/L2 (`Ss0`). |
-| `D.PREFETCH` | `000011` (`0x03`) | `D.PREFETCH Ss0, imm12` | Hint to `l1_cache_adaptive` to prefetch data block. |
-| `D.FENCE` | `000100` (`0x04`) | `D.FENCE` | Order all pending DMA transfers before proceeding. |
+The 512-bit register width does not introduce additional arithmetic data types.
 
-### 4.5 SYNCHRONIZATION Domain (`DOMAIN = 0x4`)
+### 5.1 Flags
 
-| Mnemonic | Opcode (`[27:22]`) | Syntax | Semantic Operation |
-| :--- | :--- | :--- | :--- |
-| `Y.WAIT.T` | `000001` (`0x01`) | `Y.WAIT.T` | Stall scalar thread until the Tensor unit completes active GEMM. |
-| `Y.WAIT.D` | `000010` (`0x02`) | `Y.WAIT.D imm12` | Wait until the DMA channel specified in `imm12` finishes. |
-| `Y.BARRIER` | `000011` (`0x03`) | `Y.BARRIER imm12` | Hardware barrier across all cluster cores (`imm12` = barrier ID). |
-| `Y.SIGNAL` | `000100` (`0x04`) | `Y.SIGNAL Ss0, imm12` | Send interrupt/event to `NeuronOS` runtime or another virtual chip. |
+| Bits | Meaning |
+| :--- | :--- |
+| `[2:0]` | Numeric data type (`DType`) |
+| `[6:3]` | Instruction-specific rounding or activation modifiers |
+
+Unsupported flag combinations MUST raise `illegal_instr`.
+
+---
+
+## 6. Instruction Matrix — Scalar Domain
+
+`DOMAIN_SCALAR = 0x0`
+
+| Mnemonic | Opcode | Format | Syntax | Architectural Semantics | Definition Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `SC_NOP` | `0x00` | R | `SC_NOP` | Advances PC by four bytes without architectural state change. | SPECIFIED |
+| `SC_ADD` | `0x01` | R | `SC_ADD dst, src0, src1` | `S[dst] = S[src0] + S[src1]`, 32-bit modular arithmetic. | SPECIFIED |
+| `SC_SUB` | `0x02` | R | `SC_SUB dst, src0, src1` | `S[dst] = S[src0] - S[src1]`, 32-bit modular arithmetic. | SPECIFIED |
+| `SC_BRANCH` | `0x03` | S | `SC_BRANCH cond, imm` | If `S[cond] != 0`, `PC = PC + sign_ext(imm << 2)`. | SPECIFIED |
+
+Only the instructions listed in this table are allocated in the canonical scalar domain for this specification version.
+
+---
+
+## 7. Instruction Matrix — Vector Domain
+
+`DOMAIN_VECTOR = 0x1`
+
+All vector instructions operate on the 512-bit vector register architecture.
+
+| Mnemonic | Opcode | Format | Syntax | Architectural Semantics | Definition Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `V_LOAD` | `0x10` | M | `V_LOAD dst, base, imm` | Loads 512 bits (64 bytes) from SRAM address `S[base] + imm` into `V[dst]`. | SPECIFIED |
+| `V_STORE` | `0x11` | M | `V_STORE src, base, imm` | Stores 512 bits (64 bytes) from `V[src]` to SRAM address `S[base] + imm`. | SPECIFIED |
+| `V_ADD` | `0x12` | R | `V_ADD dst, src0, src1, flags` | Lane-wise addition using the selected DType and active vector length. | SPECIFIED |
+| `V_MUL` | `0x13` | R | `V_MUL dst, src0, src1, flags` | Lane-wise multiplication using the selected DType and active vector length. | SPECIFIED |
+| `V_MAC` | `0x14` | R | `V_MAC dst, src0, src1, flags` | Lane-wise multiply-accumulate using the defined accumulator rules. | SPECIFIED |
+| `V_REDUCE` | `0x15` | R | `V_REDUCE dst, src0, flags` | Horizontal sum across active lanes, writing the result into lane 0 of `V[dst]`. | SPECIFIED |
+
+### 7.1 Vector Lane Mapping
+
+| Data Type | Element Width | Maximum Lanes |
+| :--- | :---: | :---: |
+| `DTYPE_INT8` | 8-bit | 64 |
+| `DTYPE_INT16` | 16-bit | 32 |
+| `DTYPE_FP8` | 8-bit | 64 |
+| `DTYPE_FP16` | 16-bit | 32 |
+| `DTYPE_FP32` | 32-bit | 16 |
+
+### 7.2 Vector Execution Requirements
+
+1. Active lane count MUST NOT exceed the selected type's lane capacity.
+2. Lane 0 MUST occupy the least significant element position.
+3. Element packing MUST be little-endian.
+4. Source values MUST be captured before destination writeback.
+5. Source/destination aliasing MUST be supported.
+6. Masked-off destination lanes MUST preserve their previous values.
+7. Tail lanes MUST remain inactive.
+8. Full-register loads and stores MUST transfer 64 bytes.
+9. No arithmetic operation may infer FP64 or INT64 from register width.
+10. Integer arithmetic MUST follow the overflow rules defined by the canonical specification.
+
+### 7.3 Vector Features Not Yet Allocated
+
+The following capabilities do not have dedicated instruction encodings in this version:
+
+- Explicit VLEN configuration instruction.
+- Explicit mask-register load/store instruction.
+- Dedicated vector compare instruction.
+- Dedicated vector select instruction.
+- Dedicated vector conversion instruction.
+- Dedicated vector activation instructions.
+- Dedicated vector exponential or reciprocal-square-root instructions.
+
+These features MUST NOT be assigned undocumented opcodes.
+
+---
+
+## 8. Instruction Matrix — Tensor Domain
+
+`DOMAIN_TENSOR = 0x2`
+
+| Mnemonic | Opcode | Format | Syntax | Architectural Semantics | Definition Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `T_LOAD` | `0x20` | M | `T_LOAD dst, base, imm` | Preloads an 8×8 matrix tile from SRAM into `T[dst]`. | SPECIFIED |
+| `T_STORE` | `0x21` | M | `T_STORE src, base, imm` | Stores an accumulated 8×8 matrix tile to SRAM. | SPECIFIED |
+| `T_MATMUL` | `0x22` | R | `T_MATMUL dst, src0, src1, flags` | Executes `T[dst] += T[src0] × T[src1]` using the 8×8 systolic array. | SPECIFIED |
+| `T_CONV` | `0x23` | R | `T_CONV dst, src0, src1, flags` | Executes a lowered 2D convolution using the defined tensor mapping. | SPECIFIED |
+| `T_ACT` | `0x24` | R | `T_ACT dst, src0, flags` | Applies an activation function according to valid activation flags. | SPECIFIED |
+
+### 8.1 Tensor Clarifications
+
+- The architectural systolic tile is 8×8.
+- Tensor registers are descriptors, not 512-bit vector registers.
+- The exact descriptor layout requires a dedicated tensor architecture definition.
+- Matrix element layout, stride, padding, precision conversion, and accumulation behavior require bit-exact definitions.
+- `T_CONV` requires a defined convolution mapping.
+- `T_ACT` requires exact activation and rounding definitions.
+
+No tensor instruction is declared implementation-conformant by this matrix alone.
+
+---
+
+## 9. Instruction Matrix — DMA Domain
+
+`DOMAIN_DMA = 0x3`
+
+| Mnemonic | Opcode | Format | Syntax | Architectural Semantics | Definition Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `DMA_LOAD` | `0x30` | M | `DMA_LOAD reg, base, imm` | Initiates a transfer from host/DRAM using `D[reg]` into local SRAM at `S[base] + imm`. | SPECIFIED |
+| `DMA_STORE` | `0x31` | M | `DMA_STORE reg, base, imm` | Initiates a transfer from local SRAM at `S[base] + imm` to host/DRAM using `D[reg]`. | SPECIFIED |
+| `DMA_WAIT` | `0x32` | M | `DMA_WAIT reg, imm` | Waits for pending transactions associated with the selected DMA channel. | SPECIFIED |
+| `DMA_SEND` | `0x33` | M | `DMA_SEND reg, base, imm` | Sends tile data through the NoC to a designated destination. | SPECIFIED |
+| `DMA_RECV` | `0x34` | M | `DMA_RECV reg, base, imm` | Receives tile data through the NoC from a designated source. | SPECIFIED |
+
+### 9.1 DMA Clarifications
+
+The following details require a dedicated DMA architecture definition:
+
+- Descriptor field layout.
+- Transfer length interpretation.
+- Host and local memory address spaces.
+- Transaction ordering.
+- Completion and error reporting.
+- NoC endpoint addressing.
+- Memory visibility and synchronization.
+- Alignment and boundary behavior.
+
+DMA instructions MUST NOT be declared implementation-conformant without corresponding tests.
+
+---
+
+## 10. Instruction Matrix — Synchronization Domain
+
+`DOMAIN_SYNC = 0x4`
+
+| Mnemonic | Opcode | Format | Syntax | Architectural Semantics | Definition Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `SYNC` | `0x38` | S | `SYNC` | Waits for covered active Tensor and Vector operations to retire. | SPECIFIED |
+| `BARRIER` | `0x39` | S | `BARRIER scope` | Synchronization barrier using the encoded tile-group scope. | SPECIFIED |
+| `SYNC_DMA` | `0x3A` | S | `SYNC_DMA` | Establishes the defined memory visibility ordering for completed DMA writes. | SPECIFIED |
+
+---
+
+## 11. Reserved and Unallocated Instructions
+
+The following opcode ranges remain unallocated:
+
+| Domain | Allocated Instructions | Unallocated Range |
+| :--- | :--- | :--- |
+| Scalar | `0x00`–`0x03` | `0x04`–`0x0F` |
+| Vector | `0x10`–`0x15` | `0x16`–`0x1F` |
+| Tensor | `0x20`–`0x24` | `0x25`–`0x2F` |
+| DMA | `0x30`–`0x34` | `0x35`–`0x37` |
+| Synchronization | `0x38`–`0x3A` | `0x3B`–`0x3F` |
+
+Unallocated opcodes MUST raise `illegal_instr`.
+
+Domains `0x5`–`0xE` are reserved for future architectural generations.
+
+Domain `0xF` is reserved and is not available for ordinary N200 instruction execution.
+
+---
+
+## 12. Implementation Conformance Tracking
+
+This section separates architectural definition from implementation evidence.
+
+| Component | Required Evidence | Status |
+| :--- | :--- | :--- |
+| Instruction decoder | Exact domain, opcode, format, and illegal-instruction tests | PENDING |
+| Scalar register file | 32 usable registers and scalar operation tests | PENDING |
+| 512-bit vector register storage | 32 registers × 512 bits | PENDING |
+| Variable-lane SIMD | 8/16/32/64 lane capacity tests | PENDING |
+| Vector masks | Masked-off lane preservation tests | PENDING |
+| Vector tail handling | Active-lane boundary tests | PENDING |
+| Vector memory | Full 64-byte load/store tests | PENDING |
+| Vector arithmetic | Bit-exact integer and floating-point tests | PENDING |
+| Tensor engine | 8×8 tile execution and descriptor tests | PENDING |
+| DMA engine | Descriptor, transfer, completion, and error tests | PENDING |
+| Synchronization | Fence, barrier, and visibility tests | PENDING |
+| Compiler | Encoding and decoding agreement | PENDING |
+| Emulator | Architectural execution agreement | PENDING |
+| RTL | Decoder and execution conformance | PENDING |
+
+A component may be marked `CONFORMANT` only after the applicable tests pass and the evidence is recorded.
+
+---
+
+## 13. Required Architectural Validation Suite
+
+The N200 ISA validation suite MUST include:
+
+### 13.1 Encoding Tests
+
+- Fixed 32-bit instruction width.
+- Correct domain extraction.
+- Correct opcode extraction.
+- Correct Format R, M, and S field extraction.
+- Reserved domain rejection.
+- Unallocated opcode rejection.
+- Reserved data type rejection.
+- Unsupported modifier rejection.
+
+### 13.2 Scalar Tests
+
+- All 32 scalar registers are writable and readable.
+- No hardwired-zero register behavior.
+- 32-bit modular ADD and SUB.
+- Branch condition behavior.
+- Signed branch offset calculation.
+- Source/destination aliasing.
+- Read-before-write semantics.
+
+### 13.3 Vector Tests
+
+- 32 registers of 512 bits each.
+- Full 64-byte vector load/store.
+- Little-endian lane packing.
+- INT8: 64 lanes.
+- FP8: 64 lanes.
+- INT16: 32 lanes.
+- FP16: 32 lanes.
+- FP32: 16 lanes.
+- VLEN boundary values.
+- Masked-off lane preservation.
+- Tail handling.
+- Source/destination aliasing.
+- Integer overflow behavior.
+- Bit-exact floating-point behavior.
+- Invalid lane capacity rejection.
+
+### 13.4 Tensor Tests
+
+- 8×8 tile descriptor correctness.
+- Matrix tile load/store.
+- Matrix multiplication.
+- Accumulator behavior.
+- Convolution mapping.
+- Activation semantics.
+- Boundary and invalid descriptor handling.
+
+### 13.5 DMA and Synchronization Tests
+
+- DMA descriptor decoding.
+- Transfer length and address behavior.
+- Completion and error reporting.
+- DMA ordering.
+- Memory visibility.
+- Synchronization fences.
+- Barrier scope behavior.
+- Concurrent operation retirement.
+
+---
+
+## 14. Version Compatibility
+
+- This matrix corresponds to N200 ISA `v2.0.0`.
+- The 512-bit vector register architecture supersedes the previous 128-bit specification and 256-bit matrix draft.
+- Implementations claiming N200 ISA `v2.0.0` conformance MUST implement the 512-bit vector register architecture.
+- A narrower runtime implementation MUST be identified as a partial implementation, not as a conformant 512-bit ISA implementation.
+- N300 extensions are outside the N200 instruction allocation.
+- Any change to register width, instruction encoding, register count, or normative instruction semantics requires a specification revision.
+
+---
+
+## 15. Change Record
+
+### Version 2.0.0
+
+- Synchronized the matrix with `N200-ISA-SPEC-001 v2.0.0`.
+- Standardized 512-bit vector registers.
+- Standardized 32 vector registers (`V0`–`V31`).
+- Standardized 64-byte full-register transfers.
+- Defined variable lane capacities for 8-, 16-, 32-, and 64-bit elements.
+- Defined little-endian lane ordering.
+- Added vector length constraints.
+- Added eight 64-bit vector mask registers.
+- Defined masked-off lane preservation.
+- Defined tail handling requirements.
+- Defined source-before-destination writeback semantics.
+- Removed the hardwired-zero `S0` assumption.
+- Removed conflicting legacy instruction encodings.
+- Removed unsupported instruction allocations from the normative matrix.
+- Separated architectural definition from implementation conformance.
+- Added an implementation validation tracking matrix.
+
+**End of N200 ISA Instruction Matrix**
