@@ -39,7 +39,6 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y git yosys python3
-
           yosys -V
           python3 --version
 
@@ -47,7 +46,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           git clone \
             --depth 1 \
             --branch "$PDK_TAG" \
@@ -55,7 +53,6 @@ jobs:
             "$RUNNER_TEMP/icsprout55-pdk"
 
           cd "$RUNNER_TEMP/icsprout55-pdk"
-
           echo "PDK_TAG=$PDK_TAG"
           echo "PDK_COMMIT=$(git rev-parse HEAD)"
 
@@ -64,18 +61,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          PDK_DIR="$RUNNER_TEMP/icsprout55-pdk"
+
           test -s "$RTL_SOURCE"
-          test -s "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
-          test -s "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/lef/ICsprout55_9TSVT_basic.lef"
+          test -s "$PDK_DIR/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
+          test -s "$PDK_DIR/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/lef/ICsprout55_9TSVT_basic.lef"
 
           grep -q "module AINeuronX_N200_CORE" "$RTL_SOURCE"
-          grep -q "module DFFQX1_9TSVT" "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
+          grep -q "module DFFQX1_9TSVT" "$PDK_DIR/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
 
           echo "RTL_SOURCE_STATUS=FOUND"
           echo "PDK_VERILOG_MODEL_STATUS=FOUND"
           echo "PDK_LEF_STATUS=FOUND"
 
-          LIBERTY_COUNT=$(find "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell" -type f \( -name "*.lib" -o -name "*.lib.gz" \) | wc -l)
+          LIBERTY_COUNT=$(find "$PDK_DIR/IP/STD_cell" -type f \( -name "*.lib" -o -name "*.lib.gz" \) | wc -l)
 
           echo "PDK_STD_CELL_LIBERTY_COUNT=$LIBERTY_COUNT"
 
@@ -130,11 +129,26 @@ jobs:
 
           module = modules[top]
           cells = module.get("cells", {})
-          counts = Counter(cell.get("type", "UNKNOWN") for cell in cells.values())
+          counts = Counter(
+              cell.get("type", "UNKNOWN")
+              for cell in cells.values()
+          )
 
           sequential_prefixes = (
-              "$dff", "$adff", "$sdff", "$dffe", "$sdffe",
-              "$aldff", "$dlatch", "$dlffe"
+              "$dff",
+              "$adff",
+              "$sdff",
+              "$dffe",
+              "$sdffe",
+              "$aldff",
+              "$dlatch",
+              "$dlffe",
+              "$_DFF",
+              "$_DFFE",
+              "$_SDFF",
+              "$_SDFFE",
+              "$_ALDFF",
+              "$_DLATCH",
           )
 
           sequential = {
@@ -143,20 +157,25 @@ jobs:
               if cell_type.startswith(sequential_prefixes)
           }
 
+          total_cells = sum(counts.values())
           total_sequential = sum(sequential.values())
 
           if not cells:
               raise SystemExit("Synthesized netlist contains no cells")
 
           if total_sequential == 0:
-              raise SystemExit("No generic sequential cells detected")
+              raise SystemExit(
+                  "No sequential cells detected in generic netlist"
+              )
 
           with open(report_path, "w", encoding="utf-8") as report:
               report.write("# N200 ICS55 Synthesis Report\n\n")
               report.write("## Generic synthesis\n\n")
               report.write("- Top module: `AINeuronX_N200_CORE`\n")
-              report.write(f"- Total generic cells: {sum(counts.values())}\n")
-              report.write(f"- Sequential generic cells: {total_sequential}\n\n")
+              report.write(f"- Total generic cells: {total_cells}\n")
+              report.write(
+                  f"- Sequential generic cells: {total_sequential}\n\n"
+              )
 
               report.write("## Generic cell inventory\n\n")
               report.write("| Cell type | Count |\n")
@@ -178,7 +197,7 @@ jobs:
                   "It is not an ICsprout55 technology-mapped netlist.\n"
               )
 
-          print(f"GENERIC_CELL_COUNT={sum(counts.values())}")
+          print(f"GENERIC_CELL_COUNT={total_cells}")
           print(f"GENERIC_SEQUENTIAL_CELL_COUNT={total_sequential}")
           print("GENERIC_NETLIST_ANALYSIS=PASS")
           PY
@@ -195,6 +214,7 @@ jobs:
           PDK_DIR="$RUNNER_TEMP/icsprout55-pdk"
 
           LIBERTY_COUNT=0
+
           if [ -d "$PDK_DIR/IP/STD_cell" ]; then
             LIBERTY_COUNT=$(find "$PDK_DIR/IP/STD_cell" -type f \( -name "*.lib" -o -name "*.lib.gz" \) | wc -l)
           fi
