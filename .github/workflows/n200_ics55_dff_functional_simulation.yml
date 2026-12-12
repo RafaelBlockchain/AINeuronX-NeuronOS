@@ -1,0 +1,218 @@
+
+name: N200 ICS55 DFF Functional Simulation
+
+run-name: N200 ICS55 DFF Functional Simulation - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/n200_ics55_dff_functional_simulation.yml"
+      - "verification/ics55/tb_dffqx1_9tsvt_functional.sv"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-ics55-dff-functional-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dff-functional-simulation:
+    name: DFFQX1_9TSVT Functional Simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      PDK_REPOSITORY: openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      MODEL_RELATIVE_PATH: IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v
+      TESTBENCH_RELATIVE_PATH: verification/ics55/tb_dffqx1_9tsvt_functional.sv
+
+    steps:
+      - name: Checkout AINeuronX-NeuronOS
+        uses: actions/checkout@v4
+
+      - name: Install simulation dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git iverilog
+
+          echo "=== Simulator version ==="
+          iverilog -V
+          vvp -V
+
+      - name: Clone pinned ICsprout55 PDK release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "https://github.com/$PDK_REPOSITORY.git" \
+            "$RUNNER_TEMP/icsprout55-pdk"
+
+          cd "$RUNNER_TEMP/icsprout55-pdk"
+
+          echo "PDK_TAG=$PDK_TAG"
+          echo "PDK_COMMIT=$(git rev-parse HEAD)"
+          echo "PDK_REPOSITORY=$PDK_REPOSITORY"
+
+      - name: Validate source files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MODEL="$RUNNER_TEMP/icsprout55-pdk/$MODEL_RELATIVE_PATH"
+          TESTBENCH="$GITHUB_WORKSPACE/$TESTBENCH_RELATIVE_PATH"
+
+          test -s "$MODEL"
+          test -s "$TESTBENCH"
+
+          grep -qE 'module[[:space:]]+DFFQX1_9TSVT' "$MODEL"
+          grep -qE 'primitive[[:space:]]+empyrean_dff' "$MODEL"
+
+          echo "PDK_MODEL_STATUS=FOUND"
+          echo "TESTBENCH_STATUS=FOUND"
+          echo "DFF_MODULE_STATUS=FOUND"
+          echo "EMPYREAN_DFF_PRIMITIVE_STATUS=FOUND"
+
+          echo "=== Source SHA256 ==="
+          sha256sum "$MODEL" "$TESTBENCH"
+
+      - name: Compile functional simulation
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MODEL="$RUNNER_TEMP/icsprout55-pdk/$MODEL_RELATIVE_PATH"
+          TESTBENCH="$GITHUB_WORKSPACE/$TESTBENCH_RELATIVE_PATH"
+          OUTPUT="$RUNNER_TEMP/n200_dff_functional.vvp"
+
+          set +e
+          iverilog \
+            -g2012 \
+            -gspecify \
+            -s tb_dffqx1_9tsvt_functional \
+            -o "$OUTPUT" \
+            "$MODEL" \
+            "$TESTBENCH" \
+            2>&1 | tee "$RUNNER_TEMP/compile.log"
+
+          COMPILE_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo "COMPILE_EXIT_CODE=$COMPILE_STATUS"
+
+          if [ "$COMPILE_STATUS" -ne 0 ]; then
+            echo "COMPILE_STATUS=FAIL" >> "$GITHUB_ENV"
+            exit "$COMPILE_STATUS"
+          fi
+
+          test -s "$OUTPUT"
+
+          echo "COMPILE_STATUS=PASS" >> "$GITHUB_ENV"
+          echo "SIMULATION_EXECUTABLE=$OUTPUT" >> "$GITHUB_ENV"
+
+      - name: Run DFF functional simulation
+        id: simulation
+        if: steps.compile.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="$RUNNER_TEMP/n200_dff_functional.vvp"
+          LOG="$RUNNER_TEMP/simulation.log"
+
+          set +e
+          vvp "$OUTPUT" 2>&1 | tee "$LOG"
+          SIMULATION_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo "SIMULATION_EXIT_CODE=$SIMULATION_STATUS"
+
+          if [ "$SIMULATION_STATUS" -ne 0 ]; then
+            echo "SIMULATION_STATUS=FAIL" >> "$GITHUB_ENV"
+            exit "$SIMULATION_STATUS"
+          fi
+
+          if ! grep -qF "FUNCTIONAL SIMULATION RESULT: PASS" "$LOG"; then
+            echo "SIMULATION_STATUS=FAIL" >> "$GITHUB_ENV"
+            echo "Required PASS marker was not found."
+            exit 1
+          fi
+
+          echo "SIMULATION_STATUS=PASS" >> "$GITHUB_ENV"
+
+      - name: Generate audit report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT="$RUNNER_TEMP/N200_ICS55_DFF_FUNCTIONAL_SIMULATION_REPORT.md"
+
+          {
+            echo "# N200 ICS55 DFF Functional Simulation"
+            echo
+            echo "## Execution metadata"
+            echo
+            echo "- Repository: $GITHUB_REPOSITORY"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Workflow: $GITHUB_WORKFLOW"
+            echo "- Run ID: $GITHUB_RUN_ID"
+            echo "- PDK repository: $PDK_REPOSITORY"
+            echo "- PDK release: $PDK_TAG"
+            echo "- PDK model: $MODEL_RELATIVE_PATH"
+            echo "- Testbench: $TESTBENCH_RELATIVE_PATH"
+            echo
+            echo "## Results"
+            echo
+            echo "- Compilation: ${COMPILE_STATUS:-NOT_COMPLETED}"
+            echo "- Functional simulation: ${SIMULATION_STATUS:-NOT_COMPLETED}"
+            echo
+            echo "## Test scope"
+            echo
+            echo "- Rising-edge capture of logic 0."
+            echo "- Output hold across falling edges."
+            echo "- Rising-edge capture of logic 1."
+            echo "- Capture after a previous opposite value."
+            echo "- Unknown data propagation."
+            echo "- Recovery after unknown data."
+            echo "- Explicit notifier transition behavior."
+            echo
+            echo "## Limitations"
+            echo
+            echo "- This workflow performs functional simulation with Icarus Verilog."
+            echo "- Timing-check support depends on the simulator."
+            echo "- An explicitly injected notifier transition is not proof of a real timing violation."
+            echo "- This test does not establish sequential equivalence against RTL."
+            echo "- This test does not establish timing signoff, physical signoff, or silicon validation."
+            echo
+            echo "## Final status"
+            echo
+            if [ "${COMPILE_STATUS:-}" = "PASS" ] && [ "${SIMULATION_STATUS:-}" = "PASS" ]; then
+              echo "**FUNCTIONAL SIMULATION: PASS**"
+            else
+              echo "**FUNCTIONAL SIMULATION: NOT PASSED**"
+            fi
+          } > "$REPORT"
+
+          cat "$REPORT"
+
+      - name: Upload simulation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-DFF-Functional-Simulation
+          path: |
+            ${{ runner.temp }}/N200_ICS55_DFF_FUNCTIONAL_SIMULATION_REPORT.md
+            ${{ runner.temp }}/compile.log
+            ${{ runner.temp }}/simulation.log
+          if-no-files-found: warn
+          retention-days: 30
+          
