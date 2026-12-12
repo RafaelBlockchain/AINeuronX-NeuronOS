@@ -2,8 +2,8 @@ use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 
 use n200_virtual_engine::{
-    N200Operation, N200OperationResult, N200Result, N200RuntimeOrchestrator,
-    N200_RUNTIME_NAME, N200_RUNTIME_VERSION,
+    N200Operation, N200OperationResult, N200Result, N200RuntimeOrchestrator, N200_RUNTIME_NAME,
+    N200_RUNTIME_VERSION,
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -100,8 +100,8 @@ fn parse_command(input: &str) -> Result<Command, String> {
             instance_id: parse_u64(parts[1], "instance ID")?,
         }),
 
-        "help" | "status" | "create" | "instances" | "result" | "exit" | "quit" | "add"
-        | "sub" | "mul" | "mac" | "finish" | "reset" | "remove" => {
+        "help" | "status" | "create" | "instances" | "result" | "exit" | "quit" | "add" | "sub"
+        | "mul" | "mac" | "finish" | "reset" | "remove" => {
             Err("Invalid number of arguments. Use 'help' for command syntax.".into())
         }
 
@@ -129,17 +129,32 @@ fn print_help<W: Write>(output: &mut W) -> io::Result<()> {
     writeln!(output, "status                       Show runtime status")?;
     writeln!(output, "create                       Create an instance")?;
     writeln!(output, "instances                    List instance count")?;
-    writeln!(output, "add <id> <lhs> <rhs>         Submit signed I16 addition")?;
-    writeln!(output, "sub <id> <lhs> <rhs>         Submit signed I16 subtraction")?;
-    writeln!(output, "mul <id> <lhs> <rhs>         Submit signed I16 multiplication")?;
+    writeln!(
+        output,
+        "add <id> <lhs> <rhs>         Submit signed I16 addition"
+    )?;
+    writeln!(
+        output,
+        "sub <id> <lhs> <rhs>         Submit signed I16 subtraction"
+    )?;
+    writeln!(
+        output,
+        "mul <id> <lhs> <rhs>         Submit signed I16 multiplication"
+    )?;
     writeln!(output, "mac <id> <acc> <lhs> <rhs>   Submit signed I16 MAC")?;
-    writeln!(output, "result                       Wait for next task result")?;
+    writeln!(
+        output,
+        "result                       Wait for next task result"
+    )?;
     writeln!(output, "finish <id>                  Finish an instance")?;
     writeln!(output, "reset <id>                   Reset an instance")?;
     writeln!(output, "remove <id>                  Remove an instance")?;
     writeln!(output, "exit                         Shutdown and exit")?;
     writeln!(output)?;
-    writeln!(output, "Instance IDs are valid only during the current runtime session.")?;
+    writeln!(
+        output,
+        "Instance IDs are valid only during the current runtime session."
+    )?;
     writeln!(
         output,
         "Configuration is persisted separately from instance execution state."
@@ -148,10 +163,7 @@ fn print_help<W: Write>(output: &mut W) -> io::Result<()> {
     Ok(())
 }
 
-fn print_status<W: Write>(
-    runtime: &N200RuntimeOrchestrator,
-    output: &mut W,
-) -> io::Result<()> {
+fn print_status<W: Write>(runtime: &N200RuntimeOrchestrator, output: &mut W) -> io::Result<()> {
     let limits = runtime.resources().limits();
 
     writeln!(output)?;
@@ -185,7 +197,11 @@ fn print_status<W: Write>(
     writeln!(output, "----------------------------------------------")?;
     writeln!(output, "Worker threads:       {}", runtime.worker_count())?;
     writeln!(output, "Active instances:     {}", runtime.instance_count())?;
-    writeln!(output, "Pending tasks:        {}", runtime.pending_task_count())?;
+    writeln!(
+        output,
+        "Pending tasks:        {}",
+        runtime.pending_task_count()
+    )?;
     writeln!(output, "==============================================")?;
     writeln!(output)?;
     Ok(())
@@ -255,8 +271,12 @@ fn execute_command<W: Write>(
         }
 
         Command::Instances => {
-            writeln!(output, "Active N200 instances: {}", runtime.instance_count())
-                .map_err(|error| error.to_string())?;
+            writeln!(
+                output,
+                "Active N200 instances: {}",
+                runtime.instance_count()
+            )
+            .map_err(|error| error.to_string())?;
         }
 
         Command::SubmitAdd {
@@ -316,9 +336,7 @@ fn execute_command<W: Write>(
         }
 
         Command::Result => match runtime.wait_next_result() {
-            Some(result) => {
-                print_result(&result, output).map_err(|error| error.to_string())?
-            }
+            Some(result) => print_result(&result, output).map_err(|error| error.to_string())?,
             None => writeln!(output, "No task result is available.")
                 .map_err(|error| error.to_string())?,
         },
@@ -351,8 +369,7 @@ fn execute_command<W: Write>(
             writeln!(output, "Shutting down N200 Virtual Runtime...")
                 .map_err(|error| error.to_string())?;
             runtime.shutdown();
-            writeln!(output, "N200 Virtual Runtime stopped.")
-                .map_err(|error| error.to_string())?;
+            writeln!(output, "N200 Virtual Runtime stopped.").map_err(|error| error.to_string())?;
             return Ok(false);
         }
     }
@@ -518,8 +535,7 @@ mod tests {
         let path = temporary_config_path();
         let mut runtime = N200RuntimeOrchestrator::initialize(&path).unwrap();
 
-        let mut input =
-            io::Cursor::new(b"create\nadd 1 19 23\nresult\nstatus\nexit\n".to_vec());
+        let mut input = io::Cursor::new(b"create\nadd 1 19 23\nresult\nstatus\nexit\n".to_vec());
         let mut output = Vec::new();
 
         run_cli(&mut runtime, &mut input, &mut output).unwrap();
@@ -591,16 +607,12 @@ mod tests {
             .iter()
             .find(|result| result.task_id == mul_task)
             .unwrap();
-
-        assert_eq!(
-            add_result.outcome,
-            Ok(N200OperationResult::ScalarI16(42))
-        );
-        assert_eq!(
-            mul_result.outcome,
-            Ok(N200OperationResult::ScalarI16(42))
-        );
-                assert_eq!(runtime.completed_operations(instance_id).unwrap(), 2);
+        
+        assert_eq!(add_result.outcome, 
+Ok(N200OperationResult::ScalarI16(42)));
+        assert_eq!(mul_result.outcome, 
+Ok(N200OperationResult::ScalarI16(42)));
+        assert_eq!(runtime.completed_operations(instance_id).unwrap(), 2);
 
         runtime.finish_instance(instance_id).unwrap();
         runtime.remove_instance(instance_id).unwrap();
@@ -611,3 +623,12 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+
+
+
+
+
+
+        
+    
