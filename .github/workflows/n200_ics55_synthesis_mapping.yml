@@ -1,0 +1,252 @@
+
+name: N200 ICS55 Synthesis and Technology Mapping
+
+run-name: N200 ICS55 Synthesis and Technology Mapping - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/n200_ics55_synthesis_mapping.yml"
+      - "src/AINeuronX_N200_CORE.SV"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-ics55-synthesis-mapping-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generic-synthesis:
+    name: N200 Generic Synthesis and PDK Mapping Readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      PDK_REPOSITORY: openecos-projects/icsprout55-pdk
+      PDK_TAG: v2-2026.10.28
+      RTL_SOURCE: src/AINeuronX_N200_CORE.SV
+      TOP_MODULE: AINeuronX_N200_CORE
+
+    steps:
+      - name: Checkout N200 repository
+        uses: actions/checkout@v4
+
+      - name: Install synthesis dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git yosys python3
+
+          yosys -V
+          python3 --version
+
+      - name: Clone pinned ICsprout55 PDK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git clone \
+            --depth 1 \
+            --branch "$PDK_TAG" \
+            "https://github.com/$PDK_REPOSITORY.git" \
+            "$RUNNER_TEMP/icsprout55-pdk"
+
+          cd "$RUNNER_TEMP/icsprout55-pdk"
+
+          echo "PDK_TAG=$PDK_TAG"
+          echo "PDK_COMMIT=$(git rev-parse HEAD)"
+
+      - name: Validate RTL and PDK inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -s "$RTL_SOURCE"
+          test -s "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
+          test -s "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/lef/ICsprout55_9TSVT_basic.lef"
+
+          grep -q "module AINeuronX_N200_CORE" "$RTL_SOURCE"
+          grep -q "module DFFQX1_9TSVT" "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell/ICsprout55_SC9T_BASIC_SVT/verilog/ICsprout55_9TSVT_basic.v"
+
+          echo "RTL_SOURCE_STATUS=FOUND"
+          echo "PDK_VERILOG_MODEL_STATUS=FOUND"
+          echo "PDK_LEF_STATUS=FOUND"
+
+          LIBERTY_COUNT=$(find "$RUNNER_TEMP/icsprout55-pdk/IP/STD_cell" -type f \( -name "*.lib" -o -name "*.lib.gz" \) | wc -l)
+
+          echo "PDK_STD_CELL_LIBERTY_COUNT=$LIBERTY_COUNT"
+
+          if [ "$LIBERTY_COUNT" -eq 0 ]; then
+            echo "TECH_MAPPING_STATUS=BLOCKED_NO_STD_CELL_LIBERTY"
+          else
+            echo "TECH_MAPPING_STATUS=LIBERTY_AVAILABLE"
+          fi
+
+      - name: Run generic RTL synthesis
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="$RUNNER_TEMP/n200_generic_netlist.json"
+          LOG="$RUNNER_TEMP/n200_generic_synthesis.log"
+
+          yosys -p "
+            read_verilog -sv $RTL_SOURCE;
+            hierarchy -check -top $TOP_MODULE;
+            synth -top $TOP_MODULE -flatten;
+            check;
+            write_json $OUTPUT;
+            stat;
+          " 2>&1 | tee "$LOG"
+
+          test -s "$OUTPUT"
+
+          echo "GENERIC_SYNTHESIS_STATUS=PASS"
+          echo "GENERIC_NETLIST=$OUTPUT"
+
+      - name: Analyze synthesized netlist
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - "$RUNNER_TEMP/n200_generic_netlist.json" "$RUNNER_TEMP/N200_ICS55_SYNTHESIS_REPORT.md" <<'PY'
+          import json
+          import sys
+          from collections import Counter
+
+          netlist_path = sys.argv[1]
+          report_path = sys.argv[2]
+          top = "AINeuronX_N200_CORE"
+
+          with open(netlist_path, "r", encoding="utf-8") as f:
+              design = json.load(f)
+
+          modules = design.get("modules", {})
+          if top not in modules:
+              raise SystemExit("Top module missing from synthesized netlist")
+
+          module = modules[top]
+          cells = module.get("cells", {})
+          counts = Counter(cell.get("type", "UNKNOWN") for cell in cells.values())
+
+          sequential_prefixes = (
+              "$dff", "$adff", "$sdff", "$dffe", "$sdffe",
+              "$aldff", "$dlatch", "$dlffe"
+          )
+
+          sequential = {
+              cell_type: count
+              for cell_type, count in sorted(counts.items())
+              if cell_type.startswith(sequential_prefixes)
+          }
+
+          total_sequential = sum(sequential.values())
+
+          if not cells:
+              raise SystemExit("Synthesized netlist contains no cells")
+
+          if total_sequential == 0:
+              raise SystemExit("No generic sequential cells detected")
+
+          with open(report_path, "w", encoding="utf-8") as report:
+              report.write("# N200 ICS55 Synthesis Report\n\n")
+              report.write("## Generic synthesis\n\n")
+              report.write("- Top module: `AINeuronX_N200_CORE`\n")
+              report.write(f"- Total generic cells: {sum(counts.values())}\n")
+              report.write(f"- Sequential generic cells: {total_sequential}\n\n")
+
+              report.write("## Generic cell inventory\n\n")
+              report.write("| Cell type | Count |\n")
+              report.write("|---|---:|\n")
+
+              for cell_type, count in sorted(counts.items()):
+                  report.write(f"| `{cell_type}` | {count} |\n")
+
+              report.write("\n## Sequential cell inventory\n\n")
+              report.write("| Cell type | Count |\n")
+              report.write("|---|---:|\n")
+
+              for cell_type, count in sequential.items():
+                  report.write(f"| `{cell_type}` | {count} |\n")
+
+              report.write("\n## Interpretation\n\n")
+              report.write(
+                  "This is a generic Yosys synthesis result. "
+                  "It is not an ICsprout55 technology-mapped netlist.\n"
+              )
+
+          print(f"GENERIC_CELL_COUNT={sum(counts.values())}")
+          print(f"GENERIC_SEQUENTIAL_CELL_COUNT={total_sequential}")
+          print("GENERIC_NETLIST_ANALYSIS=PASS")
+          PY
+
+          cat "$RUNNER_TEMP/N200_ICS55_SYNTHESIS_REPORT.md"
+
+      - name: Generate final synthesis status
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT="$RUNNER_TEMP/N200_ICS55_MAPPING_READINESS.md"
+          PDK_DIR="$RUNNER_TEMP/icsprout55-pdk"
+
+          LIBERTY_COUNT=0
+          if [ -d "$PDK_DIR/IP/STD_cell" ]; then
+            LIBERTY_COUNT=$(find "$PDK_DIR/IP/STD_cell" -type f \( -name "*.lib" -o -name "*.lib.gz" \) | wc -l)
+          fi
+
+          {
+            echo "# N200 ICsprout55 Synthesis and Mapping Readiness"
+            echo
+            echo "## Source"
+            echo
+            echo "- RTL: $RTL_SOURCE"
+            echo "- Top module: $TOP_MODULE"
+            echo "- PDK: $PDK_REPOSITORY"
+            echo "- PDK release: $PDK_TAG"
+
+            if [ -d "$PDK_DIR/.git" ]; then
+              echo "- PDK commit: $(git -C "$PDK_DIR" rev-parse HEAD)"
+            fi
+
+            echo
+            echo "## Technology library inspection"
+            echo
+            echo "- Standard-cell Liberty files: $LIBERTY_COUNT"
+
+            if [ "$LIBERTY_COUNT" -eq 0 ]; then
+              echo "- Technology mapping: BLOCKED"
+              echo "- Reason: no standard-cell Liberty file found in IP/STD_cell."
+            else
+              echo "- Technology mapping: Liberty files detected; compatibility review required."
+            fi
+
+            echo
+            echo "## Signoff limitations"
+            echo
+            echo "- Generic synthesis does not prove ICsprout55 cell mapping."
+            echo "- No timing signoff has been performed."
+            echo "- No physical design or parasitic extraction has been performed."
+            echo "- No silicon validation is claimed."
+            echo "- DFFQX1_9TSVT usage must be established from a real mapped netlist."
+          } > "$REPORT"
+
+          cat "$REPORT"
+
+      - name: Upload synthesis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N200-ICS55-Synthesis-Mapping-Readiness
+          path: |
+            ${{ runner.temp }}/n200_generic_netlist.json
+            ${{ runner.temp }}/n200_generic_synthesis.log
+            ${{ runner.temp }}/N200_ICS55_SYNTHESIS_REPORT.md
+            ${{ runner.temp }}/N200_ICS55_MAPPING_READINESS.md
+          if-no-files-found: warn
+          retention-days: 30
+          
