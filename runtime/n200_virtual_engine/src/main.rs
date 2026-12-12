@@ -607,13 +607,18 @@ mod tests {
             .iter()
             .find(|result| result.task_id == mul_task)
             .unwrap();
+
         assert_eq!(add_result.outcome, Ok(N200OperationResult::ScalarI16(42)));
         assert_eq!(mul_result.outcome, Ok(N200OperationResult::ScalarI16(42)));
+
         assert_eq!(runtime.completed_operations(instance_id).unwrap(), 2);
+
         runtime.finish_instance(instance_id).unwrap();
         runtime.remove_instance(instance_id).unwrap();
         runtime.shutdown();
+
         assert!(runtime.is_shutdown());
+
         std::fs::remove_file(path).unwrap();
     }
 }
