@@ -1,9 +1,8 @@
+
 `timescale 1ns / 1ps
 
 module tb_isa_conformance;
 
-    localparam int NUM_INSTR = 6;
-    logic [31:0] instr_mem [0:NUM_INSTR-1];
     logic [31:0] instr;
 
     wire [3:0]  domain;
@@ -14,6 +13,16 @@ module tb_isa_conformance;
     wire [6:0]  flags;
     wire [11:0] imm;
     wire        illegal_instr;
+
+    logic [3:0] domain_value;
+    logic [5:0] opcode_value;
+
+    logic expected_legal;
+
+    integer domain_index;
+    integer opcode_index;
+    integer legal_count;
+    integer illegal_count;
 
     isa_decoder dut (
         .instr(instr),
@@ -27,34 +36,297 @@ module tb_isa_conformance;
         .illegal_instr(illegal_instr)
     );
 
-    integer i;
+    // ============================================================
+    // Independent architectural legality oracle.
+    // ============================================================
+
+    function automatic logic expected_legal_opcode(
+        input logic [3:0] test_domain,
+        input logic [5:0] test_opcode
+    );
+
+        begin
+
+            expected_legal_opcode = 1'b0;
+
+            case (test_domain)
+
+                4'h0: begin
+                    case (test_opcode)
+                        6'h00,
+                        6'h01,
+                        6'h02,
+                        6'h03:
+                            expected_legal_opcode = 1'b1;
+                        default:
+                            expected_legal_opcode = 1'b0;
+                    endcase
+                end
+
+                4'h1: begin
+                    case (test_opcode)
+                        6'h10,
+                        6'h11,
+                        6'h12,
+                        6'h13,
+                        6'h14,
+                        6'h15:
+                            expected_legal_opcode = 1'b1;
+                        default:
+                            expected_legal_opcode = 1'b0;
+                    endcase
+                end
+
+                4'h2: begin
+                    case (test_opcode)
+                        6'h20,
+                        6'h21,
+                        6'h22,
+                        6'h23,
+                        6'h24:
+                            expected_legal_opcode = 1'b1;
+                        default:
+                            expected_legal_opcode = 1'b0;
+                    endcase
+                end
+
+                4'h3: begin
+                    case (test_opcode)
+                        6'h30,
+                        6'h31,
+                        6'h32,
+                        6'h33,
+                        6'h34:
+                            expected_legal_opcode = 1'b1;
+                        default:
+                            expected_legal_opcode = 1'b0;
+                    endcase
+                end
+
+                4'h4: begin
+                    case (test_opcode)
+                        6'h38,
+                        6'h39,
+                        6'h3A:
+                            expected_legal_opcode = 1'b1;
+                        default:
+                            expected_legal_opcode = 1'b0;
+                    endcase
+                end
+
+                default:
+                    expected_legal_opcode = 1'b0;
+
+            endcase
+
+        end
+
+    endfunction
+
+    // ============================================================
+    // Test execution
+    // ============================================================
+
     initial begin
-        $readmemh("verification/ics55/build/vectors.hex", instr_mem);
-        $display("=== VERIFICACION RTL (isa_decoder.sv) ===");
 
-        for (i = 0; i < NUM_INSTR; i = i + 1) begin
-            instr = instr_mem[i];
-            #13.333; // Avance de 1 ciclo @ 75 MHz
+        instr = 32'b0;
 
-            if (illegal_instr) begin
-                $display("[FAIL] Instruccion %0d marcada como ILEGAL: 0x%08h", i, instr);
+        legal_count = 0;
+        illegal_count = 0;
+
+        $display("==============================================");
+        $display(" AINeuronX N200 ISA v2.0.0");
+        $display(" RTL DECODER LEGALITY CONFORMANCE");
+        $display("==============================================");
+
+        // --------------------------------------------------------
+        // TEST 1:
+        // Exhaustive domain/opcode legality matrix.
+        //
+        // 16 domains x 64 opcodes = 1024 combinations.
+        // --------------------------------------------------------
+
+        $display("[TEST 1] Exhaustive domain/opcode matrix");
+
+        for (domain_index = 0;
+             domain_index < 16;
+             domain_index = domain_index + 1) begin
+
+            for (opcode_index = 0;
+                 opcode_index < 64;
+                 opcode_index = opcode_index + 1) begin
+
+                domain_value = domain_index;
+                opcode_value = opcode_index;
+
+                instr = {
+                    domain_value,
+                    opcode_value,
+                    22'b0
+                };
+
+                #1;
+
+                expected_legal =
+                    expected_legal_opcode(
+                        domain_value,
+                        opcode_value
+                    );
+
+                if (illegal_instr !== !expected_legal) begin
+
+                    $display(
+                        "[FAIL] Domain=0x%01h Opcode=0x%02h ExpectedLegal=%0b ActualIllegal=%0b",
+                        domain_value,
+                        opcode_value,
+                        expected_legal,
+                        illegal_instr
+                    );
+
+                    $fatal(1);
+
+                end
+
+                if (expected_legal) begin
+                    legal_count = legal_count + 1;
+                end
+                else begin
+                    illegal_count = illegal_count + 1;
+                end
+
+            end
+
+        end
+
+        $display(
+            "[PASS] Exhaustive matrix: %0d legal, %0d illegal",
+            legal_count,
+            illegal_count
+        );
+
+        // --------------------------------------------------------
+        // TEST 2:
+        // Reserved domains must always be illegal.
+        // --------------------------------------------------------
+
+        $display("[TEST 2] Reserved domain validation");
+
+        for (domain_index = 5;
+             domain_index < 16;
+             domain_index = domain_index + 1) begin
+
+            domain_value = domain_index;
+            opcode_value = 6'h00;
+
+            instr = {
+                domain_value,
+                opcode_value,
+                22'b0
+            };
+
+            #1;
+
+            if (illegal_instr !== 1'b1) begin
+                $display(
+                    "[FAIL] Reserved domain accepted: 0x%01h",
+                    domain_value
+                );
                 $fatal(1);
             end
 
-            $display("[%0d] RTL Decode -> Dom:0x%01h Op:0x%02h Dst:%0d Src0:%0d Src1:%0d Imm:0x%03h",
-                     i, domain, opcode, dst, src0, src1, imm);
         end
 
-        // Prueba negativa: Inyectar dominio reservado N300 (0x5) para validar deteccion de error
-        instr = 32'h5000_0000;
-        #13.333;
-        if (!illegal_instr) begin
-            $display("[FAIL] El decodificador no detecto instruccion reservada/ilegal!");
-            $fatal(1);
-        end
-        $display("[PASS] Prueba negativa (illegal_instr) superada correctamente.");
-        $display("[CONFORMANT] Compiler, Emulator y RTL decoder coinciden bit a bit.");
+        $display("[PASS] Reserved domains rejected");
+
+        // --------------------------------------------------------
+        // TEST 3:
+        // Cross-domain opcode rejection.
+        // --------------------------------------------------------
+
+        $display("[TEST 3] Cross-domain opcode rejection");
+
+        instr = {4'h0, 6'h12, 22'b0};
+        #1;
+        if (illegal_instr !== 1'b1)
+            $fatal(1, "Vector opcode accepted in scalar domain");
+
+        instr = {4'h1, 6'h01, 22'b0};
+        #1;
+        if (illegal_instr !== 1'b1)
+            $fatal(1, "Scalar opcode accepted in vector domain");
+
+        instr = {4'h3, 6'h35, 22'b0};
+        #1;
+        if (illegal_instr !== 1'b1)
+            $fatal(1, "Unassigned DMA opcode accepted");
+
+        instr = {4'h4, 6'h3B, 22'b0};
+        #1;
+        if (illegal_instr !== 1'b1)
+            $fatal(1, "Unassigned synchronization opcode accepted");
+
+        $display("[PASS] Cross-domain and unassigned opcodes rejected");
+
+        // --------------------------------------------------------
+        // TEST 4:
+        // Verify output field extraction.
+        // --------------------------------------------------------
+
+        $display("[TEST 4] Instruction field extraction");
+
+        instr = {
+            4'h1,
+            6'h12,
+            5'd17,
+            5'd9,
+            5'd7,
+            7'h55
+        };
+
+        #1;
+
+        if (domain !== 4'h1)
+            $fatal(1, "Incorrect domain extraction");
+
+        if (opcode !== 6'h12)
+            $fatal(1, "Incorrect opcode extraction");
+
+        if (dst !== 5'd17)
+            $fatal(1, "Incorrect destination extraction");
+
+        if (src0 !== 5'd9)
+            $fatal(1, "Incorrect source 0 extraction");
+
+        if (src1 !== 5'd7)
+            $fatal(1, "Incorrect source 1 extraction");
+
+        if (flags !== 7'h55)
+            $fatal(1, "Incorrect flags extraction");
+
+        if (imm !== 12'h3D5)
+            $fatal(1, "Incorrect immediate extraction");
+
+        if (illegal_instr !== 1'b0)
+            $fatal(1, "Valid V_ADD instruction marked illegal");
+
+        $display("[PASS] Instruction fields extracted correctly");
+
+        // --------------------------------------------------------
+        // FINAL REPORT
+        // --------------------------------------------------------
+
+        $display("==============================================");
+        $display(" RTL DECODER TESTS PASSED");
+        $display(" Legal combinations:   %0d", legal_count);
+        $display(" Illegal combinations: %0d", illegal_count);
+        $display(" Total combinations:   %0d",
+                 legal_count + illegal_count);
+        $display("==============================================");
+
+        $display("[PASS] N200 RTL decoder legality matrix");
+
         $finish;
+
     end
 
 endmodule
