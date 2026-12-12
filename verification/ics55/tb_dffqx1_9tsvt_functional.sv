@@ -15,6 +15,14 @@ module tb_dffqx1_9tsvt_functional;
         .D(D)
     );
 
+    // Icarus Verilog does not drive the delayed signals generated
+    // by the specify timing-check constructs in this Liberty model.
+    // Drive these internal signals explicitly for functional testing.
+    initial begin
+        force dut.delayed_CK = CK;
+        force dut.delayed_D  = D;
+    end
+
     task check_value;
         input expected;
         input [255:0] test_name;
@@ -40,7 +48,6 @@ module tb_dffqx1_9tsvt_functional;
         D = 1'b0;
         failures = 0;
 
-        // Initialize the model notifier for deterministic functional tests.
         force dut.notifier = 1'b0;
 
         #5;
@@ -79,8 +86,7 @@ module tb_dffqx1_9tsvt_functional;
         CK = 1'b1;
         check_value(1'b1, "Known data restores deterministic output");
 
-        // Inject a notifier transition.
-        // This tests notifier response, not a real timing violation.
+        // This is an explicit notifier test, not a real timing violation.
         force dut.notifier = 1'b0;
         #1;
         force dut.notifier = 1'b1;
