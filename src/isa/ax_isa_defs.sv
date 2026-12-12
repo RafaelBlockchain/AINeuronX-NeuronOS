@@ -1,107 +1,400 @@
-// ============================================================================
-// AINeuronX N200 — ISA Definitions & Instruction Encoding (v1.0.0-FREEZE)
-// File: src/isa/ax_isa_defs.sv
-// Synced 1:1 with RTL/decoder/isa_decoder.sv
-// Copyright (c) 2026 AINeuronX. All rights reserved.
-// ============================================================================
 
 `ifndef AX_ISA_DEFS_SV
 `define AX_ISA_DEFS_SV
 
 package ax_isa_pkg;
 
-  // Instruction Bit-Field Slices (Matches isa_decoder.sv)
-  localparam int INST_WIDTH   = 32;
-  localparam int DOMAIN_MSB   = 31;
-  localparam int DOMAIN_LSB   = 28; // 4 bits
-  localparam int OPCODE_MSB   = 27;
-  localparam int OPCODE_LSB   = 22; // 6 bits
-  localparam int DST_MSB      = 21;
-  localparam int DST_LSB      = 17; // 5 bits (32 regs)
-  localparam int SRC0_MSB     = 16;
-  localparam int SRC0_LSB     = 12; // 5 bits (32 regs)
-  localparam int SRC1_MSB     = 11;
-  localparam int SRC1_LSB     = 7;  // 5 bits (32 regs)
-  localparam int FLAGS_MSB    = 6;
-  localparam int FLAGS_LSB    = 0;  // 7 bits
-  localparam int IMM_MSB      = 11;
-  localparam int IMM_LSB      = 0;  // 12 bits
+  // ============================================================
+  // AINeuronX N200 ISA v2.0.0
+  // Canonical source: Docs/architecture/N200_ISA_SPEC.md
+  // Instruction width: 32 bits
+  // Vector architecture: 32 x 512-bit registers
+  // ============================================================
 
-  // 1. Functional Domains [31:28] (4 bits: 0x0..0x4 legal in N200)
+  // ------------------------------------------------------------
+  // Instruction layout
+  // ------------------------------------------------------------
+
+  localparam int INST_WIDTH = 32;
+
+  localparam int DOMAIN_MSB = 31;
+  localparam int DOMAIN_LSB = 28;
+  localparam int OPCODE_MSB = 27;
+  localparam int OPCODE_LSB = 22;
+
+  localparam int DST_MSB = 21;
+  localparam int DST_LSB = 17;
+  localparam int SRC0_MSB = 16;
+  localparam int SRC0_LSB = 12;
+  localparam int SRC1_MSB = 11;
+  localparam int SRC1_LSB = 7;
+
+  localparam int FLAGS_MSB = 6;
+  localparam int FLAGS_LSB = 0;
+
+  localparam int IMM_MSB = 11;
+  localparam int IMM_LSB = 0;
+
+  localparam int DOMAIN_WIDTH = 4;
+  localparam int OPCODE_WIDTH = 6;
+  localparam int REGISTER_INDEX_WIDTH = 5;
+  localparam int FLAGS_WIDTH = 7;
+  localparam int IMM_WIDTH = 12;
+
+  localparam int OPCODE_FAMILY_MSB = 27;
+  localparam int OPCODE_FAMILY_LSB = 26;
+
+  // ------------------------------------------------------------
+  // Instruction formats
+  // ------------------------------------------------------------
+
+  typedef enum logic [1:0] {
+    FORMAT_R = 2'b00,
+    FORMAT_M = 2'b01,
+    FORMAT_S = 2'b10
+  } ax_instruction_format_e;
+
+  // ------------------------------------------------------------
+  // Architectural domains [31:28]
+  // ------------------------------------------------------------
+
   typedef enum logic [3:0] {
     DOM_SCALAR = 4'h0,
     DOM_VECTOR = 4'h1,
     DOM_TENSOR = 4'h2,
     DOM_DMA    = 4'h3,
-    DOM_SYNC   = 4'h4
-    // 4'h5 .. 4'hF reserved for N300-N900
+    DOM_SYNC   = 4'h4,
+    DOM_RSVD   = 4'hF
   } ax_domain_e;
 
-  // 2. Data Types [1:0] in FLAGS
-  typedef enum logic [1:0] {
-    DTYPE_FP16     = 2'b00,
-    DTYPE_FP8_E4M3 = 2'b01,
-    DTYPE_FP8_E5M2 = 2'b10,
-    DTYPE_INT32    = 2'b11
+  localparam logic [3:0] DOMAIN_RESERVED_MIN = 4'h5;
+  localparam logic [3:0] DOMAIN_RESERVED_MAX = 4'hE;
+
+  // ------------------------------------------------------------
+  // Numeric data types: FLAGS[2:0]
+  // ------------------------------------------------------------
+
+  typedef enum logic [2:0] {
+    DTYPE_INT8  = 3'b000,
+    DTYPE_INT16 = 3'b001,
+    DTYPE_FP8   = 3'b010,
+    DTYPE_FP16  = 3'b011,
+    DTYPE_FP32  = 3'b100
   } ax_dtype_e;
 
-  localparam int FLAG_ACC_EN_BIT = 2;
-  localparam int FLAG_SAT_EN_BIT = 3;
+  localparam logic [2:0] DTYPE_RESERVED_MIN = 3'b101;
+  localparam logic [2:0] DTYPE_RESERVED_MAX = 3'b111;
 
-  // 3. Opcodes [27:22] (6 bits per Domain)
-  typedef enum logic [5:0] {
-    OP_S_NOP   = 6'h00,
-    OP_S_ADD   = 6'h01,
-    OP_S_SUB   = 6'h02,
-    OP_S_MUL   = 6'h03,
-    OP_S_ADDI  = 6'h04,
-    OP_S_LDW   = 6'h05,
-    OP_S_STW   = 6'h06,
-    OP_S_BEQ   = 6'h07,
-    OP_S_BLT   = 6'h08,
-    OP_S_JMP   = 6'h09,
-    OP_S_CSRR  = 6'h0A,
-    OP_S_CSRW  = 6'h0B,
-    OP_S_HALT  = 6'h3F
-  } ax_op_scalar_e;
+  localparam int DTYPE_MSB = 2;
+  localparam int DTYPE_LSB = 0;
+
+  // FLAGS[6:3] are instruction-specific modifiers.
+  // No global modifier semantics are assigned here.
+
+  localparam int FLAGS_MODIFIER_MSB = 6;
+  localparam int FLAGS_MODIFIER_LSB = 3;
+
+  // ------------------------------------------------------------
+  // Scalar register architecture
+  // ------------------------------------------------------------
+
+  localparam int SCALAR_REGISTER_COUNT = 32;
+  localparam int SCALAR_REGISTER_WIDTH = 32;
+
+  localparam logic [4:0] SCALAR_REGISTER_MIN = 5'd0;
+  localparam logic [4:0] SCALAR_REGISTER_MAX = 5'd31;
+
+  // ------------------------------------------------------------
+  // Vector register architecture
+  // ------------------------------------------------------------
+
+  localparam int VECTOR_REGISTER_COUNT = 32;
+  localparam int VECTOR_REGISTER_WIDTH = 512;
+  localparam int VECTOR_REGISTER_BYTES = 64;
+
+  localparam logic [4:0] VECTOR_REGISTER_MIN = 5'd0;
+  localparam logic [4:0] VECTOR_REGISTER_MAX = 5'd31;
+
+  localparam int VECTOR_LANE_CAPACITY_8BIT  = 64;
+  localparam int VECTOR_LANE_CAPACITY_16BIT = 32;
+  localparam int VECTOR_LANE_CAPACITY_32BIT = 16;
+  localparam int VECTOR_LANE_CAPACITY_64BIT = 8;
+
+  // VLEN is architecturally seven bits, range 0 through 64.
+  localparam int VLEN_WIDTH = 7;
+  localparam logic [6:0] VLEN_MIN = 7'd0;
+  localparam logic [6:0] VLEN_MAX = 7'd64;
+
+  // ------------------------------------------------------------
+  // Vector mask architecture
+  // ------------------------------------------------------------
+
+  localparam int MASK_REGISTER_COUNT = 8;
+  localparam int MASK_REGISTER_WIDTH = 64;
+  localparam int MASK_REGISTER_INDEX_WIDTH = 3;
+
+  localparam logic [2:0] MASK_REGISTER_MIN = 3'd0;
+  localparam logic [2:0] MASK_REGISTER_MAX = 3'd7;
+
+  localparam logic MASK_LANE_DISABLED = 1'b0;
+  localparam logic MASK_LANE_ENABLED  = 1'b1;
+
+  // ------------------------------------------------------------
+  // Tensor register architecture
+  // ------------------------------------------------------------
+
+  localparam int TENSOR_REGISTER_COUNT = 32;
+  localparam int TENSOR_REGISTER_INDEX_WIDTH = 5;
+
+  // Descriptor layout is defined by the tensor architecture
+  // specification and is not inferred by this package.
+
+  // ------------------------------------------------------------
+  // DMA register architecture
+  // ------------------------------------------------------------
+
+  localparam int DMA_REGISTER_COUNT = 32;
+  localparam int DMA_REGISTER_WIDTH = 64;
+  localparam int DMA_REGISTER_INDEX_WIDTH = 5;
+
+  // ------------------------------------------------------------
+  // Canonical N200 opcode allocation
+  // Opcode values are the complete six-bit field [27:22].
+  // ------------------------------------------------------------
 
   typedef enum logic [5:0] {
-    OP_V_ADD    = 6'h01,
-    OP_V_SUB    = 6'h02,
-    OP_V_MUL    = 6'h03,
-    OP_V_FMA    = 6'h04,
-    OP_V_RELU   = 6'h05,
-    OP_V_GELU   = 6'h06,
-    OP_V_EXP    = 6'h07,
-    OP_V_RSQRT  = 6'h08,
-    OP_V_REDUCE = 6'h09,
-    OP_V_CVT    = 6'h0A
-  } ax_op_vector_e;
 
-  typedef enum logic [5:0] {
-    OP_T_CFG    = 6'h01,
-    OP_T_LOAD_A = 6'h02,
-    OP_T_LOAD_B = 6'h03,
-    OP_T_GEMM   = 6'h04,
-    OP_T_STORE  = 6'h05,
-    OP_T_ZERO   = 6'h06,
-    OP_T_TRANS  = 6'h07
-  } ax_op_tensor_e;
+    // Scalar domain: 0x00 - 0x0F
+    OP_SC_NOP    = 6'h00,
+    OP_SC_ADD    = 6'h01,
+    OP_SC_SUB    = 6'h02,
+    OP_SC_BRANCH = 6'h03,
 
-  typedef enum logic [5:0] {
-    OP_D_COPY_IN  = 6'h01,
-    OP_D_COPY_OUT = 6'h02,
-    OP_D_PREFETCH = 6'h03,
-    OP_D_FENCE    = 6'h04
-  } ax_op_dma_e;
+    // Vector domain: 0x10 - 0x1F
+    OP_V_LOAD    = 6'h10,
+    OP_V_STORE   = 6'h11,
+    OP_V_ADD     = 6'h12,
+    OP_V_MUL     = 6'h13,
+    OP_V_MAC     = 6'h14,
+    OP_V_REDUCE  = 6'h15,
 
-  typedef enum logic [5:0] {
-    OP_Y_WAIT_T  = 6'h01,
-    OP_Y_WAIT_D  = 6'h02,
-    OP_Y_BARRIER = 6'h03,
-    OP_Y_SIGNAL  = 6'h04
-  } ax_op_sync_e;
+    // Tensor domain: 0x20 - 0x2F
+    OP_T_LOAD    = 6'h20,
+    OP_T_STORE   = 6'h21,
+    OP_T_MATMUL  = 6'h22,
+    OP_T_CONV    = 6'h23,
+    OP_T_ACT     = 6'h24,
+
+    // DMA domain: 0x30 - 0x37
+    OP_DMA_LOAD  = 6'h30,
+    OP_DMA_STORE = 6'h31,
+    OP_DMA_WAIT  = 6'h32,
+    OP_DMA_SEND  = 6'h33,
+    OP_DMA_RECV  = 6'h34,
+
+    // Synchronization domain: 0x38 - 0x3F
+    OP_SYNC      = 6'h38,
+    OP_BARRIER   = 6'h39,
+    OP_SYNC_DMA  = 6'h3A
+
+  } ax_opcode_e;
+
+  // ------------------------------------------------------------
+  // Canonical opcode-domain validation constants
+  // ------------------------------------------------------------
+
+  localparam logic [5:0] SCALAR_OPCODE_MIN = 6'h00;
+  localparam logic [5:0] SCALAR_OPCODE_MAX = 6'h0F;
+
+  localparam logic [5:0] VECTOR_OPCODE_MIN = 6'h10;
+  localparam logic [5:0] VECTOR_OPCODE_MAX = 6'h1F;
+
+  localparam logic [5:0] TENSOR_OPCODE_MIN = 6'h20;
+  localparam logic [5:0] TENSOR_OPCODE_MAX = 6'h2F;
+
+  localparam logic [5:0] DMA_OPCODE_MIN = 6'h30;
+  localparam logic [5:0] DMA_OPCODE_MAX = 6'h37;
+
+  localparam logic [5:0] SYNC_OPCODE_MIN = 6'h38;
+  localparam logic [5:0] SYNC_OPCODE_MAX = 6'h3F;
+
+  // ------------------------------------------------------------
+  // Instruction field extraction helpers
+  // ------------------------------------------------------------
+
+  function automatic logic [3:0] get_domain(
+    input logic [31:0] instruction
+  );
+    get_domain = instruction[31:28];
+  endfunction
+
+  function automatic logic [5:0] get_opcode(
+    input logic [31:0] instruction
+  );
+    get_opcode = instruction[27:22];
+  endfunction
+
+  function automatic logic [4:0] get_dst(
+    input logic [31:0] instruction
+  );
+    get_dst = instruction[21:17];
+  endfunction
+
+  function automatic logic [4:0] get_src0(
+    input logic [31:0] instruction
+  );
+    get_src0 = instruction[16:12];
+  endfunction
+
+  function automatic logic [4:0] get_src1(
+    input logic [31:0] instruction
+  );
+    get_src1 = instruction[11:7];
+  endfunction
+
+  function automatic logic [6:0] get_flags(
+    input logic [31:0] instruction
+  );
+    get_flags = instruction[6:0];
+  endfunction
+
+  function automatic logic [11:0] get_immediate(
+    input logic [31:0] instruction
+  );
+    get_immediate = instruction[11:0];
+  endfunction
+
+  function automatic logic [2:0] get_dtype(
+    input logic [31:0] instruction
+  );
+    get_dtype = instruction[2:0];
+  endfunction
+
+  // ------------------------------------------------------------
+  // Domain and opcode legality
+  // ------------------------------------------------------------
+
+  function automatic logic is_legal_domain(
+    input logic [3:0] domain
+  );
+    case (domain)
+      4'h0,
+      4'h1,
+      4'h2,
+      4'h3,
+      4'h4: is_legal_domain = 1'b1;
+
+      default: is_legal_domain = 1'b0;
+    endcase
+  endfunction
+
+  function automatic logic is_legal_opcode(
+    input logic [3:0] domain,
+    input logic [5:0] opcode
+  );
+    case (domain)
+
+      DOM_SCALAR:
+        case (opcode)
+          OP_SC_NOP,
+          OP_SC_ADD,
+          OP_SC_SUB,
+          OP_SC_BRANCH:
+            is_legal_opcode = 1'b1;
+
+          default:
+            is_legal_opcode = 1'b0;
+        endcase
+
+      DOM_VECTOR:
+        case (opcode)
+          OP_V_LOAD,
+          OP_V_STORE,
+          OP_V_ADD,
+          OP_V_MUL,
+          OP_V_MAC,
+          OP_V_REDUCE:
+            is_legal_opcode = 1'b1;
+
+          default:
+            is_legal_opcode = 1'b0;
+        endcase
+
+      DOM_TENSOR:
+        case (opcode)
+          OP_T_LOAD,
+          OP_T_STORE,
+          OP_T_MATMUL,
+          OP_T_CONV,
+          OP_T_ACT:
+            is_legal_opcode = 1'b1;
+
+          default:
+            is_legal_opcode = 1'b0;
+        endcase
+
+      DOM_DMA:
+        case (opcode)
+          OP_DMA_LOAD,
+          OP_DMA_STORE,
+          OP_DMA_WAIT,
+          OP_DMA_SEND,
+          OP_DMA_RECV:
+            is_legal_opcode = 1'b1;
+
+          default:
+            is_legal_opcode = 1'b0;
+        endcase
+
+      DOM_SYNC:
+        case (opcode)
+          OP_SYNC,
+          OP_BARRIER,
+          OP_SYNC_DMA:
+            is_legal_opcode = 1'b1;
+
+          default:
+            is_legal_opcode = 1'b0;
+        endcase
+
+      default:
+        is_legal_opcode = 1'b0;
+
+    endcase
+  endfunction
+
+  function automatic logic is_legal_dtype(
+    input logic [2:0] dtype
+  );
+    case (dtype)
+      DTYPE_INT8,
+      DTYPE_INT16,
+      DTYPE_FP8,
+      DTYPE_FP16,
+      DTYPE_FP32:
+        is_legal_dtype = 1'b1;
+
+      default:
+        is_legal_dtype = 1'b0;
+    endcase
+  endfunction
+
+  function automatic logic is_legal_instruction_header(
+    input logic [31:0] instruction
+  );
+    logic [3:0] domain;
+    logic [5:0] opcode;
+
+    begin
+      domain = get_domain(instruction);
+      opcode = get_opcode(instruction);
+
+      is_legal_instruction_header =
+        is_legal_domain(domain) &&
+        is_legal_opcode(domain, opcode);
+    end
+  endfunction
 
 endpackage
 
-`endif // AX_ISA_DEFS_SV
+`endif
