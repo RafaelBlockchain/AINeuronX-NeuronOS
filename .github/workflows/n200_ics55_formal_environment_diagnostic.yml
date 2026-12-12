@@ -1,5 +1,5 @@
 name: N200 ICS55 Formal Environment Diagnostic
-   
+         
 run-name: N200 Formal Environment Diagnostic - ${{ github.ref_name }}
 
 on:
