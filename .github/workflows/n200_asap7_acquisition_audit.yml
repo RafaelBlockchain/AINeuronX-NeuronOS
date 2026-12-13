@@ -1,0 +1,80 @@
+
+name: N200-ASAP7 Acquisition Audit
+
+run-name: N200-ASAP7 Acquisition Audit - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "N200-ASAP7/**"
+      - ".github/workflows/n200_asap7_acquisition_audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-asap7-acquisition-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  acquire-and-audit:
+    name: Acquire and Verify ASAP7
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify project isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "N200-ASAP7/pdk/asap7/acquire_and_verify.py"
+          test "$(realpath N200-ASAP7)" = "$(pwd)/N200-ASAP7"
+
+          python - <<'PY'
+          from pathlib import Path
+
+          repo = Path.cwd().resolve()
+          project = (repo / "N200-ASAP7").resolve()
+          script = (project / "pdk/asap7/acquire_and_verify.py").resolve()
+
+          assert project.is_relative_to(repo)
+          assert script.is_relative_to(project)
+          assert script.is_file()
+
+          print(f"Repository: {repo}")
+          print(f"N200-ASAP7 root: {project}")
+          print(f"Audit script: {script}")
+          print("Project isolation pre-check: PASS")
+          PY
+
+      - name: Run ASAP7 acquisition and provenance audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python N200-ASAP7/pdk/asap7/acquire_and_verify.py
+
+      - name: Upload ASAP7 provenance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n200-asap7-provenance-audit-${{ github.run_id }}
+          path: |
+            N200-ASAP7/reports/pdk_provenance/
+            N200-ASAP7/pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json
+          if-no-files-found: warn
+          retention-days: 30
+          
