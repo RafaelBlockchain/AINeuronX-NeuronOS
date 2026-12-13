@@ -1,4 +1,3 @@
-
 `timescale 1ns / 1ps
 
 module tb_isa_conformance;
@@ -651,7 +650,6 @@ module tb_isa_conformance;
             "T_ACT with FP8 subtype bit on FP16"
         );
 
-        
         // --------------------------------------------------------
         // TEST 9:
         // DMA_WAIT positive and negative validation.
@@ -759,22 +757,18 @@ module tb_isa_conformance;
         );
 
         // SC_BRANCH: scope/destination field must be zero.
+        // Format S:
+        // [21:17] scope
+        // [16:12] condition
+        // [11:0]  immediate
 
         expect_legal(
-            {
-                4'h0, 6'h03,
-                5'd0, 5'd1, 5'd0,
-                12'd4
-            },
+            {4'h0, 6'h03, 5'd0, 5'd0, 12'd4},
             "SC_BRANCH with zero scope"
         );
 
         expect_illegal(
-            {
-                4'h0, 6'h03,
-                5'd1, 5'd1, 5'd0,
-                12'd4
-            },
+            {4'h0, 6'h03, 5'd1, 5'd0, 12'd4},
             "SC_BRANCH with nonzero scope"
         );
 
@@ -810,20 +804,12 @@ module tb_isa_conformance;
         );
 
         expect_illegal(
-            {
-                4'h4, 6'h39,
-                5'd0, 5'd1, 5'd0,
-                12'd0
-            },
+            {4'h4, 6'h39, 5'd0, 5'd1, 12'd0},
             "BARRIER with nonzero condition"
         );
 
         expect_illegal(
-            {
-                4'h4, 6'h39,
-                5'd0, 5'd0, 5'd0,
-                12'd1
-            },
+            {4'h4, 6'h39, 5'd0, 5'd0, 12'd1},
             "BARRIER with nonzero immediate"
         );
 
@@ -888,7 +874,7 @@ module tb_isa_conformance;
             $display("RESULT: FAIL");
             $fatal(
                 1,
-                "N200 ISA RTL conformance testbench failed"
+                "N200 ISA conformance testbench failed"
             );
         end
 
