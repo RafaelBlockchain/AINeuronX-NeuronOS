@@ -25,12 +25,14 @@ module tb_isa_conformance;
     integer opcode_index;
     integer legal_count;
     integer illegal_count;
+    integer header_test_count;
     integer structural_test_count;
     integer positive_test_count;
     integer dtype_index;
     integer subtype_index;
     integer activation_index;
     integer arithmetic_opcode_index;
+    integer error_count;
 
     logic [5:0] arithmetic_opcodes [0:5];
     logic [3:0] arithmetic_domains [0:5];
@@ -55,7 +57,6 @@ module tb_isa_conformance;
         input logic [3:0] test_domain,
         input logic [5:0] test_opcode
     );
-
         begin
             expected_legal_opcode = 1'b0;
 
@@ -114,7 +115,6 @@ module tb_isa_conformance;
 
             endcase
         end
-
     endfunction
 
     // ============================================================
@@ -130,6 +130,7 @@ module tb_isa_conformance;
             #1;
 
             if (illegal_instr !== 1'b1) begin
+                error_count = error_count + 1;
                 $display(
                     "[FAIL] Accepted illegal instruction: %s",
                     test_name
@@ -161,6 +162,7 @@ module tb_isa_conformance;
             #1;
 
             if (illegal_instr !== 1'b0) begin
+                error_count = error_count + 1;
                 $display(
                     "[FAIL] Rejected legal instruction: %s",
                     test_name
@@ -195,15 +197,17 @@ module tb_isa_conformance;
 
         legal_count = 0;
         illegal_count = 0;
+        header_test_count = 0;
         structural_test_count = 0;
         positive_test_count = 0;
+        error_count = 0;
 
-        arithmetic_opcodes[0] = 6'h12; // V_ADD
-        arithmetic_opcodes[1] = 6'h13; // V_MUL
-        arithmetic_opcodes[2] = 6'h14; // V_MAC
-        arithmetic_opcodes[3] = 6'h15; // V_REDUCE
-        arithmetic_opcodes[4] = 6'h22; // T_MATMUL
-        arithmetic_opcodes[5] = 6'h23; // T_CONV
+        arithmetic_opcodes[0] = 6'h12;
+        arithmetic_opcodes[1] = 6'h13;
+        arithmetic_opcodes[2] = 6'h14;
+        arithmetic_opcodes[3] = 6'h15;
+        arithmetic_opcodes[4] = 6'h22;
+        arithmetic_opcodes[5] = 6'h23;
 
         arithmetic_domains[0] = 4'h1;
         arithmetic_domains[1] = 4'h1;
@@ -221,7 +225,7 @@ module tb_isa_conformance;
         // TEST 1:
         // Exhaustive domain/opcode legality matrix.
         // 16 domains x 64 opcodes = 1024 combinations.
-        // Payload is zero to isolate header legality.
+        // Zero payload isolates header legality.
         // --------------------------------------------------------
 
         $display("[TEST 1] Exhaustive domain/opcode matrix");
@@ -251,6 +255,7 @@ module tb_isa_conformance;
                 );
 
                 if (illegal_instr !== !expected_legal) begin
+                    error_count = error_count + 1;
 
                     $display(
                         "[FAIL] Domain=0x%01h Opcode=0x%02h ExpectedLegal=%0b ActualIllegal=%0b",
@@ -261,8 +266,9 @@ module tb_isa_conformance;
                     );
 
                     $fatal(1);
-
                 end
+
+                header_test_count = header_test_count + 1;
 
                 if (expected_legal)
                     legal_count = legal_count + 1;
@@ -301,11 +307,12 @@ module tb_isa_conformance;
             #1;
 
             if (illegal_instr !== 1'b1) begin
-                $display(
-                    "[FAIL] Reserved domain accepted: 0x%01h",
+                error_count = error_count + 1;
+                $fatal(
+                    1,
+                    "Reserved domain accepted: 0x%01h",
                     domain_value
                 );
-                $fatal(1);
             end
 
         end
@@ -319,25 +326,25 @@ module tb_isa_conformance;
 
         $display("[TEST 3] Cross-domain opcode rejection");
 
-        instr = {4'h0, 6'h12, 22'b0};
-        #1;
-        if (illegal_instr !== 1'b1)
-            $fatal(1, "Vector opcode accepted in scalar domain");
+        expect_illegal(
+            {4'h0, 6'h12, 22'b0},
+            "Vector opcode in scalar domain"
+        );
 
-        instr = {4'h1, 6'h01, 22'b0};
-        #1;
-        if (illegal_instr !== 1'b1)
-            $fatal(1, "Scalar opcode accepted in vector domain");
+        expect_illegal(
+            {4'h1, 6'h01, 22'b0},
+            "Scalar opcode in vector domain"
+        );
 
-        instr = {4'h3, 6'h35, 22'b0};
-        #1;
-        if (illegal_instr !== 1'b1)
-            $fatal(1, "Unassigned DMA opcode accepted");
+        expect_illegal(
+            {4'h3, 6'h35, 22'b0},
+            "Unassigned DMA opcode"
+        );
 
-        instr = {4'h4, 6'h3B, 22'b0};
-        #1;
-        if (illegal_instr !== 1'b1)
-            $fatal(1, "Unassigned synchronization opcode accepted");
+        expect_illegal(
+            {4'h4, 6'h3B, 22'b0},
+            "Unassigned synchronization opcode"
+        );
 
         $display("[PASS] Cross-domain and unassigned opcodes rejected");
 
@@ -389,18 +396,17 @@ module tb_isa_conformance;
         // TEST 5:
         // Positive arithmetic and tensor dtype validation.
         //
-        // Valid DTypes:
         // INT8  = 000
         // INT16 = 001
         // FP8   = 010
         // FP16  = 011
         // FP32  = 100
         //
-        // FP8 subtype bit:
+        // FP8 subtype:
         // 0 = E4M3FN
         // 1 = E5M2
         //
-        // All arithmetic modifiers [6:4] must be zero.
+        // Arithmetic modifiers [6:4] must be zero.
         // --------------------------------------------------------
 
         $display("[TEST 5] Positive arithmetic/tensor dtype validation");
@@ -421,7 +427,7 @@ module tb_isa_conformance;
 
                     if ((dtype_index != 2) &&
                         (subtype_index != 0)) begin
-                        // Non-FP8 types do not use subtype bit.
+                        // Non-FP8 types cannot use subtype bit.
                     end
                     else begin
 
@@ -471,8 +477,8 @@ module tb_isa_conformance;
 
         // --------------------------------------------------------
         // TEST 6:
-        // Reject invalid dtype, non-FP8 subtype use,
-        // and nonzero modifiers for arithmetic/tensor operations.
+        // Invalid dtype, non-FP8 subtype use, modifiers,
+        // and V_REDUCE source constraint.
         // --------------------------------------------------------
 
         $display("[TEST 6] Negative arithmetic/tensor flag validation");
@@ -561,7 +567,7 @@ module tb_isa_conformance;
 
                 if ((dtype_index != 2) &&
                     (subtype_index != 0)) begin
-                    // Non-FP8 types do not use subtype bit.
+                    // Non-FP8 types cannot use subtype bit.
                 end
                 else begin
 
@@ -645,77 +651,214 @@ module tb_isa_conformance;
             "T_ACT with FP8 subtype bit on FP16"
         );
 
+        
         // --------------------------------------------------------
         // TEST 9:
         // DMA_WAIT positive and negative validation.
         //
-        // DMA_WAIT requires:
-        //   base = 0
-        //   immediate = 0
+        // Format M:
+        // [21:17] descriptor register
+        // [16:12] base
+        // [11:0]  immediate
+        //
+        // DMA_WAIT requires base=0 and immediate=0.
         // --------------------------------------------------------
-        instr = '0;
-        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
-        instr[25:21] = 5'd0;
-        instr[20:16] = 5'd0;
-        instr[15:12] = 4'd0;
-        instr[11:0]  = 12'd0;
-        expect_legal(instr, "DMA_WAIT with zero base and immediate");
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
-        instr[25:21] = 5'd1;
-        expect_illegal(instr, "DMA_WAIT with nonzero base");
+        $display("[TEST 9] DMA_WAIT structural validation");
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
-        instr[11:0] = 12'd1;
-        expect_illegal(instr, "DMA_WAIT with nonzero immediate");
+        expect_legal(
+            {
+                4'h3,
+                6'h32,
+                5'd1,
+                5'd0,
+                12'd0
+            },
+            "DMA_WAIT with zero base and immediate"
+        );
+
+        expect_illegal(
+            {
+                4'h3,
+                6'h32,
+                5'd1,
+                5'd1,
+                12'd0
+            },
+            "DMA_WAIT with nonzero base"
+        );
+
+        expect_illegal(
+            {
+                4'h3,
+                6'h32,
+                5'd1,
+                5'd0,
+                12'd1
+            },
+            "DMA_WAIT with nonzero immediate"
+        );
 
         // --------------------------------------------------------
         // TEST 10:
         // Scalar and synchronization structural constraints.
         // --------------------------------------------------------
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SCALAR, OP_SC_NOP};
-        expect_legal(instr, "SC_NOP with zero payload");
+        $display("[TEST 10] Scalar and synchronization validation");
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SCALAR, OP_SC_NOP};
-        instr[25:21] = 5'd1;
-        expect_illegal(instr, "SC_NOP with nonzero destination");
+        // SC_NOP: all payload bits must be zero.
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SCALAR, OP_SC_ADD};
-        instr[15:12] = 4'd0;
-        expect_legal(instr, "SC_ADD with zero flags");
+        expect_legal(
+            {4'h0, 6'h00, 22'b0},
+            "SC_NOP with zero payload"
+        );
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SCALAR, OP_SC_ADD};
-        instr[15:12] = 4'd1;
-        expect_illegal(instr, "SC_ADD with nonzero flags");
+        expect_illegal(
+            {4'h0, 6'h00, 5'd1, 17'b0},
+            "SC_NOP with nonzero destination"
+        );
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SYNC, OP_SYNC};
-        expect_legal(instr, "SYNC with zero payload");
+        // SC_ADD: flags must be zero.
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SYNC, OP_SYNC_DMA};
-        expect_legal(instr, "SYNC_DMA with zero payload");
+        expect_legal(
+            {
+                4'h0, 6'h01,
+                5'd1, 5'd2, 5'd3,
+                7'b0
+            },
+            "SC_ADD with zero flags"
+        );
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
-        expect_legal(instr, "BARRIER with zero payload");
+        expect_illegal(
+            {
+                4'h0, 6'h01,
+                5'd1, 5'd2, 5'd3,
+                7'b0000001
+            },
+            "SC_ADD with nonzero flags"
+        );
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
-        instr[15:12] = 4'd1;
-        expect_illegal(instr, "BARRIER with nonzero condition");
+        // SC_SUB: flags must be zero.
 
-        instr = '0;
-        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
-        instr[11:0] = 12'd1;
-        expect_illegal(instr, "BARRIER with nonzero immediate");
+        expect_legal(
+            {
+                4'h0, 6'h02,
+                5'd1, 5'd2, 5'd3,
+                7'b0
+            },
+            "SC_SUB with zero flags"
+        );
+
+        expect_illegal(
+            {
+                4'h0, 6'h02,
+                5'd1, 5'd2, 5'd3,
+                7'b0000001
+            },
+            "SC_SUB with nonzero flags"
+        );
+
+        // SC_BRANCH: scope/destination field must be zero.
+
+        expect_legal(
+            {
+                4'h0, 6'h03,
+                5'd0, 5'd1, 5'd0,
+                12'd4
+            },
+            "SC_BRANCH with zero scope"
+        );
+
+        expect_illegal(
+            {
+                4'h0, 6'h03,
+                5'd1, 5'd1, 5'd0,
+                12'd4
+            },
+            "SC_BRANCH with nonzero scope"
+        );
+
+        // SYNC and SYNC_DMA: all payload bits must be zero.
+
+        expect_legal(
+            {4'h4, 6'h38, 22'b0},
+            "SYNC with zero payload"
+        );
+
+        expect_illegal(
+            {4'h4, 6'h38, 5'd1, 17'b0},
+            "SYNC with nonzero payload"
+        );
+
+        expect_legal(
+            {4'h4, 6'h3A, 22'b0},
+            "SYNC_DMA with zero payload"
+        );
+
+        expect_illegal(
+            {4'h4, 6'h3A, 5'd1, 17'b0},
+            "SYNC_DMA with nonzero payload"
+        );
+
+        // BARRIER:
+        // Scope is not assigned an enumerated value here.
+        // Condition and immediate must be zero.
+
+        expect_legal(
+            {4'h4, 6'h39, 22'b0},
+            "BARRIER with zero condition and immediate"
+        );
+
+        expect_illegal(
+            {
+                4'h4, 6'h39,
+                5'd0, 5'd1, 5'd0,
+                12'd0
+            },
+            "BARRIER with nonzero condition"
+        );
+
+        expect_illegal(
+            {
+                4'h4, 6'h39,
+                5'd0, 5'd0, 5'd0,
+                12'd1
+            },
+            "BARRIER with nonzero immediate"
+        );
+
+        // --------------------------------------------------------
+        // FINAL MATRIX ACCOUNTING
+        // --------------------------------------------------------
+
+        $display("[TEST FINAL] Matrix accounting");
+
+        if (header_test_count != 1024) begin
+            error_count = error_count + 1;
+            $fatal(
+                1,
+                "Incorrect header matrix count: %0d",
+                header_test_count
+            );
+        end
+
+        if (legal_count != 23) begin
+            error_count = error_count + 1;
+            $fatal(
+                1,
+                "Incorrect legal header count: %0d",
+                legal_count
+            );
+        end
+
+        if (illegal_count != 1001) begin
+            error_count = error_count + 1;
+            $fatal(
+                1,
+                "Incorrect illegal header count: %0d",
+                illegal_count
+            );
+        end
 
         // --------------------------------------------------------
         // FINAL REPORT
@@ -723,21 +866,32 @@ module tb_isa_conformance;
 
         $display("");
         $display("================================================");
-        $display("N200 ISA RTL STRUCTURAL CONFORMANCE SUMMARY");
+        $display("AINeuronX N200 ISA v2.0.0");
+        $display("RTL STRUCTURAL CONFORMANCE SUMMARY");
         $display("================================================");
-        $display("Positive tests: %0d", positive_test_count);
-        $display("Structural rejection tests: %0d", structural_test_count);
-        $display("Header matrix checks: %0d", header_test_count);
-        $display("Total errors: %0d", error_count);
+
+        $display("Header matrix checks:       %0d", header_test_count);
+        $display("Legal headers:              %0d", legal_count);
+        $display("Illegal headers:            %0d", illegal_count);
+        $display("Positive structural tests:  %0d", positive_test_count);
+        $display("Rejected structural tests:  %0d", structural_test_count);
+        $display("Total errors:               %0d", error_count);
+
         $display("================================================");
 
         if (error_count == 0) begin
             $display("RESULT: PASS");
+            $display("N200 ISA RTL structural decoder checks passed.");
             $finish;
-        end else begin
-            $display("RESULT: FAIL");
-            $fatal(1, "N200 ISA RTL conformance testbench failed");
         end
+        else begin
+            $display("RESULT: FAIL");
+            $fatal(
+                1,
+                "N200 ISA RTL conformance testbench failed"
+            );
+        end
+
     end
 
 endmodule
