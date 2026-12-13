@@ -9,6 +9,9 @@ package ax_isa_pkg;
   // Canonical source: Docs/architecture/N200_ISA_SPEC.md
   // Instruction width: 32 bits
   // Vector architecture: 32 x 512-bit registers
+  //
+  // This package defines architectural encodings and structural
+  // legality. It does not claim that execution units are implemented.
   // ============================================================
 
   // ------------------------------------------------------------
@@ -22,8 +25,8 @@ package ax_isa_pkg;
   localparam int OPCODE_MSB = 27;
   localparam int OPCODE_LSB = 22;
 
-  localparam int DST_MSB = 21;
-  localparam int DST_LSB = 17;
+  localparam int DST_MSB  = 21;
+  localparam int DST_LSB  = 17;
   localparam int SRC0_MSB = 16;
   localparam int SRC0_LSB = 12;
   localparam int SRC1_MSB = 11;
@@ -49,9 +52,10 @@ package ax_isa_pkg;
   // ------------------------------------------------------------
 
   typedef enum logic [1:0] {
-    FORMAT_R = 2'b00,
-    FORMAT_M = 2'b01,
-    FORMAT_S = 2'b10
+    FORMAT_R       = 2'b00,
+    FORMAT_M       = 2'b01,
+    FORMAT_S       = 2'b10,
+    FORMAT_INVALID = 2'b11
   } ax_instruction_format_e;
 
   // ------------------------------------------------------------
@@ -89,7 +93,7 @@ package ax_isa_pkg;
   localparam int DTYPE_LSB = 0;
 
   // FLAGS[6:3] are instruction-specific modifiers.
-  // No global modifier semantics are assigned here.
+  // No global modifier semantics are assigned by this package.
 
   localparam int FLAGS_MODIFIER_MSB = 6;
   localparam int FLAGS_MODIFIER_LSB = 3;
@@ -121,6 +125,8 @@ package ax_isa_pkg;
   localparam int VECTOR_LANE_CAPACITY_64BIT = 8;
 
   // VLEN is architecturally seven bits, range 0 through 64.
+  // No dedicated VLEN instruction encoding is allocated in v2.0.0.
+
   localparam int VLEN_WIDTH = 7;
   localparam logic [6:0] VLEN_MIN = 7'd0;
   localparam logic [6:0] VLEN_MAX = 7'd64;
@@ -139,6 +145,9 @@ package ax_isa_pkg;
   localparam logic MASK_LANE_DISABLED = 1'b0;
   localparam logic MASK_LANE_ENABLED  = 1'b1;
 
+  // No dedicated mask-control instruction encoding is allocated
+  // in N200 ISA v2.0.0.
+
   // ------------------------------------------------------------
   // Tensor register architecture
   // ------------------------------------------------------------
@@ -146,6 +155,7 @@ package ax_isa_pkg;
   localparam int TENSOR_REGISTER_COUNT = 32;
   localparam int TENSOR_REGISTER_INDEX_WIDTH = 5;
 
+  // Tensor registers contain architectural descriptors.
   // Descriptor layout is defined by the tensor architecture
   // specification and is not inferred by this package.
 
@@ -193,6 +203,7 @@ package ax_isa_pkg;
     OP_DMA_RECV  = 6'h34,
 
     // Synchronization domain: 0x38 - 0x3F
+    // SEND and RECV are not Sync-domain instructions.
     OP_SYNC      = 6'h38,
     OP_BARRIER   = 6'h39,
     OP_SYNC_DMA  = 6'h3A
@@ -271,97 +282,111 @@ package ax_isa_pkg;
   endfunction
 
   // ------------------------------------------------------------
-  // Domain and opcode legality
+  // Domain legality
   // ------------------------------------------------------------
 
   function automatic logic is_legal_domain(
     input logic [3:0] domain
   );
     case (domain)
-      4'h0,
-      4'h1,
-      4'h2,
-      4'h3,
-      4'h4: is_legal_domain = 1'b1;
+      DOM_SCALAR,
+      DOM_VECTOR,
+      DOM_TENSOR,
+      DOM_DMA,
+      DOM_SYNC:
+        is_legal_domain = 1'b1;
 
-      default: is_legal_domain = 1'b0;
+      default:
+        is_legal_domain = 1'b0;
     endcase
   endfunction
+
+  // ------------------------------------------------------------
+  // Opcode legality by architectural domain
+  // ------------------------------------------------------------
 
   function automatic logic is_legal_opcode(
     input logic [3:0] domain,
     input logic [5:0] opcode
   );
-    case (domain)
+    begin
+      is_legal_opcode = 1'b0;
 
-      DOM_SCALAR:
-        case (opcode)
-          OP_SC_NOP,
-          OP_SC_ADD,
-          OP_SC_SUB,
-          OP_SC_BRANCH:
-            is_legal_opcode = 1'b1;
+      case (domain)
 
-          default:
-            is_legal_opcode = 1'b0;
-        endcase
+        DOM_SCALAR:
+          case (opcode)
+            OP_SC_NOP,
+            OP_SC_ADD,
+            OP_SC_SUB,
+            OP_SC_BRANCH:
+              is_legal_opcode = 1'b1;
 
-      DOM_VECTOR:
-        case (opcode)
-          OP_V_LOAD,
-          OP_V_STORE,
-          OP_V_ADD,
-          OP_V_MUL,
-          OP_V_MAC,
-          OP_V_REDUCE:
-            is_legal_opcode = 1'b1;
+            default:
+              is_legal_opcode = 1'b0;
+          endcase
 
-          default:
-            is_legal_opcode = 1'b0;
-        endcase
+        DOM_VECTOR:
+          case (opcode)
+            OP_V_LOAD,
+            OP_V_STORE,
+            OP_V_ADD,
+            OP_V_MUL,
+            OP_V_MAC,
+            OP_V_REDUCE:
+              is_legal_opcode = 1'b1;
 
-      DOM_TENSOR:
-        case (opcode)
-          OP_T_LOAD,
-          OP_T_STORE,
-          OP_T_MATMUL,
-          OP_T_CONV,
-          OP_T_ACT:
-            is_legal_opcode = 1'b1;
+            default:
+              is_legal_opcode = 1'b0;
+          endcase
 
-          default:
-            is_legal_opcode = 1'b0;
-        endcase
+        DOM_TENSOR:
+          case (opcode)
+            OP_T_LOAD,
+            OP_T_STORE,
+            OP_T_MATMUL,
+            OP_T_CONV,
+            OP_T_ACT:
+              is_legal_opcode = 1'b1;
 
-      DOM_DMA:
-        case (opcode)
-          OP_DMA_LOAD,
-          OP_DMA_STORE,
-          OP_DMA_WAIT,
-          OP_DMA_SEND,
-          OP_DMA_RECV:
-            is_legal_opcode = 1'b1;
+            default:
+              is_legal_opcode = 1'b0;
+          endcase
 
-          default:
-            is_legal_opcode = 1'b0;
-        endcase
+        DOM_DMA:
+          case (opcode)
+            OP_DMA_LOAD,
+            OP_DMA_STORE,
+            OP_DMA_WAIT,
+            OP_DMA_SEND,
+            OP_DMA_RECV:
+              is_legal_opcode = 1'b1;
 
-      DOM_SYNC:
-        case (opcode)
-          OP_SYNC,
-          OP_BARRIER,
-          OP_SYNC_DMA:
-            is_legal_opcode = 1'b1;
+            default:
+              is_legal_opcode = 1'b0;
+          endcase
 
-          default:
-            is_legal_opcode = 1'b0;
-        endcase
+        DOM_SYNC:
+          case (opcode)
+            OP_SYNC,
+            OP_BARRIER,
+            OP_SYNC_DMA:
+              is_legal_opcode = 1'b1;
 
-      default:
-        is_legal_opcode = 1'b0;
+            default:
+              is_legal_opcode = 1'b0;
+          endcase
 
-    endcase
+        default:
+          is_legal_opcode = 1'b0;
+
+      endcase
+    end
   endfunction
+
+  // ------------------------------------------------------------
+  // Data type legality
+  // ------------------------------------------------------------
 
   function automatic logic is_legal_dtype(
     input logic [2:0] dtype
@@ -379,6 +404,102 @@ package ax_isa_pkg;
     endcase
   endfunction
 
+  // ------------------------------------------------------------
+  // Opcode-to-format mapping
+  // ------------------------------------------------------------
+
+  function automatic ax_instruction_format_e get_instruction_format(
+    input logic [3:0] domain,
+    input logic [5:0] opcode
+  );
+    begin
+      get_instruction_format = FORMAT_INVALID;
+
+      case (domain)
+
+        DOM_SCALAR:
+          case (opcode)
+            OP_SC_NOP,
+            OP_SC_ADD,
+            OP_SC_SUB:
+              get_instruction_format = FORMAT_R;
+
+            OP_SC_BRANCH:
+              get_instruction_format = FORMAT_S;
+
+            default:
+              get_instruction_format = FORMAT_INVALID;
+          endcase
+
+        DOM_VECTOR:
+          case (opcode)
+            OP_V_LOAD,
+            OP_V_STORE:
+              get_instruction_format = FORMAT_M;
+
+            OP_V_ADD,
+            OP_V_MUL,
+            OP_V_MAC,
+            OP_V_REDUCE:
+              get_instruction_format = FORMAT_R;
+
+            default:
+              get_instruction_format = FORMAT_INVALID;
+          endcase
+
+        DOM_TENSOR:
+          case (opcode)
+            OP_T_LOAD,
+            OP_T_STORE:
+              get_instruction_format = FORMAT_M;
+
+            OP_T_MATMUL,
+            OP_T_CONV,
+            OP_T_ACT:
+              get_instruction_format = FORMAT_R;
+
+            default:
+              get_instruction_format = FORMAT_INVALID;
+          endcase
+
+        DOM_DMA:
+          case (opcode)
+            OP_DMA_LOAD,
+            OP_DMA_STORE,
+            OP_DMA_WAIT,
+            OP_DMA_SEND,
+            OP_DMA_RECV:
+              get_instruction_format = FORMAT_M;
+
+            default:
+              get_instruction_format = FORMAT_INVALID;
+          endcase
+
+        DOM_SYNC:
+          case (opcode)
+            OP_SYNC,
+            OP_BARRIER,
+            OP_SYNC_DMA:
+              get_instruction_format = FORMAT_S;
+
+            default:
+              get_instruction_format = FORMAT_INVALID;
+          endcase
+
+        default:
+          get_instruction_format = FORMAT_INVALID;
+
+      endcase
+    end
+  endfunction
+
+  // ------------------------------------------------------------
+  // Instruction header legality
+  //
+  // Checks only the universal domain/opcode header.
+  // Retained as a separate function for decoder compatibility.
+  // ------------------------------------------------------------
+
   function automatic logic is_legal_instruction_header(
     input logic [31:0] instruction
   );
@@ -392,6 +513,224 @@ package ax_isa_pkg;
       is_legal_instruction_header =
         is_legal_domain(domain) &&
         is_legal_opcode(domain, opcode);
+    end
+  endfunction
+
+  // ------------------------------------------------------------
+  // Full structural instruction validation
+  //
+  // Checks:
+  //   - Legal domain and opcode.
+  //   - Correct R/M/S format for the opcode.
+  //   - Reserved and unused payload fields are zero.
+  //   - Data type encodings are valid where required.
+  //
+  // This function does not validate runtime state, VLEN,
+  // mask state, Tensor descriptors, DMA descriptors, or
+  // instruction-specific modifier semantics not yet defined.
+  // ------------------------------------------------------------
+
+  function automatic logic is_legal_instruction(
+    input logic [31:0] instruction
+  );
+    logic [3:0] domain;
+    logic [5:0] opcode;
+    logic [4:0] dst;
+    logic [4:0] src0;
+    logic [4:0] src1;
+    logic [6:0] flags;
+    logic [11:0] immediate;
+    ax_instruction_format_e format;
+
+    begin
+      domain     = get_domain(instruction);
+      opcode     = get_opcode(instruction);
+      dst        = get_dst(instruction);
+      src0       = get_src0(instruction);
+      src1       = get_src1(instruction);
+      flags      = get_flags(instruction);
+      immediate  = get_immediate(instruction);
+      format     = get_instruction_format(domain, opcode);
+
+      is_legal_instruction = 1'b0;
+
+      if (!is_legal_instruction_header(instruction)) begin
+        is_legal_instruction = 1'b0;
+      end
+      else begin
+        case (format)
+
+          // ----------------------------------------------------
+          // Format R
+          // [21:17] dst
+          // [16:12] src0
+          // [11:7]  src1
+          // [6:0]   flags
+          // ----------------------------------------------------
+
+          FORMAT_R:
+            case (domain)
+
+              DOM_SCALAR:
+                case (opcode)
+
+                  OP_SC_NOP:
+                    is_legal_instruction =
+                      (instruction[21:0] == 22'b0);
+
+                  OP_SC_ADD,
+                  OP_SC_SUB:
+                    is_legal_instruction =
+                      (flags == 7'b0);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+
+                endcase
+
+              DOM_VECTOR:
+                case (opcode)
+
+                  OP_V_ADD,
+                  OP_V_MUL,
+                  OP_V_MAC:
+                    is_legal_instruction =
+                      is_legal_dtype(flags[2:0]);
+
+                  OP_V_REDUCE:
+                    is_legal_instruction =
+                      (src1 == 5'b0) &&
+                      is_legal_dtype(flags[2:0]);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+
+                endcase
+
+              DOM_TENSOR:
+                case (opcode)
+
+                  OP_T_MATMUL,
+                  OP_T_CONV:
+                    is_legal_instruction =
+                      is_legal_dtype(flags[2:0]);
+
+                  OP_T_ACT:
+                    is_legal_instruction =
+                      (src1 == 5'b0) &&
+                      is_legal_dtype(flags[2:0]);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+
+                endcase
+
+              default:
+                is_legal_instruction = 1'b0;
+
+            endcase
+
+          // ----------------------------------------------------
+          // Format M
+          // [21:17] register
+          // [16:12] base
+          // [11:0]  immediate
+          // ----------------------------------------------------
+
+          FORMAT_M:
+            case (domain)
+
+              DOM_VECTOR:
+                case (opcode)
+                  OP_V_LOAD,
+                  OP_V_STORE:
+                    is_legal_instruction = 1'b1;
+
+                  default:
+                    is_legal_instruction = 1'b0;
+                endcase
+
+              DOM_TENSOR:
+                case (opcode)
+                  OP_T_LOAD,
+                  OP_T_STORE:
+                    is_legal_instruction = 1'b1;
+
+                  default:
+                    is_legal_instruction = 1'b0;
+                endcase
+
+              DOM_DMA:
+                case (opcode)
+
+                  OP_DMA_LOAD,
+                  OP_DMA_STORE,
+                  OP_DMA_SEND,
+                  OP_DMA_RECV:
+                    is_legal_instruction = 1'b1;
+
+                  OP_DMA_WAIT:
+                    is_legal_instruction =
+                      (src0 == 5'b0);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+
+                endcase
+
+              default:
+                is_legal_instruction = 1'b0;
+
+            endcase
+
+          // ----------------------------------------------------
+          // Format S
+          // [21:17] scope
+          // [16:12] condition
+          // [11:0]  immediate / offset
+          // ----------------------------------------------------
+
+          FORMAT_S:
+            case (domain)
+
+              DOM_SCALAR:
+                case (opcode)
+                  OP_SC_BRANCH:
+                    is_legal_instruction =
+                      (dst == 5'b0);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+                endcase
+
+              DOM_SYNC:
+                case (opcode)
+
+                  OP_SYNC,
+                  OP_SYNC_DMA:
+                    is_legal_instruction =
+                      (instruction[21:0] == 22'b0);
+
+                  OP_BARRIER:
+                    is_legal_instruction =
+                      (src0 == 5'b0) &&
+                      (immediate == 12'b0);
+
+                  default:
+                    is_legal_instruction = 1'b0;
+
+                endcase
+
+              default:
+                is_legal_instruction = 1'b0;
+
+            endcase
+
+          default:
+            is_legal_instruction = 1'b0;
+
+        endcase
+      end
     end
   endfunction
 
