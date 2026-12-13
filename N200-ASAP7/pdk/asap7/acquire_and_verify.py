@@ -349,8 +349,11 @@ def verify_submodules() -> dict[str, Any]:
         check=True,
     )
 
+    # Preserve the leading status character:
+    # " " = initialized, "-" = uninitialized,
+    # "+" = checkout mismatch, "U" = merge conflict.
     lines = [
-        line.strip()
+        line.rstrip()
         for line in result.stdout.splitlines()
         if line.strip()
     ]
@@ -400,7 +403,7 @@ def verify_submodules() -> dict[str, Any]:
         "entries": entries,
         "report": str(SUBMODULE_STATUS_PATH.relative_to(PROJECT_ROOT)),
     }
-
+  
 
 def is_technology_payload(path: Path) -> bool:
     lower_name = path.name.lower()
