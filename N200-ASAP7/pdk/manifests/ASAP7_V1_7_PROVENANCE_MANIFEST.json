@@ -1,0 +1,205 @@
+
+{
+  "manifest_id": "AINX-N200-ASAP7-PDK-MANIFEST-001",
+  "project": "AINeuronX N200-ASAP7",
+  "document": "ASAP7 v1.7 Provenance and Integrity Manifest",
+  "manifest_version": "1.0.0",
+  "status": "PENDING_LOCAL_VERIFICATION",
+
+  "pdk": {
+    "name": "ASAP7",
+    "version": "1.7",
+    "release_identifier": "r1p7",
+    "technology": "Predictive 7nm FinFET",
+    "technology_type": "Predictive Research PDK",
+    "foundry_status": "NOT_FOUNDRY_QUALIFIED",
+    "manufacturing_status": "NOT_MANUFACTURABLE",
+    "original_development": "Arizona State University",
+    "development_collaboration": "ARM Research",
+    "primary_upstream_repository": "https://github.com/The-OpenROAD-Project/asap7",
+    "upstream_branch": "main",
+    "upstream_version_reference": "Current Version: 1.7",
+    "upstream_commit": null,
+    "upstream_commit_status": "MUST_BE_PINNED_AT_ACQUISITION"
+  },
+
+  "provenance": {
+    "official_project_website": "https://asap.asu.edu/",
+    "primary_repository": "https://github.com/The-OpenROAD-Project/asap7",
+    "original_pdk_directory": "asap7_pdk_r1p7",
+    "installation_instructions": "asap7_pdk_r1p7/README_ASAP7PDK_INSTALL_201210a.txt",
+    "design_rule_manual": "asap7_pdk_r1p7/docs/asap7_drm_201207a.pdf",
+    "calibre_instructions": "asap7_pdk_r1p7/Calibre_Usage_Instructions.txt",
+    "academic_reference": {
+      "title": "ASAP: A 7-nm FinFET Predictive Process Design Kit",
+      "authors": [
+        "L. T. Clark",
+        "V. Vashishtha",
+        "L. Shifren",
+        "A. Gujja",
+        "S. Sinha",
+        "B. Cline",
+        "C. Ramamurthy",
+        "G. Yeric"
+      ],
+      "journal": "Microelectronics Journal",
+      "volume": 53,
+      "pages": "105-115",
+      "year": 2016,
+      "doi": "10.1016/j.mejo.2016.04.006"
+    },
+    "source_verification": {
+      "upstream_identity_confirmed": true,
+      "version_1_7_documented": true,
+      "actual_download_verified": false,
+      "commit_pinned": false,
+      "sha256_verified": false
+    }
+  },
+
+  "license": {
+    "repository_license": "BSD-3-Clause",
+    "pdk_license": "BSD-3-Clause",
+    "standard_cell_library_license": "BSD-3-Clause",
+    "license_file": "LICENSE",
+    "license_verification": "PENDING_LOCAL_REVIEW",
+    "third_party_components": "MUST_BE_REVIEWED_INDIVIDUALLY",
+    "redistribution_policy": "PRESERVE_UPSTREAM_LICENSES_AND_NOTICES",
+    "endorsement_restriction": true
+  },
+
+  "repository_components": {
+    "pdk_core": {
+      "directory": "asap7_pdk_r1p7",
+      "upstream_submodule_commit": "58d72c9",
+      "full_commit_sha": null,
+      "verification_status": "PENDING"
+    },
+    "sram": {
+      "directory": "asap7_sram_0p0",
+      "upstream_submodule_commit": "522eecc",
+      "full_commit_sha": null,
+      "verification_status": "PENDING"
+    },
+    "standard_cell_libraries": [
+      {
+        "directory": "asap7sc6t_26",
+        "library_type": "6-track",
+        "library_version": "26",
+        "upstream_submodule_commit": "390b499",
+        "full_commit_sha": null,
+        "verification_status": "PENDING"
+      },
+      {
+        "directory": "asap7sc7p5t_27",
+        "library_type": "7.5-track",
+        "library_version": "27",
+        "upstream_submodule_commit": "adb6d0d",
+        "full_commit_sha": null,
+        "verification_status": "PENDING"
+      },
+      {
+        "directory": "asap7sc7p5t_28",
+        "library_type": "7.5-track",
+        "library_version": "28",
+        "upstream_submodule_commit": "f970bd3",
+        "full_commit_sha": null,
+        "verification_status": "PENDING"
+      }
+    ]
+  },
+
+  "calibre_decks": {
+    "distribution": "SEPARATE_UPSTREAM_DISTRIBUTION",
+    "included_in_primary_github_repository": false,
+    "source": "https://asap.asu.edu/",
+    "download_required": true,
+    "license_and_access_review": "REQUIRED",
+    "sha256_verified": false,
+    "status": "NOT_ACQUIRED"
+  },
+
+  "integrity_policy": {
+    "primary_hash_algorithm": "SHA-256",
+    "verify_archive": true,
+    "verify_individual_files": true,
+    "preserve_original_checksums": true,
+    "reject_unexpected_modifications": true,
+    "track_generated_files_separately": true,
+    "track_experimental_modifications_separately": true,
+    "allow_unverified_files_in_verified_pdk": false
+  },
+
+  "acquisition_record": {
+    "acquisition_date_utc": null,
+    "retrieval_method": null,
+    "repository_commit_full_sha": null,
+    "archive_filename": null,
+    "archive_sha256": null,
+    "archive_size_bytes": null,
+    "submodules_initialized": false,
+    "submodule_status_recorded": false,
+    "file_inventory_generated": false,
+    "individual_checksums_generated": false,
+    "license_files_reviewed": false
+  },
+
+  "integrity_results": {
+    "source_identity": "DOCUMENTED",
+    "version_identity": "DOCUMENTED",
+    "repository_commit": "PENDING",
+    "archive_integrity": "NOT_VERIFIED",
+    "individual_file_integrity": "NOT_VERIFIED",
+    "submodule_integrity": "NOT_VERIFIED",
+    "license_compliance": "PENDING",
+    "calibre_deck_integrity": "NOT_ACQUIRED",
+    "overall_status": "NOT_VERIFIED"
+  },
+
+  "project_isolation": {
+    "independent_project": true,
+    "project_root": "N200-ASAP7/",
+    "ics55_v2_modification_allowed": false,
+    "ics55_v2_configuration_modification_allowed": false,
+    "ics55_v2_workflows_modification_allowed": false,
+    "experimental_rtl_modification_outside_project_allowed": false,
+    "cross_project_file_overwrite_allowed": false,
+    "isolation_policy": "MANDATORY"
+  },
+
+  "verification_requirements": [
+    "Confirm authoritative upstream repository",
+    "Pin the complete upstream Git commit SHA",
+    "Clone repository with recursive submodules",
+    "Record every submodule commit",
+    "Verify original license files",
+    "Generate complete file inventory",
+    "Generate SHA-256 checksums",
+    "Identify missing technology components",
+    "Review separate Calibre deck distribution",
+    "Archive acquisition evidence",
+    "Verify project isolation"
+  ],
+
+  "acceptance_criteria": {
+    "source_provenance_confirmed": false,
+    "version_confirmed": true,
+    "commit_pinned": false,
+    "all_submodules_present": false,
+    "licenses_reviewed": false,
+    "file_inventory_complete": false,
+    "all_checksums_generated": false,
+    "integrity_audit_passed": false,
+    "ics55_v2_untouched": true,
+    "ready_for_synthesis": false
+  },
+
+  "audit": {
+    "audit_id": "N200-ASAP7-PDK-PROVENANCE-AUDIT-001",
+    "audit_status": "PENDING",
+    "auditor": "AINeuronX Engineering",
+    "approval_required": true,
+    "approval_date": null,
+    "evidence_directory": "reports/pdk_provenance/"
+  }
+}
