@@ -18,11 +18,22 @@ module tb_isa_conformance;
     logic [5:0] opcode_value;
     logic expected_legal;
 
+    logic [6:0] test_flags;
+    logic subtype_bit;
+
     integer domain_index;
     integer opcode_index;
     integer legal_count;
     integer illegal_count;
     integer structural_test_count;
+    integer positive_test_count;
+    integer dtype_index;
+    integer subtype_index;
+    integer activation_index;
+    integer arithmetic_opcode_index;
+
+    logic [5:0] arithmetic_opcodes [0:5];
+    logic [3:0] arithmetic_domains [0:5];
 
     isa_decoder dut (
         .instr(instr),
@@ -120,7 +131,7 @@ module tb_isa_conformance;
 
             if (illegal_instr !== 1'b1) begin
                 $display(
-                    "[FAIL] Structural test accepted illegal instruction: %s",
+                    "[FAIL] Accepted illegal instruction: %s",
                     test_name
                 );
                 $display(
@@ -130,9 +141,41 @@ module tb_isa_conformance;
                 $fatal(1);
             end
 
-            structural_test_count = structural_test_count + 1;
+            structural_test_count =
+                structural_test_count + 1;
 
             $display("[PASS] Rejected: %s", test_name);
+        end
+    endtask
+
+    // ============================================================
+    // Positive legality helper.
+    // ============================================================
+
+    task automatic expect_legal(
+        input logic [31:0] test_instruction,
+        input string test_name
+    );
+        begin
+            instr = test_instruction;
+            #1;
+
+            if (illegal_instr !== 1'b0) begin
+                $display(
+                    "[FAIL] Rejected legal instruction: %s",
+                    test_name
+                );
+                $display(
+                    "[FAIL] Instruction=0x%08h",
+                    test_instruction
+                );
+                $fatal(1);
+            end
+
+            positive_test_count =
+                positive_test_count + 1;
+
+            $display("[PASS] Accepted: %s", test_name);
         end
     endtask
 
@@ -147,9 +190,27 @@ module tb_isa_conformance;
         opcode_value = 6'b0;
         expected_legal = 1'b0;
 
+        test_flags = 7'b0;
+        subtype_bit = 1'b0;
+
         legal_count = 0;
         illegal_count = 0;
         structural_test_count = 0;
+        positive_test_count = 0;
+
+        arithmetic_opcodes[0] = 6'h12; // V_ADD
+        arithmetic_opcodes[1] = 6'h13; // V_MUL
+        arithmetic_opcodes[2] = 6'h14; // V_MAC
+        arithmetic_opcodes[3] = 6'h15; // V_REDUCE
+        arithmetic_opcodes[4] = 6'h22; // T_MATMUL
+        arithmetic_opcodes[5] = 6'h23; // T_CONV
+
+        arithmetic_domains[0] = 4'h1;
+        arithmetic_domains[1] = 4'h1;
+        arithmetic_domains[2] = 4'h1;
+        arithmetic_domains[3] = 4'h1;
+        arithmetic_domains[4] = 4'h2;
+        arithmetic_domains[5] = 4'h2;
 
         $display("==============================================");
         $display(" AINeuronX N200 ISA v2.0.0");
@@ -283,9 +344,6 @@ module tb_isa_conformance;
         // --------------------------------------------------------
         // TEST 4:
         // Valid instruction field extraction.
-        //
-        // V_ADD uses DTYPE_INT16 = 3'b001.
-        // FLAGS[6:3] remain zero.
         // --------------------------------------------------------
 
         $display("[TEST 4] Instruction field extraction");
@@ -329,78 +387,357 @@ module tb_isa_conformance;
 
         // --------------------------------------------------------
         // TEST 5:
-        // Full structural legality validation.
-        // Rules match ax_isa_pkg::is_legal_instruction().
+        // Positive arithmetic and tensor dtype validation.
+        //
+        // Valid DTypes:
+        // INT8  = 000
+        // INT16 = 001
+        // FP8   = 010
+        // FP16  = 011
+        // FP32  = 100
+        //
+        // FP8 subtype bit:
+        // 0 = E4M3FN
+        // 1 = E5M2
+        //
+        // All arithmetic modifiers [6:4] must be zero.
         // --------------------------------------------------------
 
-        $display("[TEST 5] Structural instruction validation");
+        $display("[TEST 5] Positive arithmetic/tensor dtype validation");
 
-        // SC_NOP requires all payload bits to be zero.
+        for (arithmetic_opcode_index = 0;
+             arithmetic_opcode_index < 6;
+             arithmetic_opcode_index = arithmetic_opcode_index + 1) begin
+
+            for (dtype_index = 0;
+                 dtype_index < 5;
+                 dtype_index = dtype_index + 1) begin
+
+                for (subtype_index = 0;
+                     subtype_index < 2;
+                     subtype_index = subtype_index + 1) begin
+
+                    subtype_bit = subtype_index[0];
+
+                    if ((dtype_index != 2) &&
+                        (subtype_index != 0)) begin
+                        // Non-FP8 types do not use subtype bit.
+                    end
+                    else begin
+
+                        test_flags = {
+                            3'b000,
+                            subtype_bit,
+                            dtype_index[2:0]
+                        };
+
+                        if (arithmetic_opcodes[arithmetic_opcode_index]
+                            == 6'h15) begin
+
+                            expect_legal(
+                                {
+                                    arithmetic_domains[arithmetic_opcode_index],
+                                    arithmetic_opcodes[arithmetic_opcode_index],
+                                    5'd1,
+                                    5'd2,
+                                    5'd0,
+                                    test_flags
+                                },
+                                "V_REDUCE valid dtype"
+                            );
+
+                        end
+                        else begin
+
+                            expect_legal(
+                                {
+                                    arithmetic_domains[arithmetic_opcode_index],
+                                    arithmetic_opcodes[arithmetic_opcode_index],
+                                    5'd1,
+                                    5'd2,
+                                    5'd3,
+                                    test_flags
+                                },
+                                "Arithmetic/tensor valid dtype"
+                            );
+
+                        end
+
+                    end
+
+                end
+            end
+        end
+
+        // --------------------------------------------------------
+        // TEST 6:
+        // Reject invalid dtype, non-FP8 subtype use,
+        // and nonzero modifiers for arithmetic/tensor operations.
+        // --------------------------------------------------------
+
+        $display("[TEST 6] Negative arithmetic/tensor flag validation");
+
+        for (arithmetic_opcode_index = 0;
+             arithmetic_opcode_index < 6;
+             arithmetic_opcode_index = arithmetic_opcode_index + 1) begin
+
+            if (arithmetic_opcodes[arithmetic_opcode_index] == 6'h15) begin
+
+                expect_illegal(
+                    {
+                        arithmetic_domains[arithmetic_opcode_index],
+                        arithmetic_opcodes[arithmetic_opcode_index],
+                        5'd1,
+                        5'd2,
+                        5'd1,
+                        7'h01
+                    },
+                    "V_REDUCE with nonzero src1"
+                );
+
+            end
+
+            expect_illegal(
+                {
+                    arithmetic_domains[arithmetic_opcode_index],
+                    arithmetic_opcodes[arithmetic_opcode_index],
+                    5'd1,
+                    5'd2,
+                    5'd3,
+                    7'b0000101
+                },
+                "Arithmetic/tensor reserved dtype"
+            );
+
+            expect_illegal(
+                {
+                    arithmetic_domains[arithmetic_opcode_index],
+                    arithmetic_opcodes[arithmetic_opcode_index],
+                    5'd1,
+                    5'd2,
+                    5'd3,
+                    7'b0010001
+                },
+                "Arithmetic/tensor nonzero modifier"
+            );
+
+            expect_illegal(
+                {
+                    arithmetic_domains[arithmetic_opcode_index],
+                    arithmetic_opcodes[arithmetic_opcode_index],
+                    5'd1,
+                    5'd2,
+                    5'd3,
+                    7'b0001001
+                },
+                "Arithmetic/tensor non-FP8 subtype bit"
+            );
+
+        end
+
+        // --------------------------------------------------------
+        // TEST 7:
+        // T_ACT positive activation validation.
+        //
+        // FLAGS[6:4]:
+        // 000 = Identity
+        // 001 = ReLU
+        // 010 = ReLU6
+        //
+        // src1 must be zero.
+        // --------------------------------------------------------
+
+        $display("[TEST 7] T_ACT valid activation validation");
+
+        for (dtype_index = 0;
+             dtype_index < 5;
+             dtype_index = dtype_index + 1) begin
+
+            for (subtype_index = 0;
+                 subtype_index < 2;
+                 subtype_index = subtype_index + 1) begin
+
+                subtype_bit = subtype_index[0];
+
+                if ((dtype_index != 2) &&
+                    (subtype_index != 0)) begin
+                    // Non-FP8 types do not use subtype bit.
+                end
+                else begin
+
+                    for (activation_index = 0;
+                         activation_index < 3;
+                         activation_index = activation_index + 1) begin
+
+                        test_flags = {
+                            activation_index[2:0],
+                            subtype_bit,
+                            dtype_index[2:0]
+                        };
+
+                        expect_legal(
+                            {
+                                4'h2,
+                                6'h24,
+                                5'd1,
+                                5'd2,
+                                5'd0,
+                                test_flags
+                            },
+                            "T_ACT valid activation and dtype"
+                        );
+
+                    end
+                end
+            end
+        end
+
+        // --------------------------------------------------------
+        // TEST 8:
+        // T_ACT rejects invalid activations, nonzero src1,
+        // reserved dtype and invalid subtype.
+        // --------------------------------------------------------
+
+        $display("[TEST 8] T_ACT illegal activation validation");
+
         expect_illegal(
-            {4'h0, 6'h00, 5'd1, 17'b0},
-            "SC_NOP with nonzero destination"
+            {
+                4'h2, 6'h24,
+                5'd1, 5'd2, 5'd0,
+                3'b011, 1'b0, 3'b001
+            },
+            "T_ACT reserved activation 011"
         );
 
-        // SC_ADD and SC_SUB require FLAGS to be zero.
         expect_illegal(
-            {4'h0, 6'h01, 5'd1, 5'd2, 5'd3, 7'h01},
-            "SC_ADD with nonzero flags"
+            {
+                4'h2, 6'h24,
+                5'd1, 5'd2, 5'd0,
+                3'b111, 1'b0, 3'b001
+            },
+            "T_ACT reserved activation 111"
         );
 
-        // V_REDUCE requires src1 to be zero and a valid dtype.
         expect_illegal(
-            {4'h1, 6'h15, 5'd1, 5'd2, 5'd1, 7'h00},
-            "V_REDUCE with nonzero src1"
+            {
+                4'h2, 6'h24,
+                5'd1, 5'd2, 5'd1,
+                3'b000, 1'b0, 3'b001
+            },
+            "T_ACT with nonzero src1"
         );
 
-        // Vector arithmetic requires a valid dtype in FLAGS[2:0].
         expect_illegal(
-            {4'h1, 6'h12, 5'd1, 5'd2, 5'd3, 7'h05},
-            "V_ADD with reserved dtype"
+            {
+                4'h2, 6'h24,
+                5'd1, 5'd2, 5'd0,
+                3'b000, 1'b0, 3'b101
+            },
+            "T_ACT with reserved dtype"
         );
 
-        // DMA_WAIT requires the base field [16:12] to be zero.
         expect_illegal(
-            {4'h3, 6'h32, 5'd1, 5'd1, 12'h001},
-            "DMA_WAIT with nonzero base"
+            {
+                4'h2, 6'h24,
+                5'd1, 5'd2, 5'd0,
+                3'b000, 1'b1, 3'b011
+            },
+            "T_ACT with FP8 subtype bit on FP16"
         );
 
-        // SYNC and SYNC_DMA require all payload bits to be zero.
-        expect_illegal(
-            {4'h4, 6'h38, 5'd1, 5'd0, 12'h000},
-            "SYNC with nonzero scope"
-        );
+        // --------------------------------------------------------
+        // TEST 9:
+        // DMA_WAIT positive and negative validation.
+        //
+        // DMA_WAIT requires:
+        //   base = 0
+        //   immediate = 0
+        // --------------------------------------------------------
+        instr = '0;
+        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
+        instr[25:21] = 5'd0;
+        instr[20:16] = 5'd0;
+        instr[15:12] = 4'd0;
+        instr[11:0]  = 12'd0;
+        expect_legal(instr, "DMA_WAIT with zero base and immediate");
 
-        // BARRIER requires condition and immediate fields to be zero.
-        // Scope [21:17] is not constrained by the current RTL package.
-        expect_illegal(
-            {4'h4, 6'h39, 5'd0, 5'd1, 12'h000},
-            "BARRIER with nonzero condition"
-        );
+        instr = '0;
+        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
+        instr[25:21] = 5'd1;
+        expect_illegal(instr, "DMA_WAIT with nonzero base");
 
-        $display(
-            "[PASS] Structural rejection tests: %0d",
-            structural_test_count
-        );
+        instr = '0;
+        instr[31:26] = {DOMAIN_DMA, OP_DMA_WAIT};
+        instr[11:0] = 12'd1;
+        expect_illegal(instr, "DMA_WAIT with nonzero immediate");
+
+        // --------------------------------------------------------
+        // TEST 10:
+        // Scalar and synchronization structural constraints.
+        // --------------------------------------------------------
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SCALAR, OP_SC_NOP};
+        expect_legal(instr, "SC_NOP with zero payload");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SCALAR, OP_SC_NOP};
+        instr[25:21] = 5'd1;
+        expect_illegal(instr, "SC_NOP with nonzero destination");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SCALAR, OP_SC_ADD};
+        instr[15:12] = 4'd0;
+        expect_legal(instr, "SC_ADD with zero flags");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SCALAR, OP_SC_ADD};
+        instr[15:12] = 4'd1;
+        expect_illegal(instr, "SC_ADD with nonzero flags");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SYNC, OP_SYNC};
+        expect_legal(instr, "SYNC with zero payload");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SYNC, OP_SYNC_DMA};
+        expect_legal(instr, "SYNC_DMA with zero payload");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
+        expect_legal(instr, "BARRIER with zero payload");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
+        instr[15:12] = 4'd1;
+        expect_illegal(instr, "BARRIER with nonzero condition");
+
+        instr = '0;
+        instr[31:26] = {DOMAIN_SYNC, OP_BARRIER};
+        instr[11:0] = 12'd1;
+        expect_illegal(instr, "BARRIER with nonzero immediate");
 
         // --------------------------------------------------------
         // FINAL REPORT
         // --------------------------------------------------------
 
-        $display("==============================================");
-        $display(" RTL DECODER TESTS PASSED");
-        $display(" Legal opcode combinations:   %0d", legal_count);
-        $display(" Illegal opcode combinations: %0d", illegal_count);
-        $display(" Header combinations tested:  %0d",
-                 legal_count + illegal_count);
-        $display(" Structural tests passed:     %0d",
-                 structural_test_count);
-        $display("==============================================");
+        $display("");
+        $display("================================================");
+        $display("N200 ISA RTL STRUCTURAL CONFORMANCE SUMMARY");
+        $display("================================================");
+        $display("Positive tests: %0d", positive_test_count);
+        $display("Structural rejection tests: %0d", structural_test_count);
+        $display("Header matrix checks: %0d", header_test_count);
+        $display("Total errors: %0d", error_count);
+        $display("================================================");
 
-        $display("[PASS] N200 ISA v2.0.0 RTL decoder conformance");
-
-        $finish;
-
+        if (error_count == 0) begin
+            $display("RESULT: PASS");
+            $finish;
+        end else begin
+            $display("RESULT: FAIL");
+            $fatal(1, "N200 ISA RTL conformance testbench failed");
+        end
     end
 
 endmodule
