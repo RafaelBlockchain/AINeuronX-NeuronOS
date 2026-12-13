@@ -13,7 +13,7 @@ module isa_decoder (
 
     // ============================================================
     // AINeuronX N200 ISA v2.0.0
-    // Decoder con validacion de dominio y opcode.
+    // Decoder with complete structural instruction validation.
     //
     // Canonical specification:
     // Docs/architecture/N200_ISA_SPEC.md
@@ -40,26 +40,21 @@ module isa_decoder (
     assign imm    = instr[11:0];
 
     // ------------------------------------------------------------
-    // 2. Architectural legality validation
+    // 2. Complete architectural legality validation
     //
-    // The canonical package validates:
-    // - Legal N200 domains.
-    // - Exact opcode allocation for each domain.
-    // - Rejection of unassigned opcode values.
-    // - Rejection of reserved domains.
+    // Checks:
+    // - Legal architectural domain.
+    // - Exact opcode allocation for the domain.
+    // - Correct R/M/S instruction format.
+    // - Reserved and unused payload fields.
+    // - Valid DType encodings where required.
     //
-    // No opcode is accepted merely because it falls inside
-    // a numerical opcode range.
+    // Runtime state and execution semantics remain outside
+    // this structural decoder.
     // ------------------------------------------------------------
 
     always_comb begin
-
-        illegal_instr = 1'b0;
-
-        if (!is_legal_instruction_header(instr)) begin
-            illegal_instr = 1'b1;
-        end
-
+        illegal_instr = !is_legal_instruction(instr);
     end
 
 endmodule
