@@ -92,11 +92,28 @@ package ax_isa_pkg;
   localparam int DTYPE_MSB = 2;
   localparam int DTYPE_LSB = 0;
 
-  // FLAGS[6:3] are instruction-specific modifiers.
-  // No global modifier semantics are assigned by this package.
+  // FLAGS[3] selects the FP8 subtype:
+  //   0 = E4M3FN
+  //   1 = E5M2
+  //
+  // For non-FP8 data types FLAGS[3] MUST be zero.
+  //
+  // FLAGS[6:4] are instruction-specific modifiers:
+  //   V_ADD, V_MUL, V_MAC, V_REDUCE, T_MATMUL, T_CONV:
+  //     MUST be zero.
+  //
+  //   T_ACT:
+  //     000 = Identity
+  //     001 = ReLU
+  //     010 = ReLU6
+  //     Other encodings are illegal.
 
   localparam int FLAGS_MODIFIER_MSB = 6;
   localparam int FLAGS_MODIFIER_LSB = 3;
+
+  localparam logic [2:0] ACTIVATION_IDENTITY = 3'b000;
+  localparam logic [2:0] ACTIVATION_RELU     = 3'b001;
+  localparam logic [2:0] ACTIVATION_RELU6    = 3'b010;
 
   // ------------------------------------------------------------
   // Scalar register architecture
@@ -405,6 +422,57 @@ package ax_isa_pkg;
   endfunction
 
   // ------------------------------------------------------------
+  // Full FLAGS legality for dtype-based instructions
+  //
+  // FLAGS[2:0] = dtype
+  // FLAGS[3]   = FP8 subtype selector
+  // FLAGS[6:4] = instruction-specific modifier
+  //
+  // allow_activation = 0:
+  //   FLAGS[6:4] MUST be zero.
+  //
+  // allow_activation = 1:
+  //   FLAGS[6:4] may encode Identity, ReLU, or ReLU6.
+  // ------------------------------------------------------------
+
+  function automatic logic is_legal_dtype_flags(
+    input logic [6:0] flags,
+    input logic allow_activation
+  );
+    logic dtype_valid;
+    logic fp8_subtype_valid;
+    logic modifier_valid;
+
+    begin
+      dtype_valid = is_legal_dtype(flags[2:0]);
+
+      fp8_subtype_valid =
+        (flags[2:0] == DTYPE_FP8) ||
+        (flags[3] == 1'b0);
+
+      if (allow_activation) begin
+        case (flags[6:4])
+          ACTIVATION_IDENTITY,
+          ACTIVATION_RELU,
+          ACTIVATION_RELU6:
+            modifier_valid = 1'b1;
+
+          default:
+            modifier_valid = 1'b0;
+        endcase
+      end
+      else begin
+        modifier_valid = (flags[6:4] == 3'b000);
+      end
+
+      is_legal_dtype_flags =
+        dtype_valid &&
+        fp8_subtype_valid &&
+        modifier_valid;
+    end
+  endfunction
+  
+  // ------------------------------------------------------------
   // Opcode-to-format mapping
   // ------------------------------------------------------------
 
@@ -523,11 +591,11 @@ package ax_isa_pkg;
   //   - Legal domain and opcode.
   //   - Correct R/M/S format for the opcode.
   //   - Reserved and unused payload fields are zero.
-  //   - Data type encodings are valid where required.
+  //   - Data type and instruction modifier encodings are valid.
   //
   // This function does not validate runtime state, VLEN,
   // mask state, Tensor descriptors, DMA descriptors, or
-  // instruction-specific modifier semantics not yet defined.
+  // BARRIER scope values not enumerated by the ISA specification.
   // ------------------------------------------------------------
 
   function automatic logic is_legal_instruction(
@@ -595,12 +663,12 @@ package ax_isa_pkg;
                   OP_V_MUL,
                   OP_V_MAC:
                     is_legal_instruction =
-                      is_legal_dtype(flags[2:0]);
+                      is_legal_dtype_flags(flags, 1'b0);
 
                   OP_V_REDUCE:
                     is_legal_instruction =
                       (src1 == 5'b0) &&
-                      is_legal_dtype(flags[2:0]);
+                      is_legal_dtype_flags(flags, 1'b0);
 
                   default:
                     is_legal_instruction = 1'b0;
@@ -613,12 +681,12 @@ package ax_isa_pkg;
                   OP_T_MATMUL,
                   OP_T_CONV:
                     is_legal_instruction =
-                      is_legal_dtype(flags[2:0]);
+                      is_legal_dtype_flags(flags, 1'b0);
 
                   OP_T_ACT:
                     is_legal_instruction =
                       (src1 == 5'b0) &&
-                      is_legal_dtype(flags[2:0]);
+                      is_legal_dtype_flags(flags, 1'b1);
 
                   default:
                     is_legal_instruction = 1'b0;
@@ -671,7 +739,8 @@ package ax_isa_pkg;
 
                   OP_DMA_WAIT:
                     is_legal_instruction =
-                      (src0 == 5'b0);
+                      (src0 == 5'b0) &&
+                      (immediate == 12'b0);
 
                   default:
                     is_legal_instruction = 1'b0;
