@@ -1,4 +1,3 @@
-
 """AINeuronX N200 ISA v2.0.0
 Structural validation and instruction decoding.
 """
@@ -80,26 +79,42 @@ def is_legal_instruction_header(instruction: int) -> bool:
     )
 
 
-def _validate_dtype(flags: int, mnemonic: str) -> None:
+def _validate_dtype(
+    flags: int,
+    mnemonic: str,
+    allow_activation: bool = False,
+) -> None:
+    """Validate DType, FP8 subtype and instruction-specific modifiers."""
+
     dtype_value = flags & 0x7
 
     try:
-        DType(dtype_value)
+        dtype = DType(dtype_value)
     except ValueError:
         raise EncodingError(
             f"{mnemonic}: reserved DType encoding "
             f"0b{dtype_value:03b}."
         ) from None
 
-    # N200 ISA v2.0.0 defines flags[6:3] as instruction-specific
-    # modifiers. No modifier encodings are allocated by the
-    # current canonical instruction definitions.
-    modifiers = (flags >> 3) & 0xF
+    fp8_subtype = (flags >> 3) & 0x1
+    instruction_modifier = (flags >> 4) & 0x7
 
-    if modifiers != 0:
+    if dtype != DType.FP8 and fp8_subtype != 0:
+        raise EncodingError(
+            f"{mnemonic}: FP8 subtype bit flags[3] "
+            "must be zero for non-FP8 data types."
+        )
+
+    if allow_activation:
+        if instruction_modifier not in (0b000, 0b001, 0b010):
+            raise EncodingError(
+                f"{mnemonic}: reserved activation encoding "
+                f"0b{instruction_modifier:03b}."
+            )
+    elif instruction_modifier != 0:
         raise EncodingError(
             f"{mnemonic}: unsupported modifier bits "
-            f"0b{modifiers:04b} in flags[6:3]."
+            f"0b{instruction_modifier:03b} in flags[6:4]."
         )
 
 
@@ -143,11 +158,18 @@ def _validate_format_r(
     if opcode in (
         ISA.T_MATMUL,
         ISA.T_CONV,
-        ISA.T_ACT,
     ):
         _validate_dtype(flags, mnemonic)
+        return
 
-        if opcode == ISA.T_ACT and src1 != 0:
+    if opcode == ISA.T_ACT:
+        _validate_dtype(
+            flags,
+            mnemonic,
+            allow_activation=True,
+        )
+
+        if src1 != 0:
             raise EncodingError(
                 "T_ACT requires src1 to be zero."
             )
@@ -164,12 +186,16 @@ def _validate_format_m(
     base: int,
     imm: int,
 ) -> None:
-    # All Format M fields are architecturally allocated unless
-    # a specific instruction definition restricts a field.
-    if opcode == ISA.DMA_WAIT and base != 0:
-        raise EncodingError(
-            "DMA_WAIT requires the base field to be zero."
-        )
+    if opcode == ISA.DMA_WAIT:
+        if base != 0:
+            raise EncodingError(
+                "DMA_WAIT requires the base field to be zero."
+            )
+
+        if imm != 0:
+            raise EncodingError(
+                "DMA_WAIT requires the immediate field to be zero."
+            )
 
 
 def _validate_format_s(
@@ -396,5 +422,4 @@ __all__ = [
     "decode_word",
     "decode_signed_immediate",
     "encode_signed_immediate",
-  ]
-      
+]
