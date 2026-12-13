@@ -1,3 +1,4 @@
+
 `timescale 1ns / 1ps
 
 module tb_isa_conformance;
@@ -15,13 +16,13 @@ module tb_isa_conformance;
 
     logic [3:0] domain_value;
     logic [5:0] opcode_value;
-
     logic expected_legal;
 
     integer domain_index;
     integer opcode_index;
     integer legal_count;
     integer illegal_count;
+    integer structural_test_count;
 
     isa_decoder dut (
         .instr(instr),
@@ -36,7 +37,7 @@ module tb_isa_conformance;
     );
 
     // ============================================================
-    // Independent architectural legality oracle.
+    // Independent architectural opcode legality oracle.
     // ============================================================
 
     function automatic logic expected_legal_opcode(
@@ -45,17 +46,13 @@ module tb_isa_conformance;
     );
 
         begin
-
             expected_legal_opcode = 1'b0;
 
             case (test_domain)
 
                 4'h0: begin
                     case (test_opcode)
-                        6'h00,
-                        6'h01,
-                        6'h02,
-                        6'h03:
+                        6'h00, 6'h01, 6'h02, 6'h03:
                             expected_legal_opcode = 1'b1;
                         default:
                             expected_legal_opcode = 1'b0;
@@ -64,12 +61,8 @@ module tb_isa_conformance;
 
                 4'h1: begin
                     case (test_opcode)
-                        6'h10,
-                        6'h11,
-                        6'h12,
-                        6'h13,
-                        6'h14,
-                        6'h15:
+                        6'h10, 6'h11, 6'h12,
+                        6'h13, 6'h14, 6'h15:
                             expected_legal_opcode = 1'b1;
                         default:
                             expected_legal_opcode = 1'b0;
@@ -78,11 +71,8 @@ module tb_isa_conformance;
 
                 4'h2: begin
                     case (test_opcode)
-                        6'h20,
-                        6'h21,
-                        6'h22,
-                        6'h23,
-                        6'h24:
+                        6'h20, 6'h21, 6'h22,
+                        6'h23, 6'h24:
                             expected_legal_opcode = 1'b1;
                         default:
                             expected_legal_opcode = 1'b0;
@@ -91,11 +81,8 @@ module tb_isa_conformance;
 
                 4'h3: begin
                     case (test_opcode)
-                        6'h30,
-                        6'h31,
-                        6'h32,
-                        6'h33,
-                        6'h34:
+                        6'h30, 6'h31, 6'h32,
+                        6'h33, 6'h34:
                             expected_legal_opcode = 1'b1;
                         default:
                             expected_legal_opcode = 1'b0;
@@ -104,9 +91,7 @@ module tb_isa_conformance;
 
                 4'h4: begin
                     case (test_opcode)
-                        6'h38,
-                        6'h39,
-                        6'h3A:
+                        6'h38, 6'h39, 6'h3A:
                             expected_legal_opcode = 1'b1;
                         default:
                             expected_legal_opcode = 1'b0;
@@ -117,21 +102,54 @@ module tb_isa_conformance;
                     expected_legal_opcode = 1'b0;
 
             endcase
-
         end
 
     endfunction
 
     // ============================================================
-    // Test execution
+    // Structural rejection helper.
+    // ============================================================
+
+    task automatic expect_illegal(
+        input logic [31:0] test_instruction,
+        input string test_name
+    );
+        begin
+            instr = test_instruction;
+            #1;
+
+            if (illegal_instr !== 1'b1) begin
+                $display(
+                    "[FAIL] Structural test accepted illegal instruction: %s",
+                    test_name
+                );
+                $display(
+                    "[FAIL] Instruction=0x%08h",
+                    test_instruction
+                );
+                $fatal(1);
+            end
+
+            structural_test_count = structural_test_count + 1;
+
+            $display("[PASS] Rejected: %s", test_name);
+        end
+    endtask
+
+    // ============================================================
+    // Test execution.
     // ============================================================
 
     initial begin
 
         instr = 32'b0;
+        domain_value = 4'b0;
+        opcode_value = 6'b0;
+        expected_legal = 1'b0;
 
         legal_count = 0;
         illegal_count = 0;
+        structural_test_count = 0;
 
         $display("==============================================");
         $display(" AINeuronX N200 ISA v2.0.0");
@@ -141,8 +159,8 @@ module tb_isa_conformance;
         // --------------------------------------------------------
         // TEST 1:
         // Exhaustive domain/opcode legality matrix.
-        //
         // 16 domains x 64 opcodes = 1024 combinations.
+        // Payload is zero to isolate header legality.
         // --------------------------------------------------------
 
         $display("[TEST 1] Exhaustive domain/opcode matrix");
@@ -166,11 +184,10 @@ module tb_isa_conformance;
 
                 #1;
 
-                expected_legal =
-                    expected_legal_opcode(
-                        domain_value,
-                        opcode_value
-                    );
+                expected_legal = expected_legal_opcode(
+                    domain_value,
+                    opcode_value
+                );
 
                 if (illegal_instr !== !expected_legal) begin
 
@@ -186,15 +203,12 @@ module tb_isa_conformance;
 
                 end
 
-                if (expected_legal) begin
+                if (expected_legal)
                     legal_count = legal_count + 1;
-                end
-                else begin
+                else
                     illegal_count = illegal_count + 1;
-                end
 
             end
-
         end
 
         $display(
@@ -239,7 +253,7 @@ module tb_isa_conformance;
 
         // --------------------------------------------------------
         // TEST 3:
-        // Cross-domain opcode rejection.
+        // Cross-domain and unassigned opcode rejection.
         // --------------------------------------------------------
 
         $display("[TEST 3] Cross-domain opcode rejection");
@@ -268,7 +282,10 @@ module tb_isa_conformance;
 
         // --------------------------------------------------------
         // TEST 4:
-        // Verify output field extraction.
+        // Valid instruction field extraction.
+        //
+        // V_ADD uses DTYPE_INT16 = 3'b001.
+        // FLAGS[6:3] remain zero.
         // --------------------------------------------------------
 
         $display("[TEST 4] Instruction field extraction");
@@ -279,7 +296,7 @@ module tb_isa_conformance;
             5'd17,
             5'd9,
             5'd7,
-            7'h55
+            7'h01
         };
 
         #1;
@@ -299,10 +316,10 @@ module tb_isa_conformance;
         if (src1 !== 5'd7)
             $fatal(1, "Incorrect source 1 extraction");
 
-        if (flags !== 7'h55)
+        if (flags !== 7'h01)
             $fatal(1, "Incorrect flags extraction");
 
-        if (imm !== 12'h3D5)
+        if (imm !== 12'h381)
             $fatal(1, "Incorrect immediate extraction");
 
         if (illegal_instr !== 1'b0)
@@ -311,18 +328,76 @@ module tb_isa_conformance;
         $display("[PASS] Instruction fields extracted correctly");
 
         // --------------------------------------------------------
+        // TEST 5:
+        // Full structural legality validation.
+        // Rules match ax_isa_pkg::is_legal_instruction().
+        // --------------------------------------------------------
+
+        $display("[TEST 5] Structural instruction validation");
+
+        // SC_NOP requires all payload bits to be zero.
+        expect_illegal(
+            {4'h0, 6'h00, 5'd1, 17'b0},
+            "SC_NOP with nonzero destination"
+        );
+
+        // SC_ADD and SC_SUB require FLAGS to be zero.
+        expect_illegal(
+            {4'h0, 6'h01, 5'd1, 5'd2, 5'd3, 7'h01},
+            "SC_ADD with nonzero flags"
+        );
+
+        // V_REDUCE requires src1 to be zero and a valid dtype.
+        expect_illegal(
+            {4'h1, 6'h15, 5'd1, 5'd2, 5'd1, 7'h00},
+            "V_REDUCE with nonzero src1"
+        );
+
+        // Vector arithmetic requires a valid dtype in FLAGS[2:0].
+        expect_illegal(
+            {4'h1, 6'h12, 5'd1, 5'd2, 5'd3, 7'h05},
+            "V_ADD with reserved dtype"
+        );
+
+        // DMA_WAIT requires the base field [16:12] to be zero.
+        expect_illegal(
+            {4'h3, 6'h32, 5'd1, 5'd1, 12'h001},
+            "DMA_WAIT with nonzero base"
+        );
+
+        // SYNC and SYNC_DMA require all payload bits to be zero.
+        expect_illegal(
+            {4'h4, 6'h38, 5'd1, 5'd0, 12'h000},
+            "SYNC with nonzero scope"
+        );
+
+        // BARRIER requires condition and immediate fields to be zero.
+        // Scope [21:17] is not constrained by the current RTL package.
+        expect_illegal(
+            {4'h4, 6'h39, 5'd0, 5'd1, 12'h000},
+            "BARRIER with nonzero condition"
+        );
+
+        $display(
+            "[PASS] Structural rejection tests: %0d",
+            structural_test_count
+        );
+
+        // --------------------------------------------------------
         // FINAL REPORT
         // --------------------------------------------------------
 
         $display("==============================================");
         $display(" RTL DECODER TESTS PASSED");
-        $display(" Legal combinations:   %0d", legal_count);
-        $display(" Illegal combinations: %0d", illegal_count);
-        $display(" Total combinations:   %0d",
+        $display(" Legal opcode combinations:   %0d", legal_count);
+        $display(" Illegal opcode combinations: %0d", illegal_count);
+        $display(" Header combinations tested:  %0d",
                  legal_count + illegal_count);
+        $display(" Structural tests passed:     %0d",
+                 structural_test_count);
         $display("==============================================");
 
-        $display("[PASS] N200 RTL decoder legality matrix");
+        $display("[PASS] N200 ISA v2.0.0 RTL decoder conformance");
 
         $finish;
 
