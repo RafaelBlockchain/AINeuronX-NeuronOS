@@ -1,0 +1,89 @@
+
+name: N200 Global Barrier Controller Verification
+
+run-name: N200 Global Barrier Controller - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/core_control/global_barrier_ctrl.sv'
+      - 'verification/ics55/tb_global_barrier_ctrl.sv'
+      - '.github/workflows/n200_global_barrier_ctrl.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-global-barrier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  barrier-controller:
+    name: Global Barrier RTL Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Icarus Verilog and Verilator
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            iverilog \
+            verilator
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Check tool versions
+        run: |
+          set -euo pipefail
+          iverilog -V
+          verilator --version
+
+      - name: Compile Global Barrier Controller Testbench
+        run: |
+          set -euo pipefail
+
+          iverilog -g2012 \
+            -s tb_global_barrier_ctrl \
+            -o global_barrier_test \
+            src/core_control/global_barrier_ctrl.sv \
+            verification/ics55/tb_global_barrier_ctrl.sv
+
+      - name: Run Global Barrier Controller Testbench
+        run: |
+          set -euo pipefail
+          vvp global_barrier_test
+
+      - name: Verilator lint - Global Barrier Controller
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module global_barrier_ctrl \
+            src/core_control/global_barrier_ctrl.sv
+
+      - name: Clean simulation artifacts
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f global_barrier_test
+
+      - name: Global Barrier Verification Summary
+        if: success()
+        run: |
+          set -euo pipefail
+
+          echo "N200 Global Barrier Controller: PASS"
+          echo "Icarus Verilog compilation: PASS"
+          echo "Barrier functional simulation: PASS"
+          echo "Verilator lint: PASS"
+          
