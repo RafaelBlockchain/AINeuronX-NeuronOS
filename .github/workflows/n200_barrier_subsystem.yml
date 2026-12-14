@@ -1,0 +1,101 @@
+
+name: N200 BARRIER Subsystem Integration
+
+run-name: N200 BARRIER Subsystem Integration - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/core_control/global_barrier_ctrl.sv"
+      - "src/core_control/tile_core_control.sv"
+      - "src/core_control/n200_barrier_subsystem.sv"
+      - "verification/ics55/tb_n200_barrier_subsystem.sv"
+      - ".github/workflows/n200_barrier_subsystem.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-barrier-subsystem-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  barrier-subsystem-integration:
+    name: BARRIER Subsystem Integration Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install SystemVerilog verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sudo apt-get update
+          sudo apt-get install -y \
+            iverilog \
+            verilator
+
+      - name: Display tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          iverilog -V
+          verilator --version
+
+      - name: Compile BARRIER subsystem integration testbench
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          iverilog -g2012 \
+            -s tb_n200_barrier_subsystem \
+            -o n200_barrier_subsystem_test \
+            src/core_control/global_barrier_ctrl.sv \
+            src/core_control/tile_core_control.sv \
+            src/core_control/n200_barrier_subsystem.sv \
+            verification/ics55/tb_n200_barrier_subsystem.sv
+
+      - name: Run BARRIER subsystem integration simulation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          vvp n200_barrier_subsystem_test
+
+      - name: Run Verilator RTL lint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only \
+            -Wall \
+            -Wno-fatal \
+            --top-module n200_barrier_subsystem \
+            src/core_control/global_barrier_ctrl.sv \
+            src/core_control/tile_core_control.sv \
+            src/core_control/n200_barrier_subsystem.sv
+
+      - name: Clean generated files
+        if: always()
+        shell: bash
+        run: |
+          rm -f n200_barrier_subsystem_test
+
+      - name: Verification summary
+        if: success()
+        shell: bash
+        run: |
+          echo "N200 BARRIER SUBSYSTEM: PASS"
+          echo "Icarus Verilog compilation: PASS"
+          echo "BARRIER subsystem integration simulation: PASS"
+          echo "Verilator RTL lint: PASS"
+          
