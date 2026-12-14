@@ -1,8 +1,10 @@
+
 """AINeuronX N200 ISA v2.0.0
 Structural validation, tile-group validation and instruction decoding.
 """
 
 from collections.abc import Mapping
+from typing import Optional
 
 try:
     from .isa_n200 import (
@@ -287,14 +289,14 @@ def _validate_format_m(
         if imm != 0:
             raise EncodingError(
                 "DMA_WAIT requires the immediate field to be zero."
-    )            
-
+            )
+            
 def _validate_format_s(
     opcode: ISA,
     scope: int,
     cond: int,
     imm: int,
-    tile_group_config: Mapping | None = None,
+    tile_group_config: Optional[Mapping] = None,
 ) -> None:
     if opcode == ISA.SC_BRANCH:
         if scope != 0:
@@ -338,7 +340,7 @@ def _validate_format_s(
 
 def is_legal_instruction(
     instruction: int,
-    tile_group_config: Mapping | None = None,
+    tile_group_config: Optional[Mapping] = None,
 ) -> bool:
     """Return True only for structurally legal N200 instructions.
 
@@ -359,7 +361,7 @@ def is_legal_instruction(
 
 def validate_instruction(
     instruction: int,
-    tile_group_config: Mapping | None = None,
+    tile_group_config: Optional[Mapping] = None,
 ) -> int:
     """Validate a complete instruction and return its 32-bit word.
 
@@ -426,7 +428,7 @@ def validate_instruction(
 def decode_word(
     instruction: int,
     strict: bool = True,
-    tile_group_config: Mapping | None = None,
+    tile_group_config: Optional[Mapping] = None,
 ) -> dict:
     """Decode a 32-bit instruction into its architectural fields.
 
@@ -551,5 +553,4 @@ __all__ = [
     "decode_word",
     "decode_signed_immediate",
     "encode_signed_immediate",
-        ]
-    
+    ]
