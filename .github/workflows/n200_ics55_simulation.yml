@@ -76,6 +76,8 @@ jobs:
 
           python3 verification/ics55/test_isa_conformance.py
 
+          python3 verification/ics55/test_emulator_structural_conformance.py
+
           iverilog -g2012 \
             -s tb_isa_conformance \
             -o isa_conformance_test \
@@ -379,6 +381,7 @@ jobs:
 
           echo "N200 ICS55 Simulation: PASS"
           echo "ISA differential conformance: PASS"
+          echo "Emulator structural conformance: PASS"
           echo "Core verification: PASS"
           echo "Tile verification: PASS"
           echo "Systolic 2x2 verification: PASS"
