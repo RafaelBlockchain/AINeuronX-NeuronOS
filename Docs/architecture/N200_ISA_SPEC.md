@@ -1,3 +1,4 @@
+
 AINeuronX N200 Instruction Set Architecture (ISA) Specification
 
 - Document ID: "N200-ISA-SPEC-001"
@@ -346,6 +347,7 @@ Tensor operations MUST complete their architectural effects before retiring. A r
 
 A "SYNC" instruction remains a pipeline ordering fence for covered operations that may still be in flight in an implementation. It does not convert a synchronous Tensor instruction into an asynchronous operation.
 
+
 5.4 DMA Domain
 
 Mnemonic| Opcode| Format| Syntax| Semantics
@@ -450,7 +452,38 @@ A transfer acceptance event is not a completion event. Implementations MUST NOT 
 
 5.5.3 BARRIER
 
-"BARRIER" synchronizes the participating tile group identified by its scope field. Exact supported scope encodings MUST be enforced consistently by compiler, emulator, and RTL. Unallocated scope encodings MUST be rejected.
+"BARRIER" synchronizes the participating tile group identified by its scope field.
+
+Encoding:
+
+- "scope[4:0]" identifies a configured tile-group ID in the range 0–31.
+- "cond[4:0]" MUST be zero.
+- "imm[11:0]" MUST be zero.
+- Any nonzero "cond" or "imm" value MUST raise "illegal_instr".
+
+Tile-group configuration:
+
+- The platform MUST define the tile-group configuration before BARRIER execution.
+- Each configured group ID MUST identify at least one participating tile.
+- Group IDs range from 0 through 31. This range does not imply that all IDs are configured.
+- A scope referring to an unconfigured group MUST raise "illegal_instr".
+- Tile-group membership MUST remain stable while a barrier operation for that group is pending.
+- The same tile-group configuration MUST be used by compiler target validation, emulator execution, and RTL execution.
+
+Synchronization behavior:
+
+- Every participating tile MUST reach the matching BARRIER before the group barrier is released.
+- A tile MUST NOT pass the barrier until all participating tiles in that configured group have reached the same barrier instance.
+- Barrier completion MUST release all participating tiles consistently.
+- Implementations MUST prevent mismatched group membership or configuration changes from causing premature barrier release.
+
+Validation:
+
+- The compiler MUST validate the scope against the target platform's configured tile groups.
+- The emulator MUST reject scopes that do not identify a configured group.
+- The RTL MUST reject scopes that do not identify a configured group.
+- Compiler, emulator, and RTL MUST agree on group membership and barrier behavior.
+- Invalid scope encodings or unconfigured group IDs MUST be rejected as "illegal_instr".
 
 6. Illegal Instructions and Architectural Faults
 
@@ -464,6 +497,9 @@ A transfer acceptance event is not a completion event. Implementations MUST NOT 
 8. A descriptor validation failure MUST NOT silently start a partial Tensor operation or DMA transfer.
 9. A DMA execution error MUST be reported through the descriptor status/error contract and the architectural fault mechanism.
 10. Hardware, emulator, and compiler legality checks MUST agree.
+11. A BARRIER instruction with nonzero "cond" or "imm" fields MUST raise "illegal_instr".
+12. A BARRIER instruction referencing an unconfigured tile-group ID MUST raise "illegal_instr".
+13. A BARRIER instruction MUST NOT execute using an undefined or changing tile-group configuration.
 
 The exact exception delivery mechanism is implementation-specific. Architectural fault classification MUST remain consistent.
 
@@ -499,6 +535,9 @@ A conformant N200 ISA implementation MUST demonstrate:
 16. Correct DMA transport selection, addressing, row handling, completion, and error reporting.
 17. Correct DMA_WAIT and SYNC_DMA visibility behavior.
 18. Applicable architectural tests for every instruction claimed as implemented.
+19. Correct BARRIER scope validation against configured tile groups.
+20. Correct tile-group membership enforcement and barrier release behavior.
+21. Consistent BARRIER configuration and execution semantics across compiler, emulator, and RTL.
 
 A decoder-only test does not establish Tensor or DMA execution conformance.
 
@@ -537,6 +576,9 @@ The following areas require independent implementation evidence:
 - VLEN and mask control mechanisms.
 - Synchronization behavior.
 - Compiler, emulator, RTL, and runtime agreement.
+- BARRIER tile-group configuration and membership validation.
+- BARRIER synchronization, release, and invalid-scope fault behavior.
+- Compiler, emulator, and RTL agreement for configured tile groups.
 
 Implementation status MUST be reported separately from specification status. No instruction or subsystem may be labeled conformant solely because its opcode or architectural behavior appears in this document.
 
@@ -561,5 +603,10 @@ Version 2.0.0 — Architectural Closure Update
 - Reserved domain "0xF"; no Trap or Debug opcode is allocated.
 - Separated normative architecture from implementation conformance.
 - Identified remaining bit-exact numeric and implementation validation requirements.
+- Defined BARRIER scope as a configured tile-group identifier (0–31).
+- Defined BARRIER reserved-field restrictions for cond and imm.
+- Defined tile-group configuration, membership stability, and synchronization behavior.
+- Required consistent BARRIER validation across compiler, emulator, and RTL.
 
 End of N200 ISA Specification
+
