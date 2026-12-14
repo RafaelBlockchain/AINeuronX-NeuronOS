@@ -289,8 +289,9 @@ def _validate_format_m(
         if imm != 0:
             raise EncodingError(
                 "DMA_WAIT requires the immediate field to be zero."
-            )
-            
+)
+    
+
 def _validate_format_s(
     opcode: ISA,
     scope: int,
@@ -553,4 +554,4 @@ __all__ = [
     "decode_word",
     "decode_signed_immediate",
     "encode_signed_immediate",
-    ]
+]
