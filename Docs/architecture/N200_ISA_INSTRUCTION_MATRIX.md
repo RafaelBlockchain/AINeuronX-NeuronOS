@@ -1,3 +1,4 @@
+
 AINeuronX N200 — ISA Instruction Matrix
 
 - Document ID: "N200-ISA-MATRIX-001"
@@ -593,94 +594,7 @@ Transfer direction:
 - "DMA_LOAD": remote source, local destination.
 - "DMA_STORE": local source, remote destination.
 - "DMA_SEND": local source, NoC remote destination.
-- "DMA_RECV": NoC remote source, local destination.
-
-9.5 DMA Transfer Dimensions
-
-The following descriptor relationship is mandatory:
-
-"byte_count = row_bytes × row_count"
-
-Requirements:
-
-- "row_bytes" MUST be greater than zero.
-- "row_count" MUST be greater than zero.
-- For a single-row transfer, both stride fields MUST be zero.
-- For a multi-row transfer, both stride fields MUST be at least "row_bytes".
-- Address calculations for every row MUST be checked for overflow.
-
-9.6 DMA Completion Status
-
-Value| Meaning
-"0x00000000"| IDLE
-"0x00000001"| IN_PROGRESS
-"0x00000002"| COMPLETE
-"0x00000003"| ERROR
-
-9.7 DMA Error Codes
-
-Value| Meaning
-"0x00000000"| No error
-"0x00000001"| Invalid descriptor
-"0x00000002"| Address overflow
-"0x00000003"| Alignment error
-"0x00000004"| Invalid endpoint
-"0x00000005"| Memory or bus error
-"0x00000006"| Transfer timeout
-
-Software MUST initialize completion status to IDLE and error code to zero before launching a transfer.
-
-Hardware MUST set IN_PROGRESS after accepting a transfer.
-
-Hardware MUST report COMPLETE or ERROR when the transfer reaches a terminal state.
-
-The error code MUST be written before or together with the transition to ERROR.
-
-A transfer MUST NOT be reported COMPLETE before its writes are visible in the destination memory domain defined by the implementation.
-
-9.8 DMA_WAIT
-
-"DMA_WAIT" selects its descriptor using "D[reg]".
-
-Required encoding:
-
-- "reg": DMA descriptor register.
-- "base": MUST equal zero.
-- "imm": MUST equal zero.
-
-Syntax:
-
-"DMA_WAIT reg, 0, 0"
-
-Behavior:
-
-- Waits until completion status is COMPLETE or ERROR.
-- Returns only after a terminal status is observed.
-- ERROR completion MUST be reported as a DMA execution fault.
-- The complete Format M payload restriction MUST be enforced.
-
-9.9 DMA Conformance
-
-DMA implementation conformance requires tests covering:
-
-- Descriptor pointer loading.
-- Descriptor validation.
-- HOST transport.
-- NoC transport.
-- Transfer direction.
-- Local and remote address calculations.
-- Address overflow.
-- Row dimensions.
-- Stride validation.
-- Completion transitions.
-- Error reporting.
-- DMA_WAIT behavior.
-- Destination memory visibility.
-- Descriptor protection during active transfers.
-
-A simulated DMA state machine alone does not establish real memory-transfer conformance.
-
----
+- "DMA_RECV": NoC remote source, local des
 
 10. Instruction Matrix — Synchronization Domain
 
@@ -716,9 +630,97 @@ Requirements:
 
 "BARRIER" synchronizes the participating tile group identified by its scope field.
 
-- Supported scope encodings MUST be enforced consistently.
-- Unallocated scope encodings MUST be rejected.
-- Compiler, emulator and RTL MUST agree on supported scope behavior.
+10.3.1 BARRIER Encoding
+
+BARRIER uses Format S.
+
+Field| Bits| Width| Requirement
+scope| "[21:17]"| 5| Configured tile-group ID, 0–31
+cond| "[16:12]"| 5| MUST equal zero
+imm| "[11:0]"| 12| MUST equal zero
+
+Encoding requirements:
+
+- "scope[4:0]" identifies a configured tile-group ID in the range 0–31.
+- "cond[4:0]" MUST be zero.
+- "imm[11:0]" MUST be zero.
+- Any nonzero "cond" or "imm" value MUST raise "illegal_instr".
+- The five-bit scope field permits 32 possible group identifiers. It does not imply that all identifiers are configured or available.
+
+10.3.2 Tile-Group Configuration
+
+- The platform MUST define the tile-group configuration before BARRIER execution.
+- Each configured group ID MUST identify at least one participating tile.
+- Group IDs range from 0 through 31.
+- A scope referring to an unconfigured group MUST raise "illegal_instr".
+- Tile-group membership MUST remain stable while a barrier operation for that group is pending.
+- The same tile-group configuration MUST be used by compiler target validation, emulator execution, and RTL execution.
+- The target platform configuration MUST identify the participating tiles associated with every configured group ID.
+- An empty or undefined tile group MUST NOT be treated as a valid configured group.
+
+10.3.3 BARRIER Synchronization Behavior
+
+- Every participating tile MUST reach the matching BARRIER before the group barrier is released.
+- A tile MUST NOT pass the barrier until all participating tiles in that configured group have reached the same barrier instance.
+- Barrier completion MUST release all participating tiles consistently.
+- Implementations MUST prevent mismatched group membership or configuration changes from causing premature barrier release.
+- A barrier operation MUST be associated with its configured group and matching barrier instance.
+- A tile outside the configured group MUST NOT be counted as a participant in that group's barrier.
+- A tile MUST NOT be released from a barrier before all configured participants have reached the matching barrier instance.
+
+10.3.4 BARRIER Validation Requirements
+
+Compiler:
+
+- The compiler MUST validate the scope against the target platform's configured tile groups.
+- The compiler MUST reject a scope that is not configured for the selected target.
+- The compiler MUST reject nonzero "cond" and "imm" fields.
+- Target topology information MUST be available to the compiler's target-validation process.
+
+Emulator:
+
+- The emulator MUST use the configured tile-group mapping for the selected target.
+- The emulator MUST reject scopes that do not identify a configured group.
+- The emulator MUST reject nonzero "cond" and "imm" fields.
+- The emulator MUST enforce configured group membership and matching barrier behavior.
+
+RTL:
+
+- The RTL MUST use the configured tile-group mapping for the implemented target.
+- The RTL MUST reject scopes that do not identify a configured group.
+- The RTL MUST reject nonzero "cond" and "imm" fields.
+- The RTL MUST enforce configured group membership and barrier release behavior.
+
+Cross-implementation requirements:
+
+- Compiler, emulator, and RTL MUST agree on group membership and barrier behavior.
+- Invalid scope encodings or unconfigured group IDs MUST be rejected as "illegal_instr".
+- An implementation MUST NOT silently substitute a default tile group for an unconfigured scope.
+- A configuration mismatch MUST NOT produce a successful BARRIER execution.
+
+10.3.5 BARRIER Conformance
+
+BARRIER implementation conformance requires tests covering:
+
+- All 32 possible scope field encodings.
+- Configured group acceptance.
+- Unconfigured group rejection.
+- Empty group rejection.
+- Nonzero "cond" rejection.
+- Nonzero "imm" rejection.
+- Single-tile configured group behavior.
+- Multi-tile group synchronization.
+- Waiting for all configured participants.
+- Consistent release of participating tiles.
+- Exclusion of nonparticipating tiles.
+- Tile-group membership stability while a barrier is pending.
+- Compiler target-topology validation.
+- Emulator configured-group validation.
+- RTL configured-group validation.
+- Compiler/emulator/RTL configuration agreement.
+- Invalid configuration and scope fault behavior.
+
+No BARRIER implementation is considered conformant solely because it decodes opcode "0x39".
 
 ---
 
@@ -761,6 +763,11 @@ The following conditions MUST be rejected:
 12. Invalid BARRIER scope.
 13. Invalid descriptor alignment.
 14. Address overflow.
+15. BARRIER with nonzero "cond" field.
+16. BARRIER with nonzero "imm" field.
+17. BARRIER referencing an unconfigured tile-group ID.
+18. BARRIER referencing an undefined or empty tile group.
+19. BARRIER execution using an undefined or changing tile-group configuration.
 
 A descriptor validation failure MUST NOT silently initiate a partial Tensor operation or DMA transfer.
 
@@ -769,6 +776,8 @@ A DMA execution error MUST be reported through the descriptor status/error contr
 Hardware, emulator and compiler legality checks MUST agree.
 
 The exact exception delivery mechanism is implementation-specific. Architectural fault classification MUST remain consistent.
+
+BARRIER configuration validation MUST distinguish a syntactically valid five-bit scope value from a configured tile-group ID. A scope value between 0 and 31 is not sufficient to establish that the corresponding group exists.
 
 ---
 
@@ -796,10 +805,14 @@ DMA HOST engine| Actual transfer and error tests| PENDING
 DMA NoC engine| Endpoint and transfer tests| PENDING
 DMA completion| Status transitions and DMA_WAIT tests| PENDING
 DMA visibility| Destination visibility and SYNC_DMA tests| PENDING
-Synchronization| SYNC and BARRIER tests| PENDING
-Compiler| Encoding and decoding agreement| PENDING
-Emulator| Architectural execution agreement| PENDING
-RTL| Decoder and execution conformance| PENDING
+SYNC synchronization| Vector and Tensor retirement tests| PENDING
+BARRIER encoding validation| Scope, cond and imm legality tests| PENDING
+BARRIER tile-group configuration| Configured group mapping and membership validation| PENDING
+BARRIER synchronization| Multi-tile arrival, waiting and release tests| PENDING
+BARRIER cross-implementation agreement| Compiler, emulator and RTL topology and behavior agreement| PENDING
+Compiler| Encoding and decoding agreement, including target topology validation| PENDING
+Emulator| Architectural execution agreement, including configured BARRIER groups| PENDING
+RTL| Decoder and execution conformance, including configured BARRIER groups| PENDING
 N200 Virtual Runtime| Architectural compatibility and execution tests| PENDING
 
 A component may be marked "CONFORMANT" only after the applicable tests pass and the evidence is recorded.
@@ -809,6 +822,8 @@ Passing decoder tests does not establish Tensor or DMA execution conformance.
 A simulation-only DMA state machine does not establish real memory-transfer conformance.
 
 A narrower runtime implementation MUST NOT be declared fully conformant with the 512-bit N200 ISA architecture.
+
+BARRIER conformance MUST NOT be declared without evidence that compiler, emulator, and RTL use equivalent configured tile-group mappings and synchronization behavior.
 
 ---
 
@@ -901,13 +916,52 @@ The N200 ISA validation suite MUST include the following categories.
 
 14.6 Synchronization Tests
 
+SYNC:
+
 - SYNC Vector retirement.
 - SYNC Tensor retirement.
+- SYNC behavior for covered operations.
+- SYNC must not be interpreted as DMA completion.
+
+SYNC_DMA:
+
 - SYNC_DMA completed-write visibility.
-- BARRIER supported scope behavior.
-- Invalid BARRIER scope rejection.
-- Concurrent operation retirement.
+- DMA destination visibility before completion exposure.
+- Hardware/emulator visibility agreement.
+
+BARRIER encoding:
+
+- Correct Format S field extraction.
+- All 32 possible scope field encodings.
+- Nonzero cond rejection.
+- Nonzero imm rejection.
+- Invalid scope rejection.
+- Unconfigured group ID rejection.
+- Undefined group rejection.
+- Empty group rejection.
+
+BARRIER tile-group configuration:
+
+- Configured group lookup.
+- Target topology validation.
+- Compiler configured-group validation.
+- Emulator configured-group validation.
+- RTL configured-group validation.
+- Identical group membership across compiler, emulator and RTL.
+- Stable membership while a barrier is pending.
+- Rejection of undefined or inconsistent configuration.
+
+BARRIER synchronization:
+
+- Single-tile group synchronization.
+- Multi-tile group synchronization.
+- Waiting for all configured participants.
+- Prevention of premature barrier release.
+- Consistent release of all participating tiles.
+- Exclusion of nonparticipating tiles.
+- Matching barrier instance behavior.
 - Hardware/emulator consistency.
+- RTL/emulator synchronization agreement.
 
 14.7 Cross-Implementation Tests
 
@@ -917,6 +971,11 @@ The N200 ISA validation suite MUST include the following categories.
 - Descriptor parsing agreement.
 - Fault classification agreement.
 - DMA status and visibility agreement.
+- Compiler target topology versus emulator tile-group configuration.
+- Emulator tile-group configuration versus RTL tile-group configuration.
+- BARRIER encoding legality agreement.
+- BARRIER group membership agreement.
+- BARRIER synchronization and release agreement.
 
 ---
 
@@ -963,10 +1022,19 @@ Version 2.0.0 — Matrix Reconciliation Update
 - Defined the complete "DMA_WAIT" Format M encoding restriction.
 - Distinguished Tensor retirement from DMA completion and visibility.
 - Clarified "SYNC", "SYNC_DMA" and "BARRIER".
+- Defined BARRIER scope as a configured tile-group identifier in the range 0–31.
+- Defined BARRIER Format S field restrictions: cond and imm MUST be zero.
+- Defined tile-group configuration and nonempty group requirements.
+- Defined tile-group membership stability while a barrier is pending.
+- Defined BARRIER participant arrival, matching barrier instance and release behavior.
+- Required compiler target-topology validation for configured tile groups.
+- Required emulator and RTL validation against the same tile-group configuration.
+- Required cross-implementation agreement for BARRIER configuration and execution.
+- Expanded BARRIER illegal-instruction conditions and architectural fault validation.
+- Expanded synchronization conformance tracking and required architectural tests.
 - Reserved domain "0xF" without Trap or Debug opcode allocation.
 - Separated architectural definition from implementation conformance.
 - Expanded the required architectural validation suite.
 - Preserved N200 ISA version "v2.0.0".
 
 End of N200 ISA Instruction Matrix
-
