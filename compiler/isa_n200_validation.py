@@ -1,6 +1,8 @@
 """AINeuronX N200 ISA v2.0.0
-Structural validation and instruction decoding.
+Structural validation, tile-group validation and instruction decoding.
 """
+
+from collections.abc import Mapping
 
 try:
     from .isa_n200 import (
@@ -77,6 +79,96 @@ def is_legal_instruction_header(instruction: int) -> bool:
         opcode in OPCODE_DOMAIN
         and OPCODE_DOMAIN[opcode] == domain
     )
+
+
+def _validate_tile_group_config(tile_group_config: Mapping) -> dict:
+    """Validate and normalize the configured tile-group topology.
+
+    Expected format:
+        {
+            0: (0, 1, 2, 3),
+            1: (4, 5, 6, 7),
+        }
+
+    Group IDs must be in range 0..31. Every configured group
+    must contain at least one unique, non-negative tile ID.
+    """
+
+    if not isinstance(tile_group_config, Mapping):
+        raise EncodingError(
+            "BARRIER requires tile_group_config as a mapping "
+            "of tile-group IDs to tile-member collections."
+        )
+
+    normalized = {}
+
+    for group_id, members in tile_group_config.items():
+        if (
+            isinstance(group_id, bool)
+            or not isinstance(group_id, int)
+            or not 0 <= group_id <= 31
+        ):
+            raise EncodingError(
+                "Tile-group IDs must be integers in range 0..31."
+            )
+
+        if isinstance(members, (str, bytes, bytearray)):
+            raise EncodingError(
+                f"Tile group {group_id} must use a collection "
+                "of tile IDs, not a string or byte sequence."
+            )
+
+        if not isinstance(members, (tuple, list, set, frozenset)):
+            raise EncodingError(
+                f"Tile group {group_id} must use a tuple, list, "
+                "set or frozenset of tile IDs."
+            )
+
+        if len(members) == 0:
+            raise EncodingError(
+                f"Tile group {group_id} must contain at least one tile."
+            )
+
+        validated_members = []
+
+        for tile_id in members:
+            if (
+                isinstance(tile_id, bool)
+                or not isinstance(tile_id, int)
+                or tile_id < 0
+            ):
+                raise EncodingError(
+                    f"Tile IDs in group {group_id} must be "
+                    "non-negative integers."
+                )
+
+            if tile_id in validated_members:
+                raise EncodingError(
+                    f"Tile group {group_id} contains duplicate "
+                    f"tile ID {tile_id}."
+                )
+
+            validated_members.append(tile_id)
+
+        normalized[group_id] = tuple(validated_members)
+
+    return normalized
+
+
+def _validate_barrier_scope(
+    scope: int,
+    tile_group_config: Mapping,
+) -> None:
+    """Require BARRIER scope to identify a configured non-empty group."""
+
+    normalized_config = _validate_tile_group_config(
+        tile_group_config
+    )
+
+    if scope not in normalized_config:
+        raise EncodingError(
+            f"BARRIER references unconfigured tile-group ID {scope}."
+        )
 
 
 def _validate_dtype(
@@ -195,14 +287,14 @@ def _validate_format_m(
         if imm != 0:
             raise EncodingError(
                 "DMA_WAIT requires the immediate field to be zero."
-            )
-
+    )            
 
 def _validate_format_s(
     opcode: ISA,
     scope: int,
     cond: int,
     imm: int,
+    tile_group_config: Mapping | None = None,
 ) -> None:
     if opcode == ISA.SC_BRANCH:
         if scope != 0:
@@ -223,6 +315,13 @@ def _validate_format_s(
             raise EncodingError(
                 "BARRIER requires cond and imm fields to be zero."
             )
+
+        if tile_group_config is None:
+            raise EncodingError(
+                "BARRIER requires an explicit tile_group_config."
+            )
+
+        _validate_barrier_scope(scope, tile_group_config)
         return
 
     if opcode == ISA.SYNC_DMA:
@@ -237,19 +336,36 @@ def _validate_format_s(
     )
 
 
-def is_legal_instruction(instruction: int) -> bool:
-    """Return True only for structurally legal N200 instructions."""
+def is_legal_instruction(
+    instruction: int,
+    tile_group_config: Mapping | None = None,
+) -> bool:
+    """Return True only for structurally legal N200 instructions.
+
+    BARRIER additionally requires an explicit, valid tile-group
+    configuration containing the encoded scope.
+    """
 
     try:
-        validate_instruction(instruction)
+        validate_instruction(
+            instruction,
+            tile_group_config=tile_group_config,
+        )
     except (EncodingError, TypeError, ValueError):
         return False
 
     return True
 
 
-def validate_instruction(instruction: int) -> int:
-    """Validate a complete instruction and return its 32-bit word."""
+def validate_instruction(
+    instruction: int,
+    tile_group_config: Mapping | None = None,
+) -> int:
+    """Validate a complete instruction and return its 32-bit word.
+
+    For BARRIER, tile_group_config is mandatory and must map
+    configured group IDs to non-empty collections of tile IDs.
+    """
 
     word = _require_word(instruction)
 
@@ -296,6 +412,7 @@ def validate_instruction(instruction: int) -> int:
             field_21_17,
             field_16_12,
             immediate,
+            tile_group_config=tile_group_config,
         )
 
     else:
@@ -306,18 +423,27 @@ def validate_instruction(instruction: int) -> int:
     return word
 
 
-def decode_word(instruction: int, strict: bool = True) -> dict:
+def decode_word(
+    instruction: int,
+    strict: bool = True,
+    tile_group_config: Mapping | None = None,
+) -> dict:
     """Decode a 32-bit instruction into its architectural fields.
 
     When strict=True, the complete instruction must be legal.
     When strict=False, raw fields are returned even for illegal
-    domain/opcode combinations.
+    domain/opcode combinations or invalid structural payloads.
+
+    BARRIER legality is evaluated using tile_group_config.
     """
 
     word = _require_word(instruction)
 
     if strict:
-        validate_instruction(word)
+        validate_instruction(
+            word,
+            tile_group_config=tile_group_config,
+        )
 
     domain_value = (word >> 28) & 0xF
     opcode_value = (word >> 22) & 0x3F
@@ -333,7 +459,10 @@ def decode_word(instruction: int, strict: bool = True) -> dict:
         opcode = None
 
     header_legal = is_legal_instruction_header(word)
-    instruction_legal = is_legal_instruction(word)
+    instruction_legal = is_legal_instruction(
+        word,
+        tile_group_config=tile_group_config,
+    )
 
     decoded = {
         "word": word,
@@ -422,4 +551,5 @@ __all__ = [
     "decode_word",
     "decode_signed_immediate",
     "encode_signed_immediate",
-]
+        ]
+    
