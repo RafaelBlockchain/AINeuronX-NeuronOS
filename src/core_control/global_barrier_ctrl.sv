@@ -59,7 +59,8 @@ module global_barrier_ctrl #(
             for (comb_t = 0; comb_t < N_TILES; comb_t = comb_t + 1) begin
                 if (
                     barrier_arrive[comb_t] &&
-                    barrier_scope[comb_t*SCOPE_WIDTH +: SCOPE_WIDTH] == comb_g
+                    barrier_scope[comb_t*SCOPE_WIDTH +: SCOPE_WIDTH] ==
+                        comb_g[SCOPE_WIDTH-1:0]
                 ) begin
                     if (
                         !group_config_changed[comb_g] &&
