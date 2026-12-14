@@ -14,6 +14,7 @@ from compiler.isa_n200 import (
     encode_s,
 )
 from compiler.isa_n200_validation import (
+    decode_word as decode_compiler_word,
     is_legal_instruction,
     validate_instruction,
 )
@@ -407,7 +408,9 @@ def verify_vector_reduce_constraints() -> None:
     )
 
     print("[OK] V_REDUCE: src1=0 obligatorio.")
-    
+
+
+
 
 def verify_barrier_constraints() -> None:
     """Comprueba el contrato normativo de BARRIER y su topología."""
@@ -542,8 +545,8 @@ def verify_barrier_constraints() -> None:
         tile_group_config=tile_group_config,
     )
 
-    # decode_word debe reflejar la misma legalidad.
-    decoded_valid = decode_word(
+    # La decodificación estructural corresponde al compilador.
+    decoded_valid = decode_compiler_word(
         valid_group_0,
         strict=False,
         tile_group_config=tile_group_config,
@@ -552,7 +555,7 @@ def verify_barrier_constraints() -> None:
     assert decoded_valid["header_legal"]
     assert decoded_valid["instruction_legal"]
 
-    decoded_invalid = decode_word(
+    decoded_invalid = decode_compiler_word(
         invalid_group,
         strict=False,
         tile_group_config=tile_group_config,
@@ -563,7 +566,7 @@ def verify_barrier_constraints() -> None:
 
     # La decodificación estricta debe rechazar el grupo no configurado.
     try:
-        decode_word(
+        decode_compiler_word(
             invalid_group,
             strict=True,
             tile_group_config=tile_group_config,
@@ -572,7 +575,7 @@ def verify_barrier_constraints() -> None:
         pass
     else:
         raise AssertionError(
-            "decode_word(strict=True) aceptó un BARRIER "
+            "decode_compiler_word(strict=True) aceptó un BARRIER "
             "con grupo no configurado."
         )
 
@@ -690,4 +693,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    
