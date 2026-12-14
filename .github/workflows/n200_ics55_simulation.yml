@@ -78,6 +78,8 @@ jobs:
 
           python3 verification/ics55/test_emulator_structural_conformance.py
 
+          python3 verification/ics55/test_compiler_codegen.py
+
           iverilog -g2012 \
             -s tb_isa_conformance \
             -o isa_conformance_test \
@@ -338,6 +340,61 @@ jobs:
       # ==============================================
       # VERILATOR LINT - SYSTOLIC NXN 32X32
       # ==============================================
+
+      - name: Verilator lint - N200 Systolic NXN 32x32
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            -GARRAY_SIZE=32 \
+            --top-module AINeuronX_N200_SYSTOLIC_NXN \
+            src/AINeuronX_N200_CORE.SV \
+            src/tiles/AINeuronX_TILE_XY.sv \
+            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+      # ==============================================
+      # CLEANUP
+      # ==============================================
+
+      - name: Clean simulation artifacts
+        if: always()
+        run: |
+          set -euo pipefail
+
+          rm -f \
+            isa_conformance_test \
+            core_test \
+            tile_test \
+            systolic_2x2_test \
+            systolic_4x4_test \
+            systolic_8x8_test \
+            systolic_16x16_test \
+            systolic_32x32_test
+
+      # ==============================================
+      # FINAL STATUS
+      # ==============================================
+
+      - name: N200 ICS55 Verification Summary
+        if: success()
+        run: |
+          set -euo pipefail
+
+          echo "N200 ICS55 Simulation: PASS"
+          echo "ISA differential conformance: PASS"
+          echo "Emulator structural conformance: PASS"
+          echo "Compiler codegen conformance: PASS"
+          echo "Core verification: PASS"
+          echo "Tile verification: PASS"
+          echo "Systolic 2x2 verification: PASS"
+          echo "Systolic 4x4 verification: PASS"
+          echo "Systolic 8x8 verification: PASS"
+          echo "Systolic 16x16 verification: PASS"
+          echo "Systolic 32x32 verification: PASS"
+          echo "Verilator lint: PASS"
+          echo "Node.js 24: CONFIGURED"
+          ==============================
 
       - name: Verilator lint - N200 Systolic NXN 32x32
         run: |
