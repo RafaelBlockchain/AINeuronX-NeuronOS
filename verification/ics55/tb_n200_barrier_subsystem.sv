@@ -20,11 +20,9 @@ module tb_n200_barrier_subsystem;
     ) dut (
         .clk(clk),
         .rst_n(rst_n),
-
         .instr_barrier(instr_barrier),
         .instr_barrier_scope(instr_barrier_scope),
         .tile_group_config(tile_group_config),
-
         .core_stall(core_stall),
         .illegal_instr(illegal_instr)
     );
@@ -49,7 +47,9 @@ module tb_n200_barrier_subsystem;
             instr_barrier = '0;
             instr_barrier_scope = '0;
 
-            repeat (3) begin
+            // Two cycles are sufficient to capture the result,
+            // including the one-cycle illegal_instr pulse.
+            repeat (2) begin
                 @(posedge clk);
                 #1;
             end
@@ -136,23 +136,22 @@ module tb_n200_barrier_subsystem;
         @(negedge clk);
         tile_group_config[0*N_TILES +: N_TILES] = 4'b0101;
 
-        repeat (3) begin
-            @(posedge clk);
-            #1;
-        end
-
-        if (illegal_instr !== 4'b0011)
-            $fatal(1, "Pending membership change was not rejected");
-
-        if (core_stall !== 4'b0000)
-            $fatal(1, "Tile did not exit after membership change");
-
-        @(negedge clk);
-
         repeat (2) begin
             @(posedge clk);
             #1;
         end
+
+        // Only tile 0 was waiting at the barrier.
+        if (illegal_instr !== 4'b0001)
+            $fatal(1, "Waiting tile did not receive membership-change exception");
+
+        if (core_stall !== 4'b0000)
+            $fatal(1, "Tile did not exit after membership change");
+
+        // Verify that illegal_instr clears after one cycle.
+        @(negedge clk);
+        @(posedge clk);
+        #1;
 
         if (illegal_instr !== 4'b0000)
             $fatal(1, "Illegal instruction output did not clear");
