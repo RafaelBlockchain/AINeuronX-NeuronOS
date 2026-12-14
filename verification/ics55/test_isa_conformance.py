@@ -29,10 +29,17 @@ def make_raw_instruction(domain: int, opcode: int) -> int:
     return ((domain & 0xF) << 28) | ((opcode & 0x3F) << 22)
 
 
-def expect_rejected(word: int, description: str) -> None:
-    """Exige que el validador rechace una instrucción estructuralmente ilegal."""
+def expect_rejected(
+    word: int,
+    description: str,
+    tile_group_config=None,
+) -> None:
+    """Exige que el validador rechace una instrucción ilegal."""
     try:
-        validate_instruction(word)
+        validate_instruction(
+            word,
+            tile_group_config=tile_group_config,
+        )
     except (ValueError, TypeError):
         pass
     else:
@@ -41,24 +48,38 @@ def expect_rejected(word: int, description: str) -> None:
             f"(0x{word:08X})"
         )
 
-    assert not is_legal_instruction(word), (
+    assert not is_legal_instruction(
+        word,
+        tile_group_config=tile_group_config,
+    ), (
         f"is_legal_instruction aceptó una instrucción ilegal: {description}"
     )
 
 
 def verify_all_allocated_opcodes() -> None:
-    """Comprueba que todos los opcodes asignados se codifican y decodifican."""
+    """Comprueba todos los opcodes asignados con topología válida."""
     checked = 0
+
+    tile_group_config = {
+        0: (0, 1, 2, 3),
+    }
 
     for isa_opcode in ISA:
         word = encode(isa_opcode)
 
-        # El validador del compilador debe aceptar la instrucción completa.
-        assert validate_instruction(word) == word, (
+        if isa_opcode == ISA.BARRIER:
+            config = tile_group_config
+        else:
+            config = None
+
+        assert validate_instruction(
+            word,
+            tile_group_config=config,
+        ) == word, (
             f"El validador rechazó {isa_opcode.name}: {word:#010x}"
         )
 
-        # El emulador debe reconocer el dominio y opcode correspondientes.
+        # El emulador comprueba el dominio y opcode.
         decoded = decode_word(word)
 
         assert not decoded.illegal, (
@@ -136,6 +157,7 @@ def verify_dma_wait_constraints() -> None:
         base=0,
         imm=0,
     )
+
     assert validate_instruction(valid_word) == valid_word
 
     invalid_base = encode_m(
@@ -144,7 +166,11 @@ def verify_dma_wait_constraints() -> None:
         base=1,
         imm=0,
     )
-    expect_rejected(invalid_base, "DMA_WAIT con base distinto de cero")
+
+    expect_rejected(
+        invalid_base,
+        "DMA_WAIT con base distinto de cero",
+    )
 
     invalid_imm = encode_m(
         ISA.DMA_WAIT,
@@ -152,7 +178,11 @@ def verify_dma_wait_constraints() -> None:
         base=0,
         imm=1,
     )
-    expect_rejected(invalid_imm, "DMA_WAIT con imm distinto de cero")
+
+    expect_rejected(
+        invalid_imm,
+        "DMA_WAIT con imm distinto de cero",
+    )
 
     print("[OK] DMA_WAIT: base=0 e imm=0 obligatorios.")
 
@@ -203,7 +233,6 @@ def verify_t_act_constraints() -> None:
 
                 checked += 1
 
-    # src1 debe ser cero.
     invalid_src1 = encode_r(
         ISA.T_ACT,
         dst=1,
@@ -211,11 +240,15 @@ def verify_t_act_constraints() -> None:
         src1=1,
         flags=int(DType.FP16),
     )
-    expect_rejected(invalid_src1, "T_ACT con src1 distinto de cero")
 
-    # Activaciones 011 y 111 están reservadas.
+    expect_rejected(
+        invalid_src1,
+        "T_ACT con src1 distinto de cero",
+    )
+
     for activation in (0b011, 0b111):
         flags = int(DType.FP16) | (activation << 4)
+
         word = encode_r(
             ISA.T_ACT,
             dst=1,
@@ -223,12 +256,12 @@ def verify_t_act_constraints() -> None:
             src1=0,
             flags=flags,
         )
+
         expect_rejected(
             word,
             f"T_ACT con activación reservada {activation:03b}",
         )
 
-    # DType 101 está reservado.
     invalid_dtype = encode_r(
         ISA.T_ACT,
         dst=1,
@@ -236,9 +269,12 @@ def verify_t_act_constraints() -> None:
         src1=0,
         flags=0b101,
     )
-    expect_rejected(invalid_dtype, "T_ACT con DType reservado")
 
-    # El bit 3 solo puede seleccionar subtipo cuando DType es FP8.
+    expect_rejected(
+        invalid_dtype,
+        "T_ACT con DType reservado",
+    )
+
     invalid_subtype = encode_r(
         ISA.T_ACT,
         dst=1,
@@ -246,6 +282,7 @@ def verify_t_act_constraints() -> None:
         src1=0,
         flags=int(DType.FP16) | (1 << 3),
     )
+
     expect_rejected(
         invalid_subtype,
         "T_ACT con subtipo FP8 sobre FP16",
@@ -288,12 +325,13 @@ def verify_dtype_and_modifier_constraints() -> None:
                 src1=3,
                 flags=flags,
             )
+
             assert validate_instruction(word) == word, (
                 f"{opcode.name} rechazó DType válido flags=0x{flags:02X}"
             )
+
             checked += 1
 
-    # DType 101 está reservado.
     for opcode in dtype_opcodes:
         word = encode_r(
             opcode,
@@ -302,9 +340,12 @@ def verify_dtype_and_modifier_constraints() -> None:
             src1=3,
             flags=0b101,
         )
-        expect_rejected(word, f"{opcode.name} con DType reservado")
 
-    # flags[6:4] deben ser cero para estas instrucciones.
+        expect_rejected(
+            word,
+            f"{opcode.name} con DType reservado",
+        )
+
     for opcode in dtype_opcodes:
         word = encode_r(
             opcode,
@@ -313,12 +354,12 @@ def verify_dtype_and_modifier_constraints() -> None:
             src1=3,
             flags=int(DType.INT16) | (1 << 4),
         )
+
         expect_rejected(
             word,
             f"{opcode.name} con modificador no asignado",
         )
 
-    # FP8 subtype bit 3 no es válido para DTypes no FP8.
     for opcode in dtype_opcodes:
         word = encode_r(
             opcode,
@@ -327,6 +368,7 @@ def verify_dtype_and_modifier_constraints() -> None:
             src1=3,
             flags=int(DType.INT16) | (1 << 3),
         )
+
         expect_rejected(
             word,
             f"{opcode.name} con subtipo FP8 sobre INT16",
@@ -348,6 +390,7 @@ def verify_vector_reduce_constraints() -> None:
         src1=0,
         flags=int(DType.INT16),
     )
+
     assert validate_instruction(valid_word) == valid_word
 
     invalid_word = encode_r(
@@ -357,17 +400,196 @@ def verify_vector_reduce_constraints() -> None:
         src1=3,
         flags=int(DType.INT16),
     )
-    expect_rejected(invalid_word, "V_REDUCE con src1 distinto de cero")
+
+    expect_rejected(
+        invalid_word,
+        "V_REDUCE con src1 distinto de cero",
+    )
 
     print("[OK] V_REDUCE: src1=0 obligatorio.")
+    
+
+def verify_barrier_constraints() -> None:
+    """Comprueba el contrato normativo de BARRIER y su topología."""
+
+    tile_group_config = {
+        0: (0, 1, 2, 3),
+        31: (28, 29, 30, 31),
+    }
+
+    valid_group_0 = encode_s(
+        ISA.BARRIER,
+        scope=0,
+        cond=0,
+        imm=0,
+    )
+
+    assert validate_instruction(
+        valid_group_0,
+        tile_group_config=tile_group_config,
+    ) == valid_group_0
+
+    assert is_legal_instruction(
+        valid_group_0,
+        tile_group_config=tile_group_config,
+    )
+
+    valid_group_31 = encode_s(
+        ISA.BARRIER,
+        scope=31,
+        cond=0,
+        imm=0,
+    )
+
+    assert validate_instruction(
+        valid_group_31,
+        tile_group_config=tile_group_config,
+    ) == valid_group_31
+
+    assert is_legal_instruction(
+        valid_group_31,
+        tile_group_config=tile_group_config,
+    )
+
+    # Sin configuración explícita: inválido.
+    expect_rejected(
+        valid_group_0,
+        "BARRIER sin tile_group_config",
+    )
+
+    # Grupo no configurado: inválido.
+    invalid_group = encode_s(
+        ISA.BARRIER,
+        scope=1,
+        cond=0,
+        imm=0,
+    )
+
+    expect_rejected(
+        invalid_group,
+        "BARRIER con grupo no configurado",
+        tile_group_config=tile_group_config,
+    )
+
+    # Grupo configurado vacío: inválido.
+    expect_rejected(
+        valid_group_0,
+        "BARRIER con grupo vacío",
+        tile_group_config={0: ()},
+    )
+
+    # IDs de grupo fuera de rango o de tipo incorrecto.
+    invalid_group_configs = (
+        {-1: (0,)},
+        {32: (0,)},
+        {True: (0,)},
+        {"0": (0,)},
+    )
+
+    for invalid_config in invalid_group_configs:
+        expect_rejected(
+            valid_group_0,
+            f"BARRIER con configuración inválida {invalid_config!r}",
+            tile_group_config=invalid_config,
+        )
+
+    # IDs de tile inválidos.
+    invalid_tile_configs = (
+        {0: (-1,)},
+        {0: (True,)},
+        {0: ("tile0",)},
+    )
+
+    for invalid_config in invalid_tile_configs:
+        expect_rejected(
+            valid_group_0,
+            f"BARRIER con tile ID inválido {invalid_config!r}",
+            tile_group_config=invalid_config,
+        )
+
+    # IDs de tile duplicados.
+    expect_rejected(
+        valid_group_0,
+        "BARRIER con miembros duplicados",
+        tile_group_config={0: (0, 0)},
+    )
+
+    # cond distinto de cero: inválido.
+    invalid_cond = encode_s(
+        ISA.BARRIER,
+        scope=0,
+        cond=1,
+        imm=0,
+    )
+
+    expect_rejected(
+        invalid_cond,
+        "BARRIER con cond distinto de cero",
+        tile_group_config=tile_group_config,
+    )
+
+    # imm distinto de cero: inválido.
+    invalid_imm = encode_s(
+        ISA.BARRIER,
+        scope=0,
+        cond=0,
+        imm=1,
+    )
+
+    expect_rejected(
+        invalid_imm,
+        "BARRIER con imm distinto de cero",
+        tile_group_config=tile_group_config,
+    )
+
+    # decode_word debe reflejar la misma legalidad.
+    decoded_valid = decode_word(
+        valid_group_0,
+        strict=False,
+        tile_group_config=tile_group_config,
+    )
+
+    assert decoded_valid["header_legal"]
+    assert decoded_valid["instruction_legal"]
+
+    decoded_invalid = decode_word(
+        invalid_group,
+        strict=False,
+        tile_group_config=tile_group_config,
+    )
+
+    assert decoded_invalid["header_legal"]
+    assert not decoded_invalid["instruction_legal"]
+
+    # La decodificación estricta debe rechazar el grupo no configurado.
+    try:
+        decode_word(
+            invalid_group,
+            strict=True,
+            tile_group_config=tile_group_config,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(
+            "decode_word(strict=True) aceptó un BARRIER "
+            "con grupo no configurado."
+        )
+
+    print(
+        "[OK] BARRIER: grupos 0 y 31 válidos; "
+        "topología, scope, cond e imm inválidos rechazados."
+    )
 
 
 def verify_structural_constraints() -> None:
     """Ejecuta las pruebas adicionales de restricciones estructurales."""
+
     verify_dma_wait_constraints()
     verify_t_act_constraints()
     verify_dtype_and_modifier_constraints()
     verify_vector_reduce_constraints()
+    verify_barrier_constraints()
 
 
 def generate_and_verify_program() -> None:
@@ -375,6 +597,7 @@ def generate_and_verify_program() -> None:
     Programa de integración:
     DMA_LOAD -> T_LOAD -> T_MATMUL -> SYNC -> T_STORE -> DMA_STORE.
     """
+
     program = [
         encode_m(ISA.DMA_LOAD, reg=1, base=0, imm=0x040),
         encode_m(ISA.T_LOAD, reg=2, base=1, imm=0x000),
@@ -447,6 +670,7 @@ def generate_and_verify_program() -> None:
     est_ps = int(round(total_cycles * (1_000_000 / 75)))
 
     print(f"\n[OK] {len(program)} instrucciones de integración verificadas.")
+
     print(
         "[INFO] Latencia estimada del emulador @ 75 MHz: "
         f"{total_cycles} ciclos (~{est_ps:,} ps)"
@@ -466,3 +690,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    
