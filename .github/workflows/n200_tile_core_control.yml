@@ -1,0 +1,89 @@
+
+name: N200 Tile Core Control Verification
+
+run-name: N200 Tile Core Control - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/core_control/tile_core_control.sv'
+      - 'verification/ics55/tb_tile_core_control.sv'
+      - '.github/workflows/n200_tile_core_control.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-tile-core-control-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tile-core-control:
+    name: Tile Core Control RTL Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Icarus Verilog and Verilator
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            iverilog \
+            verilator
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Check tool versions
+        run: |
+          set -euo pipefail
+          iverilog -V
+          verilator --version
+
+      - name: Compile Tile Core Control Testbench
+        run: |
+          set -euo pipefail
+
+          iverilog -g2012 \
+            -s tb_tile_core_control \
+            -o tile_core_control_test \
+            src/core_control/tile_core_control.sv \
+            verification/ics55/tb_tile_core_control.sv
+
+      - name: Run Tile Core Control Testbench
+        run: |
+          set -euo pipefail
+          vvp tile_core_control_test
+
+      - name: Verilator lint - Tile Core Control
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module tile_core_control \
+            src/core_control/tile_core_control.sv
+
+      - name: Clean simulation artifacts
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f tile_core_control_test
+
+      - name: Tile Core Control Verification Summary
+        if: success()
+        run: |
+          set -euo pipefail
+
+          echo "N200 Tile Core Control: PASS"
+          echo "Icarus Verilog compilation: PASS"
+          echo "Tile Core Control simulation: PASS"
+          echo "Verilator lint: PASS"
+          
