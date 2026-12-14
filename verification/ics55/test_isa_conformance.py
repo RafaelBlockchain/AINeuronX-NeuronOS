@@ -81,8 +81,11 @@ def verify_all_allocated_opcodes() -> None:
         )
 
         # El emulador comprueba el dominio y opcode.
-        decoded = decode_word(word)
-
+        decoded = decode_word(
+            word,
+            tile_group_config=config,
+        )
+        
         assert not decoded.illegal, (
             f"El emulador rechazó {isa_opcode.name}: {word:#010x}"
         )
