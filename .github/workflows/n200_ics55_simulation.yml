@@ -1,251 +1,381 @@
 name: N200 ICS55 Simulation
 
-on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'src/**'
-      - 'RTL/**'
-      - 'compiler/**'
-      - 'emulator/**'
-      - 'verification/ics55/**'
-      - 'Docs/architecture/N200_ISA_SPEC.md'
-      - '.github/workflows/n200_ics55_simulation.yml'
+run-name: N200 ICS55 Simulation - ${{ github.ref_name }}
 
-  workflow_dispatch:
+on:
+push:
+branches:
+- main
+paths:
+- 'src/'
+- 'RTL/'
+- 'compiler/'
+- 'emulator/'
+- 'verification/ics55/**'
+- 'Docs/architecture/N200_ISA_SPEC.md'
+- '.github/workflows/n200_ics55_simulation.yml'
+
+workflow_dispatch:
+
+permissions:
+contents: read
+
+concurrency:
+group: n200-ics55-simulation-${{ github.ref }}
+cancel-in-progress: true
 
 jobs:
-  simulation:
-    name: N200 RTL & ISA Verification
-    runs-on: ubuntu-24.04
+simulation:
+name: N200 RTL & ISA Verification
+runs-on: ubuntu-24.04
+timeout-minutes: 30
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+env:
+  DEBIAN_FRONTEND: noninteractive
 
-      - name: Install Icarus Verilog and Verilator
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y iverilog verilator
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v5
 
-      - name: Check tool versions
-        run: |
-          python3 --version
-          iverilog -V
-          verilator --version
+  - name: Configure Node.js 24
+    uses: actions/setup-node@v6
+    with:
+      node-version: '24'
 
-      # ==============================================
-      # ISA DIFFERENTIAL CONFORMANCE
-      # ==============================================
+  - name: Install Icarus Verilog and Verilator
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends \
+        iverilog \
+        verilator
+      sudo apt-get clean
+      sudo rm -rf /var/lib/apt/lists/*
 
-      - name: Run ISA Differential Conformance
-        run: |
-          python3 verification/ics55/test_isa_conformance.py
-          iverilog -g2012 \
-            -s tb_isa_conformance \
-            -o isa_conformance_test \
-            src/isa/ax_isa_defs.sv \
-            src/isa/ax_instruction.sv \
-            RTL/decoder/isa_decoder.sv \
-            verification/ics55/tb_isa_conformance.sv
-          vvp isa_conformance_test
+  - name: Check tool versions
+    run: |
+      set -euo pipefail
 
-      # ==============================================
-      # CORE
-      # ==============================================
+      python3 --version
+      node --version
+      npm --version
+      iverilog -V
+      verilator --version
 
-      - name: Compile N200 Core Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_core_ics55 \
-            -o core_test \
-            src/AINeuronX_N200_CORE.SV \
-            verification/ics55/tb_n200_core_ics55.sv
+  # ==============================================
+  # ISA DIFFERENTIAL CONFORMANCE
+  # ==============================================
 
-      - name: Run N200 Core Testbench
-        run: |
-          vvp core_test
+  - name: Run ISA Differential Conformance
+    run: |
+      set -euo pipefail
 
-      # ==============================================
-      # TILE
-      # ==============================================
+      python3 verification/ics55/test_isa_conformance.py
 
-      - name: Compile N200 Tile Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_tile_ics55 \
-            -o tile_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            verification/ics55/tb_n200_tile_ics55.sv
+      iverilog -g2012 \
+        -s tb_isa_conformance \
+        -o isa_conformance_test \
+        src/isa/ax_isa_defs.sv \
+        src/isa/ax_instruction.sv \
+        RTL/decoder/isa_decoder.sv \
+        verification/ics55/tb_isa_conformance.sv
 
-      - name: Run N200 Tile Testbench
-        run: |
-          vvp tile_test
+      vvp isa_conformance_test
 
-      # ==============================================
-      # SYSTOLIC 2X2
-      # ==============================================
+  # ==============================================
+  # CORE
+  # ==============================================
 
-      - name: Compile N200 Systolic 2x2 Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_systolic_2x2_ics55 \
-            -o systolic_2x2_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_2X2.sv \
-            verification/ics55/tb_n200_systolic_2x2_ics55.sv
+  - name: Compile N200 Core Testbench
+    run: |
+      set -euo pipefail
 
-      - name: Run N200 Systolic 2x2 Testbench
-        run: |
-          vvp systolic_2x2_test
+      iverilog -g2012 \
+        -s tb_n200_core_ics55 \
+        -o core_test \
+        src/AINeuronX_N200_CORE.SV \
+        verification/ics55/tb_n200_core_ics55.sv
 
-      # ==============================================
-      # SYSTOLIC 4X4
-      # ==============================================
+  - name: Run N200 Core Testbench
+    run: |
+      set -euo pipefail
+      vvp core_test
 
-      - name: Compile N200 Systolic 4x4 Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_systolic_4x4_ics55 \
-            -o systolic_4x4_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_4X4.sv \
-            verification/ics55/tb_n200_systolic_4x4_ics55.sv
+  # ==============================================
+  # TILE
+  # ==============================================
 
-      - name: Run N200 Systolic 4x4 Testbench
-        run: |
-          vvp systolic_4x4_test
+  - name: Compile N200 Tile Testbench
+    run: |
+      set -euo pipefail
 
-      # ==============================================
-      # SYSTOLIC 8X8
-      # ==============================================
+      iverilog -g2012 \
+        -s tb_n200_tile_ics55 \
+        -o tile_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        verification/ics55/tb_n200_tile_ics55.sv
 
-      - name: Compile N200 Systolic 8x8 Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_systolic_8x8_ics55 \
-            -o systolic_8x8_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
-            verification/ics55/tb_n200_systolic_8x8_ics55.sv
+  - name: Run N200 Tile Testbench
+    run: |
+      set -euo pipefail
+      vvp tile_test
 
-      - name: Run N200 Systolic 8x8 Testbench
-        run: |
-          vvp systolic_8x8_test
+  # ==============================================
+  # SYSTOLIC 2X2
+  # ==============================================
 
-      # ==============================================
-      # SYSTOLIC 16X16 - 256 TILES
-      # ==============================================
+  - name: Compile N200 Systolic 2x2 Testbench
+    run: |
+      set -euo pipefail
 
-      - name: Compile N200 Systolic 16x16 Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_systolic_16x16_ics55 \
-            -o systolic_16x16_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
-            verification/ics55/tb_n200_systolic_16x16_ics55.sv
+      iverilog -g2012 \
+        -s tb_n200_systolic_2x2_ics55 \
+        -o systolic_2x2_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_2X2.sv \
+        verification/ics55/tb_n200_systolic_2x2_ics55.sv
 
-      - name: Run N200 Systolic 16x16 Testbench
-        run: |
-          vvp systolic_16x16_test
+  - name: Run N200 Systolic 2x2 Testbench
+    run: |
+      set -euo pipefail
+      vvp systolic_2x2_test
 
-      # ==============================================
-      # SYSTOLIC 32X32 - 1024 TILES
-      # ==============================================
+  # ==============================================
+  # SYSTOLIC 4X4
+  # ==============================================
 
-      - name: Compile N200 Systolic 32x32 Testbench
-        run: |
-          iverilog -g2012 \
-            -s tb_n200_systolic_32x32_ics55 \
-            -o systolic_32x32_test \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
-            verification/ics55/tb_n200_systolic_32x32_ics55.sv
+  - name: Compile N200 Systolic 4x4 Testbench
+    run: |
+      set -euo pipefail
 
-      - name: Run N200 Systolic 32x32 Testbench
-        run: |
-          vvp systolic_32x32_test
+      iverilog -g2012 \
+        -s tb_n200_systolic_4x4_ics55 \
+        -o systolic_4x4_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_4X4.sv \
+        verification/ics55/tb_n200_systolic_4x4_ics55.sv
 
-      # ==============================================
-      # VERILATOR LINT
-      # ==============================================
+  - name: Run N200 Systolic 4x4 Testbench
+    run: |
+      set -euo pipefail
+      vvp systolic_4x4_test
 
-      - name: Verilator lint - ISA Decoder
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module isa_decoder \
-            src/isa/ax_isa_defs.sv \
-            src/isa/ax_instruction.sv \
-            RTL/decoder/isa_decoder.sv
+  # ==============================================
+  # SYSTOLIC 8X8
+  # ==============================================
 
-      - name: Verilator lint - N200 Core
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module AINeuronX_N200_CORE \
-            src/AINeuronX_N200_CORE.SV
+  - name: Compile N200 Systolic 8x8 Testbench
+    run: |
+      set -euo pipefail
 
-      - name: Verilator lint - N200 Tile
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module AINeuronX_TILE_XY \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv
+      iverilog -g2012 \
+        -s tb_n200_systolic_8x8_ics55 \
+        -o systolic_8x8_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+        verification/ics55/tb_n200_systolic_8x8_ics55.sv
 
-      - name: Verilator lint - N200 Systolic 2x2
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module AINeuronX_N200_SYSTOLIC_2X2 \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_2X2.sv
+  - name: Run N200 Systolic 8x8 Testbench
+    run: |
+      set -euo pipefail
+      vvp systolic_8x8_test
 
-      - name: Verilator lint - N200 Systolic 4x4
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module AINeuronX_N200_SYSTOLIC_4X4 \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_4X4.sv
+  # ==============================================
+  # SYSTOLIC 16X16 - 256 TILES
+  # ==============================================
 
-      - name: Verilator lint - N200 Systolic NXN 8x8
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            --top-module AINeuronX_N200_SYSTOLIC_NXN \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+  - name: Compile N200 Systolic 16x16 Testbench
+    run: |
+      set -euo pipefail
 
-      - name: Verilator lint - N200 Systolic NXN 16x16
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            -GARRAY_SIZE=16 \
-            --top-module AINeuronX_N200_SYSTOLIC_NXN \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+      iverilog -g2012 \
+        -s tb_n200_systolic_16x16_ics55 \
+        -o systolic_16x16_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+        verification/ics55/tb_n200_systolic_16x16_ics55.sv
 
-      - name: Verilator lint - N200 Systolic NXN 32x32
-        run: |
-          verilator --lint-only -Wall \
-            -Wno-fatal \
-            -GARRAY_SIZE=32 \
-            --top-module AINeuronX_N200_SYSTOLIC_NXN \
-            src/AINeuronX_N200_CORE.SV \
-            src/tiles/AINeuronX_TILE_XY.sv \
-            src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
-            
+  - name: Run N200 Systolic 16x16 Testbench
+    run: |
+      set -euo pipefail
+      vvp systolic_16x16_test
+
+  # ==============================================
+  # SYSTOLIC 32X32 - 1024 TILES
+  # ==============================================
+
+  - name: Compile N200 Systolic 32x32 Testbench
+    run: |
+      set -euo pipefail
+
+      iverilog -g2012 \
+        -s tb_n200_systolic_32x32_ics55 \
+        -o systolic_32x32_test \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv \
+        verification/ics55/tb_n200_systolic_32x32_ics55.sv
+
+  - name: Run N200 Systolic 32x32 Testbench
+    run: |
+      set -euo pipefail
+      vvp systolic_32x32_test
+
+  # ==============================================
+  # VERILATOR LINT - ISA DECODER
+  # ==============================================
+
+  - name: Verilator lint - ISA Decoder
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module isa_decoder \
+        src/isa/ax_isa_defs.sv \
+        src/isa/ax_instruction.sv \
+        RTL/decoder/isa_decoder.sv
+
+  # ==============================================
+  # VERILATOR LINT - CORE
+  # ==============================================
+
+  - name: Verilator lint - N200 Core
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module AINeuronX_N200_CORE \
+        src/AINeuronX_N200_CORE.SV
+
+  # ==============================================
+  # VERILATOR LINT - TILE
+  # ==============================================
+
+  - name: Verilator lint - N200 Tile
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module AINeuronX_TILE_XY \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv
+
+  # ==============================================
+  # VERILATOR LINT - SYSTOLIC 2X2
+  # ==============================================
+
+  - name: Verilator lint - N200 Systolic 2x2
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module AINeuronX_N200_SYSTOLIC_2X2 \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_2X2.sv
+
+  # ==============================================
+  # VERILATOR LINT - SYSTOLIC 4X4
+  # ==============================================
+
+  - name: Verilator lint - N200 Systolic 4x4
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module AINeuronX_N200_SYSTOLIC_4X4 \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_4X4.sv
+
+  # ==============================================
+  # VERILATOR LINT - SYSTOLIC NXN 8X8
+  # ==============================================
+
+  - name: Verilator lint - N200 Systolic NXN 8x8
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        --top-module AINeuronX_N200_SYSTOLIC_NXN \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+  # ==============================================
+  # VERILATOR LINT - SYSTOLIC NXN 16X16
+  # ==============================================
+
+  - name: Verilator lint - N200 Systolic NXN 16x16
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        -GARRAY_SIZE=16 \
+        --top-module AINeuronX_N200_SYSTOLIC_NXN \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+  # ==============================================
+  # VERILATOR LINT - SYSTOLIC NXN 32X32
+  # ==============================================
+
+  - name: Verilator lint - N200 Systolic NXN 32x32
+    run: |
+      set -euo pipefail
+
+      verilator --lint-only -Wall \
+        -Wno-fatal \
+        -GARRAY_SIZE=32 \
+        --top-module AINeuronX_N200_SYSTOLIC_NXN \
+        src/AINeuronX_N200_CORE.SV \
+        src/tiles/AINeuronX_TILE_XY.sv \
+        src/array/AINeuronX_N200_SYSTOLIC_NXN.sv
+
+  # ==============================================
+  # CLEANUP
+  # ==============================================
+
+  - name: Clean simulation artifacts
+    if: always()
+    run: |
+      rm -f \
+        isa_conformance_test \
+        core_test \
+        tile_test \
+        systolic_2x2_test \
+        systolic_4x4_test \
+        systolic_8x8_test \
+        systolic_16x16_test \
+        systolic_32x32_test
+
+  # ==============================================
+  # FINAL STATUS
+  # ==============================================
+
+  - name: N200 ICS55 Verification Summary
+    if: success()
+    run: |
+      echo "N200 ICS55 Simulation: PASS"
+      echo "ISA differential conformance: PASS"
+      echo "Core verification: PASS"
+      echo "Tile verification: PASS"
+      echo "Systolic 2x2 verification: PASS"
+      echo "Systolic 4x4 verification: PASS"
+      echo "Systolic 8x8 verification: PASS"
+      echo "Systolic 16x16 verification: PASS"
+      echo "Systolic 32x32 verification: PASS"
+      echo "Verilator lint: PASS"
+      echo "Node.js 24: CONFIGURED"
