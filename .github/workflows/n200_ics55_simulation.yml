@@ -1,3 +1,4 @@
+
 name: N200 ICS55 Simulation
 
 run-name: N200 ICS55 Simulation - ${{ github.ref_name }}
@@ -253,6 +254,27 @@ jobs:
           vvp barrier_control_test
 
       # ==============================================
+      # REGIONAL DRAIN CONTROL
+      # ==============================================
+
+      - name: Compile N200 Regional Drain Testbench
+        run: |
+          set -euo pipefail
+
+          iverilog -g2012 \
+            -Wall \
+            -s tb_n200_regional_drain_ctrl \
+            -o regional_drain_test \
+            src/core_control/n200_regional_drain_ctrl.sv \
+            verification/ics55/tb_n200_regional_drain_ctrl.sv
+
+      - name: Run N200 Regional Drain Testbench
+        run: |
+          set -euo pipefail
+
+          vvp regional_drain_test
+
+      # ==============================================
       # VERILATOR LINT - ISA DECODER
       # ==============================================
 
@@ -388,6 +410,33 @@ jobs:
             verification/ics55/tb_n200_barrier_control.sv
 
       # ==============================================
+      # VERILATOR LINT - REGIONAL DRAIN RTL
+      # ==============================================
+
+      - name: Verilator lint - N200 Regional Drain RTL
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only -Wall \
+            -Wno-fatal \
+            --top-module n200_regional_drain_ctrl \
+            src/core_control/n200_regional_drain_ctrl.sv
+
+      # ==============================================
+      # VERILATOR LINT - REGIONAL DRAIN TESTBENCH
+      # ==============================================
+
+      - name: Verilator lint - N200 Regional Drain Testbench
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only --timing -Wall \
+            -Wno-fatal \
+            --top-module tb_n200_regional_drain_ctrl \
+            src/core_control/n200_regional_drain_ctrl.sv \
+            verification/ics55/tb_n200_regional_drain_ctrl.sv
+
+      # ==============================================
       # CLEANUP
       # ==============================================
 
@@ -405,7 +454,8 @@ jobs:
             systolic_8x8_test \
             systolic_16x16_test \
             systolic_32x32_test \
-            barrier_control_test
+            barrier_control_test \
+            regional_drain_test
 
       # ==============================================
       # FINAL STATUS
@@ -428,5 +478,9 @@ jobs:
           echo "Systolic 16x16 verification: PASS"
           echo "Systolic 32x32 verification: PASS"
           echo "BARRIER control verification: PASS"
+          echo "Regional Drain simulation: PASS"
+          echo "Regional Drain RTL lint: PASS"
+          echo "Regional Drain testbench lint: PASS"
           echo "Verilator lint: PASS"
           echo "Node.js 24: CONFIGURED"
+          
