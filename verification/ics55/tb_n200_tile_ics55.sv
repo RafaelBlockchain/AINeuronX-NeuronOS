@@ -24,6 +24,8 @@ module tb_n200_tile_ics55;
     logic [63:0] result_data;
     logic result_ready = 0;
 
+    logic tile_busy;
+
     int tests_passed = 0;
 
     always #5 clk = ~clk;
@@ -53,7 +55,9 @@ module tb_n200_tile_ics55;
 
         .result_valid(result_valid),
         .result_data(result_data),
-        .result_ready(result_ready)
+        .result_ready(result_ready),
+
+        .tile_busy(tile_busy)
     );
 
     // --------------------------------------------------
@@ -108,7 +112,6 @@ module tb_n200_tile_ics55;
                     "TILE ERROR: A forwarding mismatch. Got %h expected %h",
                     a_out_data, expected);
 
-            // Verificar estabilidad bajo contrapresion.
             repeat (2) begin
                 @(posedge clk);
                 #1;
@@ -119,7 +122,6 @@ module tb_n200_tile_ics55;
                         "TILE ERROR: A changed under backpressure");
             end
 
-            // Handshake de salida.
             @(negedge clk);
             a_out_ready = 1'b1;
 
@@ -146,7 +148,6 @@ module tb_n200_tile_ics55;
                     "TILE ERROR: B forwarding mismatch. Got %h expected %h",
                     b_out_data, expected);
 
-            // Verificar estabilidad bajo contrapresion.
             repeat (2) begin
                 @(posedge clk);
                 #1;
@@ -157,7 +158,6 @@ module tb_n200_tile_ics55;
                         "TILE ERROR: B changed under backpressure");
             end
 
-            // Handshake de salida.
             @(negedge clk);
             b_out_ready = 1'b1;
 
@@ -173,7 +173,7 @@ module tb_n200_tile_ics55;
     endtask
 
     // --------------------------------------------------
-    // VERIFICACION DEL RESULTADO LOCAL
+    // VERIFICACION DEL RESULTADO LOCAL Y TILE_BUSY
     // --------------------------------------------------
     task automatic check_result(input logic [63:0] expected);
         logic [63:0] held_result;
@@ -188,8 +188,10 @@ module tb_n200_tile_ics55;
 
             held_result = result_data;
 
-            // Mantener result_ready desactivado.
-            // El resultado debe permanecer estable.
+            if (tile_busy !== 1'b1)
+                $fatal(1,
+                    "TILE ERROR: busy dropped while result pending");
+
             repeat (3) begin
                 @(posedge clk);
                 #1;
@@ -198,13 +200,16 @@ module tb_n200_tile_ics55;
                     result_data !== held_result)
                     $fatal(1,
                         "TILE ERROR: result not retained");
+
+                if (tile_busy !== 1'b1)
+                    $fatal(1,
+                        "TILE ERROR: busy dropped under result backpressure");
             end
 
             tests_passed++;
 
             $display("PASS: local result and backpressure");
 
-            // Consumir resultado.
             @(negedge clk);
             result_ready = 1'b1;
 
@@ -212,6 +217,18 @@ module tb_n200_tile_ics55;
 
             @(negedge clk);
             result_ready = 1'b0;
+
+            // Esperar la liberacion de los buffers A y B.
+            repeat (3) @(posedge clk);
+            #1;
+
+            if (tile_busy !== 1'b0)
+                $fatal(1,
+                    "TILE ERROR: busy not cleared after transaction");
+
+            tests_passed++;
+
+            $display("PASS: tile_busy cleared after transaction");
         end
     endtask
 
@@ -222,13 +239,24 @@ module tb_n200_tile_ics55;
 
         $display("==================================");
         $display(" N200 TILE ICS55 VERIFICATION");
+        $display(" TILE BUSY OBSERVABILITY");
         $display("==================================");
 
-        // Reset.
+        // RESET
         repeat (3) @(posedge clk);
 
         @(negedge clk);
         rst_n = 1'b1;
+
+        #1;
+
+        if (tile_busy !== 1'b0)
+            $fatal(1,
+                "TILE ERROR: busy must be zero after reset");
+
+        tests_passed++;
+
+        $display("PASS: tile_busy zero after reset");
 
         // ==============================================
         // TEST 1
@@ -237,9 +265,25 @@ module tb_n200_tile_ics55;
 
         send_a(64'h8000_0064_000A_FFFF);
 
+        if (tile_busy !== 1'b1)
+            $fatal(1,
+                "TILE ERROR: busy not asserted after A acceptance");
+
+        tests_passed++;
+
+        $display("PASS: tile_busy asserted after A acceptance");
+
         forward_a(64'h8000_0064_000A_FFFF);
 
         send_b(64'h8000_00C8_0014_0001);
+
+        if (tile_busy !== 1'b1)
+            $fatal(1,
+                "TILE ERROR: busy not asserted after B acceptance");
+
+        tests_passed++;
+
+        $display("PASS: tile_busy asserted after B acceptance");
 
         forward_b(64'h8000_00C8_0014_0001);
 
@@ -259,9 +303,21 @@ module tb_n200_tile_ics55;
 
         send_a(64'h0190_012C_00C8_0064);
 
+        if (tile_busy !== 1'b1)
+            $fatal(1,
+                "TILE ERROR: busy not asserted in transaction 2 after A");
+
+        tests_passed++;
+
+        $display("PASS: tile_busy asserted in transaction 2");
+
         forward_a(64'h0190_012C_00C8_0064);
 
         send_b(64'h0028_001E_0014_000A);
+
+        if (tile_busy !== 1'b1)
+            $fatal(1,
+                "TILE ERROR: busy not asserted in transaction 2 after B");
 
         forward_b(64'h0028_001E_0014_000A);
 
@@ -281,6 +337,7 @@ module tb_n200_tile_ics55;
         $display("----------------------------------");
         $display("ALL TILE TESTS PASSED: %0d",
                  tests_passed);
+        $display("N200 TILE BUSY: PASS");
         $display("----------------------------------");
 
         $finish;
