@@ -10,6 +10,14 @@ module tb_n200_systolic_16x16_ics55;
     localparam integer TILE_COUNT   = ARRAY_SIZE * ARRAY_SIZE;
     localparam integer TOTAL_WIDTH  = TILE_COUNT * VECTOR_WIDTH;
 
+    localparam integer REGION_SIZE  = 8;
+    localparam integer REGION_COLS  =
+        (ARRAY_SIZE + REGION_SIZE - 1) / REGION_SIZE;
+    localparam integer REGION_ROWS  =
+        (ARRAY_SIZE + REGION_SIZE - 1) / REGION_SIZE;
+    localparam integer REGION_COUNT =
+        REGION_COLS * REGION_ROWS;
+
     reg clk;
     reg rst_n;
 
@@ -33,6 +41,8 @@ module tb_n200_systolic_16x16_ics55;
     reg  [TILE_COUNT-1:0] result_ready;
     wire [TOTAL_WIDTH-1:0] result_data;
 
+    wire [REGION_COUNT-1:0] region_busy;
+
     reg [VECTOR_WIDTH-1:0] expected_a [0:ARRAY_SIZE-1];
     reg [VECTOR_WIDTH-1:0] expected_b [0:ARRAY_SIZE-1];
     reg [VECTOR_WIDTH-1:0] expected_result [0:TILE_COUNT-1];
@@ -46,7 +56,8 @@ module tb_n200_systolic_16x16_ics55;
     AINeuronX_N200_SYSTOLIC_NXN #(
         .ARRAY_SIZE(ARRAY_SIZE),
         .DATA_WIDTH(DATA_WIDTH),
-        .VECTOR_LANES(VECTOR_LANES)
+        .VECTOR_LANES(VECTOR_LANES),
+        .REGION_SIZE(REGION_SIZE)
     ) dut (
         .clk(clk),
         .rst_n(rst_n),
@@ -69,7 +80,9 @@ module tb_n200_systolic_16x16_ics55;
 
         .result_valid(result_valid),
         .result_ready(result_ready),
-        .result_data(result_data)
+        .result_data(result_data),
+
+        .region_busy(region_busy)
     );
 
     // =====================================================
@@ -276,6 +289,14 @@ module tb_n200_systolic_16x16_ics55;
             if (!outputs_complete)
                 $fatal(1, "TIMEOUT: outputs did not become valid");
 
+            if (region_busy !== {REGION_COUNT{1'b1}})
+                $fatal(
+                    1,
+                    "Regional occupancy mismatch: expected 4'hF, got %h",
+                    region_busy
+                );
+
+            $display("PASS: All four regions report busy under backpressure");
             $display("PASS: All 256 results and border outputs valid");
         end
     endtask
@@ -384,9 +405,13 @@ module tb_n200_systolic_16x16_ics55;
 
                 if (b_south_data !== saved_south)
                     $fatal(1, "B south data changed under backpressure");
+
+                if (region_busy !== {REGION_COUNT{1'b1}})
+                    $fatal(1, "Regional occupancy changed under backpressure");
             end
 
             $display("PASS: Result and border retention under backpressure");
+            $display("PASS: Regional occupancy retained during backpressure");
         end
     endtask
 
@@ -417,7 +442,8 @@ module tb_n200_systolic_16x16_ics55;
                     a_east_valid == {ARRAY_SIZE{1'b0}} &&
                     b_south_valid == {ARRAY_SIZE{1'b0}} &&
                     a_west_ready == {ARRAY_SIZE{1'b1}} &&
-                    b_north_ready == {ARRAY_SIZE{1'b1}}) begin
+                    b_north_ready == {ARRAY_SIZE{1'b1}} &&
+                    region_busy == {REGION_COUNT{1'b0}}) begin
 
                     recovered = 1'b1;
                 end
@@ -435,12 +461,14 @@ module tb_n200_systolic_16x16_ics55;
                 a_east_valid != {ARRAY_SIZE{1'b0}} ||
                 b_south_valid != {ARRAY_SIZE{1'b0}} ||
                 a_west_ready != {ARRAY_SIZE{1'b1}} ||
-                b_north_ready != {ARRAY_SIZE{1'b1}}) begin
+                b_north_ready != {ARRAY_SIZE{1'b1}} ||
+                region_busy != {REGION_COUNT{1'b0}}) begin
 
                 $fatal(1, "Array recovery was not stable");
             end
 
             $display("PASS: All channels recovered and buffers empty");
+            $display("PASS: All four regions returned to idle");
         end
     endtask
 
@@ -502,6 +530,16 @@ module tb_n200_systolic_16x16_ics55;
 
         @(negedge clk);
         rst_n = 1'b1;
+        #1;
+
+        if (region_busy !== {REGION_COUNT{1'b0}})
+            $fatal(
+                1,
+                "Regional occupancy must be zero after reset, got %h",
+                region_busy
+            );
+
+        $display("PASS: All four regions idle after reset");
 
         // Ocho transacciones sin reset intermedio.
         for (transaction_count = 0;
@@ -515,6 +553,7 @@ module tb_n200_systolic_16x16_ics55;
         $display("========================================");
         $display("ALL 16X16 TESTS PASSED: 8");
         $display("256 TILES VERIFIED");
+        $display("4 REGIONS VERIFIED");
         $display("========================================");
 
         $finish;
