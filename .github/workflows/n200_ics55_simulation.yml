@@ -379,7 +379,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          verilator --lint-only -Wall \
+          verilator --lint-only --timing -Wall \
             -Wno-fatal \
             --top-module tb_n200_barrier_control \
             src/core_control/tile_core_control.sv \
