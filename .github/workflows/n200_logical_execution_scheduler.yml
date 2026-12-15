@@ -1,0 +1,112 @@
+
+name: N200 Logical Execution Scheduler Verification
+
+run-name: N200 Logical Execution Scheduler - ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/core_control/global_barrier_ctrl.sv"
+      - "src/core_control/n200_logical_execution_scheduler.sv"
+      - "verification/ics55/tb_n200_logical_execution_scheduler.sv"
+      - ".github/workflows/n200_logical_execution_scheduler.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-logical-execution-scheduler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logical-execution-scheduler:
+    name: Logical Execution Scheduler RTL Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install SystemVerilog verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            iverilog \
+            verilator
+
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Display tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          iverilog -V
+          verilator --version
+
+      - name: Compile Logical Execution Scheduler testbench
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          iverilog -g2012 \
+            -s tb_n200_logical_execution_scheduler \
+            -o n200_logical_execution_scheduler_test \
+            src/core_control/global_barrier_ctrl.sv \
+            src/core_control/n200_logical_execution_scheduler.sv \
+            verification/ics55/tb_n200_logical_execution_scheduler.sv
+
+      - name: Run Logical Execution Scheduler simulation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          vvp n200_logical_execution_scheduler_test \
+            | tee n200_logical_execution_scheduler.log
+
+          grep -F \
+            "N200 LOGICAL EXECUTION SCHEDULER: PASS" \
+            n200_logical_execution_scheduler.log
+
+      - name: Run Verilator RTL lint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          verilator --lint-only \
+            -Wall \
+            -Wno-fatal \
+            --top-module n200_logical_execution_scheduler \
+            src/core_control/global_barrier_ctrl.sv \
+            src/core_control/n200_logical_execution_scheduler.sv
+
+      - name: Clean simulation artifacts
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rm -f \
+            n200_logical_execution_scheduler_test \
+            n200_logical_execution_scheduler.log
+
+      - name: Logical Execution Scheduler Verification Summary
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "N200 LOGICAL EXECUTION SCHEDULER: PASS"
+          echo "Icarus Verilog compilation: PASS"
+          echo "Logical Execution Scheduler simulation: PASS"
+          echo "Verilator RTL lint: PASS"
+          
