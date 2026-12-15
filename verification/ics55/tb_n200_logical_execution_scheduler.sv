@@ -228,6 +228,7 @@ module tb_n200_logical_execution_scheduler;
         // TEST 4: Unit 1 joins group 0.
         // -------------------------------------------------
 
+        outstanding_count[1*COUNTER_WIDTH +: COUNTER_WIDTH] = 4'd2;
         drive_barrier(1, 5'd0);
 
         check(
