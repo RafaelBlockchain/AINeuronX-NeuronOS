@@ -1,3 +1,4 @@
+
 `default_nettype none
 
 module n200_regional_drain_ctrl (
@@ -54,7 +55,11 @@ module n200_regional_drain_ctrl (
 
             RUN: begin
                 if (drain_request) begin
-                    next_state = DRAINING;
+                    if (all_compute_idle) begin
+                        next_state = DRAINED;
+                    end else begin
+                        next_state = DRAINING;
+                    end
                 end
             end
 
@@ -95,19 +100,14 @@ module n200_regional_drain_ctrl (
 
     always_comb begin
 
-        // Block new command acceptance immediately when a drain
-        // request is asserted or while a drain is in progress.
         issue_block =
             (state != RUN) ||
             drain_request;
 
-        // Drain remains active until explicit release.
         drain_active =
             (state != RUN) ||
             drain_request;
 
-        // Completion is asserted only after all tracked activity
-        // has drained successfully.
         drain_complete =
             (state == DRAINED);
 
