@@ -37,7 +37,12 @@ module AINeuronX_TILE_XY #(
     // =====================================================
     output logic result_valid,
     output logic [DATA_WIDTH*VECTOR_LANES-1:0] result_data,
-    input  logic result_ready
+    input  logic result_ready,
+
+    // =====================================================
+    // OBSERVABILIDAD DE OCUPACION
+    // =====================================================
+    output logic tile_busy
 );
 
     localparam int VECTOR_WIDTH = DATA_WIDTH * VECTOR_LANES;
@@ -66,6 +71,22 @@ module AINeuronX_TILE_XY #(
     logic [VECTOR_WIDTH-1:0] core_result;
 
     // -----------------------------------------------------
+    // Ocupacion del tile
+    // -----------------------------------------------------
+    // Un tile permanece ocupado mientras conserve:
+    // - Un operando A.
+    // - Un operando B.
+    // - Un resultado pendiente de consumo.
+    //
+    // Esta señal es observabilidad.
+    // No modifica los handshakes existentes.
+    // -----------------------------------------------------
+    assign tile_busy =
+        a_full ||
+        b_full ||
+        result_valid;
+
+    // -----------------------------------------------------
     // Entrada de datos
     // Un buffer lleno no acepta otro dato.
     // -----------------------------------------------------
@@ -73,7 +94,7 @@ module AINeuronX_TILE_XY #(
     assign b_in_ready = !b_full;
 
     // -----------------------------------------------------
-    // Reenvío independiente
+    // Reenvio independiente
     // -----------------------------------------------------
     assign a_out_valid = a_full && !a_forward_done;
     assign b_out_valid = b_full && !b_forward_done;
@@ -82,7 +103,7 @@ module AINeuronX_TILE_XY #(
     assign b_out_data = b_buffer;
 
     // -----------------------------------------------------
-    // Sincronización para cálculo local
+    // Sincronizacion para calculo local
     // Ambos operandos deben estar disponibles.
     // -----------------------------------------------------
     assign core_valid =
@@ -148,11 +169,11 @@ module AINeuronX_TILE_XY #(
                 b_forward_done <= 1'b0;
             end
 
-            // Reenvío de A aceptado por el vecino
+            // Reenvio de A aceptado por el vecino
             if (a_out_valid && a_out_ready)
                 a_forward_done <= 1'b1;
 
-            // Reenvío de B aceptado por el vecino
+            // Reenvio de B aceptado por el vecino
             if (b_out_valid && b_out_ready)
                 b_forward_done <= 1'b1;
 
@@ -162,7 +183,7 @@ module AINeuronX_TILE_XY #(
                 b_local_done <= 1'b1;
             end
 
-            // Liberación independiente de los buffers
+            // Liberacion independiente de los buffers
             if (a_full && a_local_done && a_forward_done) begin
                 a_full <= 1'b0;
             end
