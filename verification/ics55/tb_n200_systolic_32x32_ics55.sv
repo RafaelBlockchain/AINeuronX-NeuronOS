@@ -10,6 +10,14 @@ module tb_n200_systolic_32x32_ics55;
     localparam integer TILE_COUNT   = ARRAY_SIZE * ARRAY_SIZE;
     localparam integer TOTAL_WIDTH  = TILE_COUNT * VECTOR_WIDTH;
 
+    localparam integer REGION_SIZE  = 8;
+    localparam integer REGION_COLS  =
+        (ARRAY_SIZE + REGION_SIZE - 1) / REGION_SIZE;
+    localparam integer REGION_ROWS  =
+        (ARRAY_SIZE + REGION_SIZE - 1) / REGION_SIZE;
+    localparam integer REGION_COUNT =
+        REGION_COLS * REGION_ROWS;
+
     reg clk;
     reg rst_n;
 
@@ -33,6 +41,9 @@ module tb_n200_systolic_32x32_ics55;
     reg  [TILE_COUNT-1:0] result_ready;
     wire [TOTAL_WIDTH-1:0] result_data;
 
+    // 16 regiones independientes de 8x8 tiles.
+    wire [REGION_COUNT-1:0] region_busy;
+
     reg [VECTOR_WIDTH-1:0] expected_a [0:ARRAY_SIZE-1];
     reg [VECTOR_WIDTH-1:0] expected_b [0:ARRAY_SIZE-1];
     reg [VECTOR_WIDTH-1:0] expected_result [0:TILE_COUNT-1];
@@ -40,13 +51,14 @@ module tb_n200_systolic_32x32_ics55;
     integer transaction_count;
 
     // =====================================================
-    // DUT: MALLA PARAMETRIZABLE 32x32
+    // DUT: MALLA SYSTOLIC 32x32
     // =====================================================
 
     AINeuronX_N200_SYSTOLIC_NXN #(
         .ARRAY_SIZE(ARRAY_SIZE),
         .DATA_WIDTH(DATA_WIDTH),
-        .VECTOR_LANES(VECTOR_LANES)
+        .VECTOR_LANES(VECTOR_LANES),
+        .REGION_SIZE(REGION_SIZE)
     ) dut (
         .clk(clk),
         .rst_n(rst_n),
@@ -69,19 +81,21 @@ module tb_n200_systolic_32x32_ics55;
 
         .result_valid(result_valid),
         .result_ready(result_ready),
-        .result_data(result_data)
+        .result_data(result_data),
+
+        .region_busy(region_busy)
     );
 
     // =====================================================
-    // RELOJ DE SIMULACION FUNCIONAL
-    // No sustituye el analisis STA de 75 MHz.
+    // RELOJ
+    // Simulación funcional; no sustituye STA.
     // =====================================================
 
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
     // =====================================================
-    // REFERENCIA ARITMETICA
+    // REFERENCIA ARITMÉTICA
     // Suma modular de cuatro lanes de 16 bits.
     // =====================================================
 
@@ -114,7 +128,7 @@ module tb_n200_systolic_32x32_ics55;
     endfunction
 
     // =====================================================
-    // PREPARACION DE DATOS POR TRANSACCION
+    // PREPARACIÓN DE DATOS
     // =====================================================
 
     task automatic prepare_transaction;
@@ -173,7 +187,7 @@ module tb_n200_systolic_32x32_ics55;
     endtask
 
     // =====================================================
-    // ENVIO DE 32 CANALES A Y 32 CANALES B
+    // ENVÍO DE 32 CANALES A Y 32 CANALES B
     // =====================================================
 
     task automatic send_inputs;
@@ -248,7 +262,7 @@ module tb_n200_systolic_32x32_ics55;
     endtask
 
     // =====================================================
-    // ESPERAR 1024 RESULTADOS Y 64 SALIDAS DE BORDE
+    // ESPERAR RESULTADOS Y SALIDAS DE BORDE
     // =====================================================
 
     task automatic wait_for_outputs;
@@ -313,7 +327,7 @@ module tb_n200_systolic_32x32_ics55;
     endtask
 
     // =====================================================
-    // VERIFICAR PROPAGACION A Y B
+    // VERIFICAR PROPAGACIÓN A Y B
     // =====================================================
 
     task automatic check_borders;
@@ -345,8 +359,33 @@ module tb_n200_systolic_32x32_ics55;
     endtask
 
     // =====================================================
-    // CONTRAPRESION
-    // Retencion durante cinco ciclos.
+    // VERIFICACIÓN DE OCUPACIÓN REGIONAL
+    //
+    // 32x32 con REGION_SIZE=8:
+    // 4 columnas x 4 filas = 16 regiones.
+    //
+    // Todas deben estar ocupadas cuando los 1024
+    // resultados y las salidas de borde están retenidos.
+    // =====================================================
+
+    task automatic check_region_occupancy;
+
+        begin
+            if (region_busy !== {REGION_COUNT{1'b1}}) begin
+                $display("Expected region_busy: %h",
+                         {REGION_COUNT{1'b1}});
+                $display("Actual region_busy:   %h", region_busy);
+
+                $fatal(1, "Not all 16 regions report busy");
+            end
+
+            $display("PASS: All 16 regions report busy (16'hFFFF)");
+        end
+    endtask
+
+    // =====================================================
+    // CONTRAPRESIÓN
+    // Retención durante cinco ciclos.
     // =====================================================
 
     task automatic check_backpressure;
@@ -383,14 +422,18 @@ module tb_n200_systolic_32x32_ics55;
 
                 if (b_south_data !== saved_south)
                     $fatal(1, "B south data changed under backpressure");
+
+                if (region_busy !== {REGION_COUNT{1'b1}})
+                    $fatal(1, "Regional occupancy changed under backpressure");
             end
 
             $display("PASS: Result and border retention under backpressure");
+            $display("PASS: Regional occupancy retained for five cycles");
         end
     endtask
 
     // =====================================================
-    // VACIADO COMPLETO Y RECUPERACION
+    // VACIADO COMPLETO Y RECUPERACIÓN
     // =====================================================
 
     task automatic wait_for_recovery;
@@ -416,7 +459,8 @@ module tb_n200_systolic_32x32_ics55;
                     a_east_valid == {ARRAY_SIZE{1'b0}} &&
                     b_south_valid == {ARRAY_SIZE{1'b0}} &&
                     a_west_ready == {ARRAY_SIZE{1'b1}} &&
-                    b_north_ready == {ARRAY_SIZE{1'b1}}) begin
+                    b_north_ready == {ARRAY_SIZE{1'b1}} &&
+                    region_busy == {REGION_COUNT{1'b0}}) begin
 
                     recovered = 1'b1;
                 end
@@ -430,21 +474,23 @@ module tb_n200_systolic_32x32_ics55;
             @(posedge clk);
             #1;
 
-            if (result_valid != {TILE_COUNT{1'b0}} ||
-                a_east_valid != {ARRAY_SIZE{1'b0}} ||
-                b_south_valid != {ARRAY_SIZE{1'b0}} ||
-                a_west_ready != {ARRAY_SIZE{1'b1}} ||
-                b_north_ready != {ARRAY_SIZE{1'b1}}) begin
+            if (result_valid !== {TILE_COUNT{1'b0}} ||
+                a_east_valid !== {ARRAY_SIZE{1'b0}} ||
+                b_south_valid !== {ARRAY_SIZE{1'b0}} ||
+                a_west_ready !== {ARRAY_SIZE{1'b1}} ||
+                b_north_ready !== {ARRAY_SIZE{1'b1}} ||
+                region_busy !== {REGION_COUNT{1'b0}}) begin
 
                 $fatal(1, "Array recovery was not stable");
             end
 
             $display("PASS: All channels recovered and buffers empty");
+            $display("PASS: All 16 regions cleared (16'h0000)");
         end
     endtask
 
     // =====================================================
-    // UNA TRANSACCION COMPLETA
+    // UNA TRANSACCIÓN COMPLETA
     // =====================================================
 
     task automatic run_transaction;
@@ -469,6 +515,7 @@ module tb_n200_systolic_32x32_ics55;
 
             check_results();
             check_borders();
+            check_region_occupancy();
             check_backpressure();
 
             wait_for_recovery();
@@ -502,6 +549,14 @@ module tb_n200_systolic_32x32_ics55;
         @(negedge clk);
         rst_n = 1'b1;
 
+        // Verificar estado inicial de las 16 regiones.
+        #1;
+
+        if (region_busy !== {REGION_COUNT{1'b0}})
+            $fatal(1, "Regional occupancy is not zero after reset");
+
+        $display("PASS: Initial regional occupancy is 16'h0000");
+
         // Ocho transacciones sin reset intermedio.
         for (transaction_count = 0;
              transaction_count < 8;
@@ -514,6 +569,9 @@ module tb_n200_systolic_32x32_ics55;
         $display("========================================");
         $display("ALL 32X32 TESTS PASSED: 8");
         $display("1024 TILES VERIFIED");
+        $display("16 REGIONS VERIFIED");
+        $display("REGION BUSY ASSERTION: 16'hFFFF");
+        $display("REGION BUSY RECOVERY: 16'h0000");
         $display("========================================");
 
         $finish;
