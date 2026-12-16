@@ -1,5 +1,5 @@
 name: N200 3D Compute Mesh 4x4x4 Concurrent
-           
+
 on:
   push:
     branches:
@@ -8,6 +8,7 @@ on:
       - 'src/3d/cardinal/**'
       - 'src/3d/compute/**'
       - 'src/core_compute/**'
+      - 'src/core_control/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_concurrent.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4_concurrent.yml'
 
@@ -18,6 +19,7 @@ on:
       - 'src/3d/cardinal/**'
       - 'src/3d/compute/**'
       - 'src/core_compute/**'
+      - 'src/core_control/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4_concurrent.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4_concurrent.yml'
 
@@ -54,6 +56,7 @@ jobs:
             -s tb_n200_3d_compute_mesh_4x4x4_concurrent \
             -o build/n200_3d_compute_mesh_4x4x4_concurrent/sim.vvp \
             src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/core_control/n200_regional_drain_ctrl.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
@@ -80,4 +83,3 @@ jobs:
           echo "Host-specific response verification"
           echo "Result backpressure stability"
           echo "64-node route error check"
-          
