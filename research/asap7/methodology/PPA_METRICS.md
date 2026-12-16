@@ -855,3 +855,16 @@ The following rules are mandatory:
 - Standard cell area and core area must remain separate.
 - Pre-layout and post-layout timing must remain separate.
 - Estimated power must be identified as estimated.
+
+- Energy measurements must define their operation and workload.
+- Physical verification claims require actual reports.
+- No result automatically changes approved N200 architecture or ISA.
+- No N200 result establishes N300 performance.
+
+20. Final Objective
+
+This methodology establishes a consistent PPA measurement framework for the AINeuronX N200 AI-NATIVE ASAP7 research program.
+
+The objective is to produce technically defensible area, timing, power, energy, and physical-design evidence for every applicable experiment.
+
+Every N200 PPA conclusion must be supported by identifiable configurations, original reports, reproducible measurements, and explicit engineering review.
