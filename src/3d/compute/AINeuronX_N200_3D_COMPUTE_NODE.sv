@@ -1,3 +1,4 @@
+
 `timescale 1ns/1ps
 
 // ============================================================
@@ -166,6 +167,12 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     logic [5:0] block_incoming_local;
 
+    // Tensor activity signals.
+    // Declared before the Regional Drain controller instance.
+
+    logic unused_tensor_busy;
+    logic unused_tensor_done;
+
     // Drain inputs are disabled by default.
     // This preserves compatibility with existing instances
     // that do not yet connect the Regional Drain interface.
@@ -196,7 +203,6 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     // Block only packets addressed to this Compute Node.
     // Packets addressed to other nodes remain routable.
 
-    
     // Generate one statically indexed comparison per
     // cardinal input. This avoids variable indexing of
     // packed multidimensional arrays in Icarus Verilog.
@@ -257,9 +263,6 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     logic [2047:0] unused_tensor_accumulators;
     logic [63:0] unused_tensor_valid;
-
-    logic unused_tensor_busy;
-    logic unused_tensor_done;
 
     assign unused_matrix_a = '0;
     assign unused_matrix_b = '0;
