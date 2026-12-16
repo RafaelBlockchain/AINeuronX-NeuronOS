@@ -4,7 +4,7 @@ Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 Research ID: SH-01
 Document: "research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md"
 Document Version: 1.0.0
-Status: PLANNED — EXPERIMENT NOT YET EXECUTED
+Status: "PLANNED — EXPERIMENT NOT YET EXECUTED"
 Technology: ASAP7 Predictive 7nm FinFET
 PDK Target: ASAP7 v1.7
 Current Architecture Priority: N200 AI-NATIVE
@@ -26,8 +26,6 @@ SH-01 is a shared research line. Its methodology may be reused by future archite
 
 No cell characteristic may be reported as verified without supporting source data and reproducible evidence.
 
----
-
 2. Research Objective
 
 SH-01 must establish:
@@ -48,13 +46,11 @@ The final deliverable must provide a traceable characterization of the available
 
 It must not claim independent transistor-level characterization unless such simulations have actually been executed and validated.
 
----
-
 3. Scope
 
 The initial SH-01 scope covers the standard-cell libraries identified by the ASAP7 v1.7 project manifest.
 
-Expected library families:
+3.1 Expected Library Families
 
 Library| Track configuration| Library version
 "asap7sc6t_26"| 6-track| 26
@@ -65,7 +61,7 @@ The actual availability of these libraries must be confirmed against the acquire
 
 The names above identify expected components. They do not establish that their files have already been downloaded or verified.
 
-3.1 Included Characterization
+3.2 Included Characterization
 
 SH-01 includes:
 
@@ -81,7 +77,7 @@ SH-01 includes:
 - Drive-strength variants.
 - Available timing and power models.
 
-3.2 Excluded Activities
+3.3 Excluded Activities
 
 The following activities are outside the direct scope of SH-01:
 
@@ -97,8 +93,6 @@ The following activities are outside the direct scope of SH-01:
 - Foundry signoff.
 
 These activities belong to their respective research lines.
-
----
 
 4. Boundary with SH-05 — Library Characterization
 
@@ -137,13 +131,11 @@ SH-05 evaluates the broader library-level implications of those records.
 
 An SH-01 PASS does not automatically establish an SH-05 PASS.
 
----
-
 5. PDK Provenance Requirements
 
 No SH-01 execution may begin without identifying the exact source of the standard-cell data.
 
-The following information is mandatory:
+5.1 Mandatory Provenance Information
 
 Item| Requirement
 PDK identity| ASAP7
@@ -166,7 +158,7 @@ Official project documentation:
 
 "https://asap.asu.edu/"
 
-5.1 Source Integrity
+5.2 Source Integrity
 
 The experiment must preserve the original upstream library files.
 
@@ -184,7 +176,7 @@ If a conversion or adaptation is necessary:
 
 A locally generated checksum proves consistency with the recorded local file. It does not independently authenticate the file against a vendor-provided checksum.
 
-5.2 Acquisition Gate
+5.3 Acquisition Gate
 
 The existing ASAP7 acquisition audit must establish:
 
@@ -199,8 +191,6 @@ The existing ASAP7 acquisition audit must establish:
 The acquisition audit's successful execution must not be confused with complete library qualification.
 
 SH-01 must independently verify that the actual standard-cell model files required by the experiment are present and usable.
-
----
 
 6. Experimental Environment
 
@@ -242,13 +232,11 @@ A parser must not silently discard unsupported data.
 
 Additional simulation tools may be introduced only when their versions, models, assumptions, and applicability are documented.
 
----
-
 7. Standard-Cell Classification
 
 Every discovered standard cell must be assigned a functional category.
 
-The following categories must be considered:
+7.1 Functional Categories
 
 Category| Examples
 Inverters| INV
@@ -274,7 +262,7 @@ The examples are classification targets, not an assertion that every listed cell
 
 Only cells actually discovered in the source libraries may enter the verified inventory.
 
-7.1 Cell Identity
+7.2 Cell Identity
 
 Each cell record must preserve:
 
@@ -290,8 +278,6 @@ Each cell record must preserve:
 - Availability of power models.
 
 Original cell names must never be normalized in a way that destroys source traceability.
-
----
 
 8. Required Characterization Metrics
 
@@ -368,8 +354,6 @@ A cell leakage value must not be interpreted as total circuit leakage.
 Internal power must not be interpreted as total dynamic power.
 
 Power metrics that lack sufficient conditions or model data must remain explicitly unavailable.
-
----
 
 9. Liberty Model Extraction
 
@@ -448,8 +432,6 @@ For sequential cells, identify:
 
 A sequential cell must not be considered fully characterized when essential sequential behavior or timing constraints are absent.
 
----
-
 10. Functional Consistency Checks
 
 The extracted cell inventory must undergo structural and functional consistency checks.
@@ -498,7 +480,18 @@ A discrepancy between Liberty and LEF area must be reported and investigated.
 
 The experiment must not silently select whichever value appears more favorable.
 
----
+10.5 Validation Classification
+
+Every validation check MUST receive an explicit result.
+
+Result| Meaning
+PASS| The check completed and satisfied its defined criteria.
+FAIL| The check completed and detected a violation.
+BLOCKED| The check could not be completed because a required input or dependency was unavailable.
+NOT_APPLICABLE| The check does not apply to the examined source or cell.
+NOT_EVALUATED| The check has not yet been executed.
+
+The overall consistency report MUST preserve individual check results. A successful parser execution MUST NOT automatically imply that all consistency checks passed.
 
 11. Drive-Strength Characterization
 
@@ -516,7 +509,7 @@ For each functional cell family:
 
 Where meaningful equivalent functions exist, prepare comparative tables.
 
-Example comparison structure:
+11.1 Example Comparison Structure
 
 Cell function| Cell variant| Area| Input capacitance| Timing model
 INV| Source cell name| Source value| Source value| Available / unavailable
@@ -528,8 +521,6 @@ This table defines the reporting structure. It does not contain measured results
 A drive-strength comparison must not assume that larger cells always provide better system-level performance.
 
 The effects of increased area, input loading, leakage, and internal power must be preserved in the analysis.
-
----
 
 12. Process, Voltage, and Temperature Identification
 
@@ -558,13 +549,11 @@ Temperature evaluation belongs to SH-04.
 
 SH-01 identifies and records available conditions but does not replace those independent experiments.
 
----
-
 13. Data Integrity and Machine-Readable Output
 
 The experiment must generate structured outputs suitable for automated analysis.
 
-Required outputs:
+13.1 Required Outputs
 
 1. Standard-cell inventory.
 2. Library metadata inventory.
@@ -577,12 +566,14 @@ Required outputs:
 9. Parser validation report.
 10. SHA-256 source manifest.
 
-Recommended formats:
+13.2 Recommended Formats
 
 - JSON for machine-readable characterization records.
 - CSV for tabular cell inventories.
 - Markdown for human-readable reports.
 - Original Liberty and LEF files retained as immutable source evidence.
+
+13.3 Provenance Requirements
 
 Every generated record must identify:
 
@@ -597,8 +588,6 @@ Every generated record must identify:
 - Output SHA-256.
 
 Derived data must remain traceable to the original source.
-
----
 
 14. Proposed Repository Organization
 
@@ -624,8 +613,6 @@ Directories must be created only when their corresponding files or experiment ar
 Original upstream PDK files must remain in their controlled acquisition location.
 
 SH-01 must reference those files using their exact source paths and integrity identifiers.
-
----
 
 15. Execution Procedure
 
@@ -724,7 +711,7 @@ For each extracted numerical attribute:
 
 No numerical value may be substituted with an estimate and presented as a measured or source-declared value.
 
-4.4 Cross-Library Consistency
+4.4 Cross-Library and Liberty/LEF Consistency
 
 When multiple ASAP7 library variants are available, compare their characterization data without assuming that they are interchangeable.
 
@@ -741,9 +728,23 @@ The comparison MUST identify:
 
 A difference between library variants is not automatically a failure. It MUST be classified and documented according to its technical significance.
 
+Where both Liberty and LEF data exist, area comparison MUST follow this procedure:
+
+1. Identify the exact Liberty cell and matching LEF macro.
+2. Extract the original Liberty area value and its applicable unit or interpretation.
+3. Extract the LEF width and height and the LEF database-unit and manufacturing-grid information required for interpretation.
+4. Establish the applicable physical area calculation and conversion factors.
+5. Confirm that the two values use compatible units and comparable area definitions before comparing them.
+6. Record the original values, converted values, conversion method, and any applicable tolerance.
+7. Classify discrepancies and preserve the supporting source references.
+
+A Liberty area value and a LEF-derived geometric area MUST NOT be compared directly until their units, scale, and area definitions have been checked.
+
+If the area definitions are not demonstrably comparable, record the comparison as "BLOCKED" or "NOT_APPLICABLE", as appropriate. Do not force an equivalence or silently select one value.
+
 4.5 Validation Classification
 
-Every validation check MUST receive an explicit result:
+Every validation check MUST receive an explicit result.
 
 Result| Meaning
 PASS| The check completed and satisfied its defined criteria.
@@ -752,9 +753,9 @@ BLOCKED| The check could not be completed because a required input or dependency
 NOT_APPLICABLE| The check does not apply to the examined source or cell.
 NOT_EVALUATED| The check has not yet been executed.
 
-The overall consistency report MUST preserve individual check results. A successful parser execution MUST NOT automatically imply that all consistency checks passed.
+The overall consistency report MUST preserve individual check results.
 
----
+A successful parser execution MUST NOT automatically imply that all consistency checks passed.
 
 Stage 5 — Characterization Data Extraction
 
@@ -885,9 +886,9 @@ Every JSON document MUST include:
 - Validation status.
 - Explicit missing-data representation.
 
-The extraction output MUST be deterministic for identical source files, configuration, and tool versions. Timestamps MAY differ between independent runs and MUST be excluded from deterministic content comparisons.
+The extraction output MUST be deterministic for identical source files, configuration, and tool versions.
 
----
+Timestamps MAY differ between independent runs and MUST be excluded from deterministic content comparisons.
 
 Stage 6 — Automated Validation and Regression
 
@@ -959,8 +960,6 @@ The pipeline MUST:
 - Preserve previous verified outputs until replacement outputs pass validation.
 - Distinguish execution failures from engineering validation failures.
 
----
-
 Stage 7 — Reporting and Evidence Generation
 
 Objective: Produce an auditable report of the SH-01 execution and its results.
@@ -1011,8 +1010,6 @@ The following statements MUST NOT be made without corresponding evidence:
 
 The absence of a source attribute MUST be reported as unavailable, not interpreted as zero.
 
----
-
 Stage 8 — SH-01 Acceptance Criteria
 
 SH-01 may be considered technically complete only when all mandatory acceptance criteria have been evaluated.
@@ -1037,7 +1034,17 @@ A criterion MUST NOT be marked PASS without supporting evidence.
 
 A blocked criterion MUST remain BLOCKED. It MUST NOT be converted into PASS merely because the remaining criteria passed.
 
----
+A criterion with a detected violation MUST remain FAIL until the violation is corrected and the relevant validation is repeated successfully.
+
+Mandatory closure gate:
+
+- Any mandatory criterion classified as FAIL prevents SH-01 closure.
+- Any mandatory criterion classified as BLOCKED prevents SH-01 closure.
+- An exception may be accepted only through a formal, traceable engineering disposition identifying the affected criterion, technical justification, impact, approving authority, and supporting evidence.
+- A formal exception does not convert a FAIL or BLOCKED result into PASS.
+- All mandatory criteria must have an explicit final disposition before closure.
+
+The overall acceptance report MUST preserve the original result and any approved exception separately.
 
 Stage 9 — SH-01 Classification and Closure
 
@@ -1047,44 +1054,46 @@ SH-01 closure MUST use the four independent classification dimensions defined in
 
 Permitted values:
 
-- PLANNED
-- READY
-- IN_PROGRESS
-- COMPLETED
+- "PLANNED"
+- "READY"
+- "IN_PROGRESS"
+- "COMPLETED"
 
 9.2 Engineering Validation Result
 
 Permitted values:
 
-- NOT_EVALUATED
-- PASS
-- FAIL
-- BLOCKED
-- NOT_APPLICABLE
+- "NOT_EVALUATED"
+- "PASS"
+- "FAIL"
+- "BLOCKED"
+- "NOT_APPLICABLE"
 
 9.3 Reproducibility Classification
 
 Permitted values:
 
-- REPRODUCIBLE
-- PARTIALLY_REPRODUCIBLE
-- NOT_REPRODUCIBLE
-- NOT_TESTED
+- "REPRODUCIBLE"
+- "PARTIALLY_REPRODUCIBLE"
+- "NOT_REPRODUCIBLE"
+- "NOT_TESTED"
 
 9.4 Individual Metric Availability
 
 Permitted values:
 
-- MEASURED
-- CALCULATED
-- ESTIMATED
-- NOT_MEASURED
-- NOT_AVAILABLE
-- NOT_APPLICABLE
+- "MEASURED"
+- "CALCULATED"
+- "ESTIMATED"
+- "NOT_MEASURED"
+- "NOT_AVAILABLE"
+- "NOT_APPLICABLE"
 
 Metric availability MUST be assigned individually to each metric or attribute.
 
-The existence of a Liberty value does not make it a physical measurement. Source-declared Liberty values MUST be identified as source-declared data, not as measurements obtained from fabricated silicon.
+The existence of a Liberty value does not make it a physical measurement.
+
+Source-declared Liberty values MUST be identified as source-declared data, not as measurements obtained from fabricated silicon.
 
 9.5 Initial Classification
 
@@ -1104,14 +1113,12 @@ SH-01 may be closed only after:
 
 1. All mandatory acceptance criteria have been evaluated.
 2. Required evidence is present and internally consistent.
-3. Unresolved failures and blocked items are explicitly documented.
+3. Unresolved failures and blocked items are explicitly documented and formally dispositioned where permitted.
 4. Reproducibility evidence has been reviewed.
 5. The final classification has been assigned independently for each dimension.
 6. The resulting documentation has been reviewed and approved.
 
 SH-02 MUST NOT begin until SH-01 has been formally closed under the N200 ASAP7 program's governance process.
-
----
 
 Stage 10 — Limitations and Interpretation
 
@@ -1135,40 +1142,91 @@ Liberty timing and power information is model data associated with declared libr
 
 SH-01 results MUST be used as standard-cell characterization evidence for subsequent N200 ASAP7 research, not as proof of manufactured N200 silicon performance.
 
----
-
 Stage 11 — Relationship with Other ASAP7 Research Lines
 
-SH-01 is the first shared ASAP7 research line.
+SH-01 establishes the standard-cell characterization baseline required by subsequent shared ASAP7 research lines and N200-specific experiments.
 
-Its outputs may be used as inputs to later shared and N200-specific research activities, subject to source compatibility and validation.
+Its outputs may be consumed by other research lines only after their provenance, integrity, completeness, and technical validity have been verified.
 
-The relationship with other research lines is defined as follows:
+SH-01 does not replace or automatically complete any other characterization activity.
 
-- SH-02: Process Corner Characterization.
-- SH-03: Voltage Scaling.
-- SH-04: Temperature Corner Evaluation.
-- SH-05: Library Characterization.
-- SH-06: Logic Synthesis Optimization.
-- SH-07: Physical Verification Infrastructure.
-- SH-08: Parasitic Extraction.
-- SH-09: Automated PPA Evaluation.
-- SH-10: Experiment Reproducibility.
-- SH-11: Regression Testing Infrastructure.
-- SH-12: Benchmark Infrastructure.
+Research line| Relationship with SH-01
+SH-02 — Process Corner Characterization| Uses the validated standard-cell inventory and Liberty provenance to identify and characterize process-corner models.
+SH-03 — Voltage Scaling| Uses validated cell models and operating-condition metadata as inputs for voltage-dependent analysis.
+SH-04 — Temperature Corner Evaluation| Uses verified library and PVT metadata to establish the characterization baseline for temperature-dependent evaluation.
+SH-05 — Library Characterization| Performs broader library-level characterization. SH-01 remains focused on individual standard-cell characterization and must not be treated as a substitute for SH-05.
+SH-06 — Logic Synthesis Optimization| Uses validated cell availability, area, timing, and electrical metadata when supported by the selected synthesis flow.
+SH-07 — Physical Verification Infrastructure| Uses the validated cell inventory and associated physical-library provenance to support physical verification setup.
+SH-08 — Parasitic Extraction| Uses the validated cell and physical-library references as supporting inputs where required by the extraction flow.
+SH-09 — Automated PPA Evaluation| Consumes validated characterization data when the corresponding metrics are available and their provenance is traceable.
+SH-10 — Experiment Reproducibility| Uses SH-01 manifests, hashes, tool versions, logs, and evidence to support independent reproduction.
+SH-11 — Regression Testing Infrastructure| Uses validated SH-01 outputs as regression inputs where applicable.
+SH-12 — Benchmark Infrastructure| Uses validated characterization data as supporting evidence for benchmark interpretation, without treating library-level metrics as measured N200 system performance.
+N200-specific research lines| May consume SH-01 outputs when technically relevant, with explicit provenance and applicability checks.
 
-SH-01 MUST preserve sufficient provenance and metadata to support these downstream activities.
+11.1 Data Reuse Requirements
 
-SH-01 MUST NOT independently redefine the N200 ISA, RTL, architecture, or approved functional behavior.
+Any research line consuming SH-01 outputs must:
+
+1. Identify the exact source artifact and its SHA-256 hash.
+2. Record the SH-01 document version and experiment status.
+3. Verify that the referenced library, cell, process corner, voltage, and temperature metadata match the consuming experiment.
+4. Preserve the original units and metric definitions.
+5. Distinguish measured, calculated, estimated, and unavailable values.
+6. Avoid treating missing or unverified data as valid characterization results.
+7. Record any transformation, filtering, conversion, or normalization applied to the source data.
+8. Preserve traceability to the original Liberty, LEF, extraction scripts, tool versions, and execution logs.
+
+11.2 Dependency and Approval Restrictions
+
+The existence of an SH-01 specification does not establish that its experimental outputs are available.
+
+Downstream research lines must not claim SH-01 validation solely because this document has been published.
+
+SH-01 may be considered a validated input only after its required execution stages, acceptance criteria, evidence checks, and formal closure have been completed.
+
+If SH-01 is PLANNED, IN_PROGRESS, BLOCKED, or has failed mandatory acceptance criteria, dependent research activities must explicitly identify that limitation.
+
+No downstream line may silently convert an unavailable, incomplete, or failed SH-01 result into a PASS.
 
 ---
 
 Stage 12 — Final Technical Principle
 
-SH-01 establishes a reproducible and traceable standard-cell characterization foundation for the AINeuronX N200 ASAP7 research program.
+SH-01 establishes a traceable and reproducible methodology for characterizing individual standard cells in the selected ASAP7 library environment.
 
-Every reported result MUST be supported by identifiable source data, deterministic extraction, explicit validation, and preserved evidence.
+The experiment must prioritize:
 
-Unavailable data MUST remain unavailable. Unsupported assumptions MUST NOT be converted into results. Experimental findings MUST remain separate from planned work and engineering estimates.
+- Verified PDK and library provenance.
+- Accurate extraction of Liberty and physical-library data.
+- Consistent metric definitions and units.
+- Explicit PVT identification.
+- Machine-readable outputs.
+- SHA-256 integrity verification.
+- Reproducible execution and independent verification.
+- Strict separation between specification, execution, validation, and experimental results.
 
-The objective is not merely to extract Liberty attributes, but to establish a technically defensible characterization baseline that can be independently inspected, reproduced, and used by subsequent N200 ASAP7 research activities.
+All reported characterization values must be supported by actual source artifacts and execution evidence.
+
+No cell area, timing, capacitance, leakage, internal power, or other characterization value may be invented, assumed, or presented as measured without supporting evidence.
+
+ASAP7 is a predictive academic and research PDK. Results obtained using this platform must not be represented as proof of commercial silicon performance, manufacturing readiness, production yield, or guaranteed physical implementation results.
+
+SH-01 must be formally closed before SH-02 is authorized to use its outputs as validated experimental inputs.
+
+Document Status
+
+Field| Value
+Document| SH-01 — Standard Cell Characterization
+Document version| 1.0.0
+Research program| AINeuronX N200 ASAP7
+Repository| RafaelBlockchain/AINeuronX-NeuronOS
+Document path| "research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md"
+Experiment execution status| PLANNED — EXPERIMENT NOT YET EXECUTED
+Engineering validation result| NOT_EVALUATED
+Reproducibility classification| NOT_TESTED
+Individual metric availability| NOT_MEASURED
+Next research line| SH-02 — Process Corner Characterization
+Authorization condition| Formal SH-01 experimental closure
+
+END OF SH-01 STANDARD CELL CHARACTERIZATION SPECIFICATION
