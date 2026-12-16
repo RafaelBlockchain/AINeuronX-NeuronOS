@@ -625,7 +625,6 @@ Original upstream PDK files must remain in their controlled acquisition location
 
 SH-01 must reference those files using their exact source paths and integrity identifiers.
 
-Large generated artifacts may be stored externally when necessary, provided their identifiers, storage locations, checksums, and retrieval procedures are documented.
 15. Execution Procedure
 
 The SH-01 experiment must follow the sequence below.
@@ -1171,4 +1170,3 @@ Every reported result MUST be supported by identifiable source data, determinist
 Unavailable data MUST remain unavailable. Unsupported assumptions MUST NOT be converted into results. Experimental findings MUST remain separate from planned work and engineering estimates.
 
 The objective is not merely to extract Liberty attributes, but to establish a technically defensible characterization baseline that can be independently inspected, reproduced, and used by subsequent N200 ASAP7 research activities.
-
