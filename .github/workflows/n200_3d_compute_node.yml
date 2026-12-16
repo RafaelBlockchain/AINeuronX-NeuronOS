@@ -1,3 +1,4 @@
+
 name: N200 3D Compute Node
 
 on:
@@ -10,9 +11,9 @@ on:
       - 'src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv'
       - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
       - 'src/core_compute/**'
-      - 'src/core_compute/vector/**'
-      - 'src/core_compute/tensor/**'
+      - 'src/core_control/n200_regional_drain_ctrl.sv'
       - 'verification/3d/compute/tb_n200_3d_compute_node.sv'
+      - 'verification/3d/compute/tb_n200_3d_compute_node_regional_drain.sv'
       - '.github/workflows/n200_3d_compute_node.yml'
 
   pull_request:
@@ -24,9 +25,9 @@ on:
       - 'src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv'
       - 'src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv'
       - 'src/core_compute/**'
-      - 'src/core_compute/vector/**'
-      - 'src/core_compute/tensor/**'
+      - 'src/core_control/n200_regional_drain_ctrl.sv'
       - 'verification/3d/compute/tb_n200_3d_compute_node.sv'
+      - 'verification/3d/compute/tb_n200_3d_compute_node_regional_drain.sv'
       - '.github/workflows/n200_3d_compute_node.yml'
 
   workflow_dispatch:
@@ -35,8 +36,9 @@ permissions:
   contents: read
 
 jobs:
+
   verify-compute-node:
-    name: Verify N200 3D Compute Node
+    name: Verify Original N200 Compute Node
     runs-on: ubuntu-latest
 
     steps:
@@ -48,15 +50,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y iverilog
 
-      - name: Check source files
+      - name: Check original source files
         run: |
           test -f src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv
           test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv
           test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv
           test -f src/core_compute/Tile_Core_Compute.sv
+          test -f src/core_compute/vector/vector_unit.sv
+          test -f src/core_control/n200_regional_drain_ctrl.sv
           test -f verification/3d/compute/tb_n200_3d_compute_node.sv
 
-      - name: Compile N200 3D Compute Node
+      - name: Compile original Compute Node testbench
         run: |
           mkdir -p build/compute_node
 
@@ -69,17 +73,76 @@ jobs:
             src/core_compute/tensor/systolic_ctrl.sv \
             src/core_compute/tensor/systolic_buffer.sv \
             src/core_compute/Tile_Core_Compute.sv \
+            src/core_control/n200_regional_drain_ctrl.sv \
             src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
             verification/3d/compute/tb_n200_3d_compute_node.sv
 
-      - name: Run N200 3D Compute Node Verification
+      - name: Run original Compute Node verification
         run: |
           vvp build/compute_node/compute_node.vvp
 
-      - name: Verification Summary
-        if: success()
+  verify-regional-drain:
+    name: Verify N200 Compute Node Regional Drain
+    runs-on: ubuntu-latest
+    needs: verify-compute-node
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
         run: |
-          echo "N200 3D COMPUTE NODE VERIFICATION SUCCESSFUL"
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Check Regional Drain source files
+        run: |
+          test -f src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv
+          test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv
+          test -f src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv
+          test -f src/core_compute/Tile_Core_Compute.sv
+          test -f src/core_compute/vector/vector_unit.sv
+          test -f src/core_control/n200_regional_drain_ctrl.sv
+          test -f verification/3d/compute/tb_n200_3d_compute_node_regional_drain.sv
+
+      - name: Compile Regional Drain testbench
+        run: |
+          mkdir -p build/regional_drain
+
+          iverilog -g2012 \
+            -s tb_n200_3d_compute_node_regional_drain \
+            -o build/regional_drain/regional_drain.vvp \
+            src/core_compute/vector/vector_unit.sv \
+            src/core_compute/tensor/systolic_pe.sv \
+            src/core_compute/tensor/systolic_array.sv \
+            src/core_compute/tensor/systolic_ctrl.sv \
+            src/core_compute/tensor/systolic_buffer.sv \
+            src/core_compute/Tile_Core_Compute.sv \
+            src/core_control/n200_regional_drain_ctrl.sv \
+            src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
+            src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
+            verification/3d/compute/tb_n200_3d_compute_node_regional_drain.sv
+
+      - name: Run Regional Drain verification
+        run: |
+          vvp build/regional_drain/regional_drain.vvp
+
+  verification-summary:
+    name: N200 Compute Node Verification Summary
+    runs-on: ubuntu-latest
+    needs:
+      - verify-compute-node
+      - verify-regional-drain
+
+    steps:
+      - name: Verification successful
+        run: |
+          echo "=========================================="
+          echo "N200 COMPUTE NODE VERIFICATION SUCCESS"
+          echo "=========================================="
+          echo "Original Compute Node: PASS"
+          echo "Regional Drain: PASS"
           
