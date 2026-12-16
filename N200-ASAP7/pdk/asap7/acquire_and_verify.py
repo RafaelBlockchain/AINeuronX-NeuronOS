@@ -3,7 +3,7 @@
 AINeuronX N200-ASAP7
 ASAP7 PDK acquisition and provenance audit.
 
-Version: 1.1.1
+Version: 1.1.2
 
 Safety policy:
 - All project outputs remain inside N200-ASAP7/.
@@ -448,24 +448,35 @@ def verify_submodules() -> dict[str, Any]:
     seen_paths: set[str] = set()
 
     for line in lines:
-        marker = line[0]
-        remainder = line[1:].strip()
-        parts = remainder.split(maxsplit=1)
+        status_match = re.fullmatch(
+            r"([ +-U])([0-9a-f]{40}|[0-9a-f]{64})\s+(\S+)"
+            r"(?:\s+\([^)]*\))?",
+            line,
+        )
 
-        commit = parts[0] if parts else ""
-        path = parts[1] if len(parts) > 1 else ""
+        if status_match is None:
+            entries.append({
+                "path": "",
+                "commit": "",
+                "state": "INVALID_STATUS_ENTRY",
+                "expected_commit_prefix": "",
+                "raw": line,
+            })
+            failures.append(
+                f"INVALID_STATUS_ENTRY: {line}"
+            )
+            continue
+
+        marker, commit, path = status_match.groups()
 
         state = {
             " ": "INITIALIZED",
             "-": "UNINITIALIZED",
             "+": "CHECKOUT_MISMATCH",
             "U": "MERGE_CONFLICT",
-        }.get(marker, "UNKNOWN")
+        }[marker]
 
         expected_prefix = EXPECTED_SUBMODULES.get(path)
-
-        if not path or not commit:
-            state = "INVALID_STATUS_ENTRY"
 
         if path in seen_paths:
             state = "DUPLICATE_SUBMODULE_ENTRY"
@@ -521,7 +532,8 @@ def verify_submodules() -> dict[str, Any]:
         "report": str(
             SUBMODULE_STATUS_PATH.relative_to(PROJECT_ROOT)
         ),
-}
+    }
+
 
 def is_suffix_match(
     filename: str,
@@ -586,8 +598,7 @@ def is_license_file(path: Path) -> bool:
     if name in exact_names:
         return True
 
-    return (
-        name.startswith("license.")
+    return (        name.startswith("license.")
         or name.startswith("copying.")
         or name.startswith("notice.")
     )
@@ -1012,7 +1023,7 @@ def main() -> int:
     audit: dict[str, Any] = {
         "project": "AINeuronX N200-ASAP7",
         "script": "pdk/asap7/acquire_and_verify.py",
-        "script_version": "1.1.1",
+        "script_version": "1.1.2",
         "started_at_utc": started_at,
         "status": "RUNNING",
         "ready_for_synthesis": False,
@@ -1149,3 +1160,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+    
