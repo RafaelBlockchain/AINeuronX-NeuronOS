@@ -3,7 +3,7 @@
 AINeuronX N200-ASAP7
 ASAP7 PDK acquisition and provenance audit.
 
-Version: 1.1.0
+Version: 1.1.1
 
 Safety policy:
 - All project outputs remain inside N200-ASAP7/.
@@ -109,7 +109,9 @@ EXCLUDED_AS_PRIMARY_EVIDENCE = {
     ".sv",
 }
 
-SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+GIT_OBJECT_ID_PATTERN = re.compile(
+    r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+)
 
 
 class AuditError(RuntimeError):
@@ -360,7 +362,7 @@ def verify_git_checkout(
         UPSTREAM_DIR,
     )
 
-    if not SHA256_PATTERN.fullmatch(commit):
+    if not GIT_OBJECT_ID_PATTERN.fullmatch(commit):
         raise AuditError(
             f"Invalid full upstream commit SHA: {commit}"
         )
@@ -598,7 +600,8 @@ def build_file_inventory() -> dict[str, Any]:
     Synthesis-readiness requires both timing-library and
     physical-library evidence. This check does not establish
     library correctness or tool compatibility.
-    """
+
+        """
     ensure_within_project(
         UPSTREAM_DIR,
         "inventory source",
@@ -1009,7 +1012,7 @@ def main() -> int:
     audit: dict[str, Any] = {
         "project": "AINeuronX N200-ASAP7",
         "script": "pdk/asap7/acquire_and_verify.py",
-        "script_version": "1.1.0",
+        "script_version": "1.1.1",
         "started_at_utc": started_at,
         "status": "RUNNING",
         "ready_for_synthesis": False,
