@@ -377,3 +377,211 @@ The N200 ASAP7 research program follows these principles:
 The objective is to establish a technically rigorous, reproducible, and independently auditable ASAP7 research baseline for AINeuronX N200 AI-NATIVE.
 
 The immediate mission is to complete all 12 shared research lines and all 58 N200 research lines, verify the complete evidence, and obtain final N200 approval before starting the N300 AI-CONCURRENT research program.
+
+Mandatory PPA Reporting Metrics
+
+Every N200 PPA experiment must report the following metrics whenever the corresponding data is available:
+
+1. Standard Cell Area (µm²).
+2. Core Area (µm²).
+3. Maximum Estimated Frequency (MHz).
+4. Critical Path Delay (ns).
+5. Dynamic Power (mW).
+6. Leakage Power (mW).
+7. Total Estimated Power (mW).
+8. Energy per Operation (pJ).
+9. Total Standard Cell Count.
+10. Placement Utilization (%).
+11. Routing Congestion.
+12. Timing Violations.
+13. Design Rule Check (DRC) Results.
+14. Layout Versus Schematic (LVS) Results.
+
+Unavailable metrics must be explicitly marked as NOT AVAILABLE. Missing measurements must never be replaced with fabricated or inferred values.
+
+Frequency Classification
+
+All frequency results must be classified into the following categories:
+
+Official Reference
+
+- 75 MHz: Official N200 reference frequency.
+
+Experimental Frequency Targets
+
+- 100 MHz
+- 150 MHz
+- 200 MHz
+- 250 MHz
+- 300 MHz
+
+Experimental targets must not be presented as officially supported operating frequencies until their corresponding validation criteria have been satisfied.
+
+Timing Reporting Requirements
+
+Timing results must be reported in two independent categories:
+
+Pre-Layout Timing
+
+- Synthesis-based timing analysis.
+- Estimated critical path delay.
+- Estimated maximum frequency.
+- Setup and hold timing analysis, where available.
+
+Post-Layout Timing
+
+- Placement-aware timing analysis.
+- Routing-aware timing analysis.
+- Extracted parasitic effects, where available.
+- Final critical path delay.
+- Final maximum estimated frequency.
+- Setup and hold timing analysis.
+
+Pre-layout timing must never be substituted for post-layout timing.
+
+Post-layout results must explicitly identify whether parasitic extraction and routing information were included.
+
+Area Reporting Requirements
+
+Area reporting must distinguish:
+
+Standard Cell Area
+
+- Total area occupied by mapped standard cells.
+- Cell count and library composition, where available.
+
+Core Area
+
+- Total physical core dimensions.
+- Core area in µm².
+- Placement utilization.
+
+Standard Cell Area and Core Area must never be combined into a single area metric.
+
+Power and Energy Reporting Requirements
+
+All power measurements derived from predictive ASAP7 implementation flows must be identified as estimated.
+
+The report must distinguish:
+
+- Estimated Dynamic Power (mW).
+- Estimated Leakage Power (mW).
+- Estimated Total Power (mW).
+- Estimated Energy per Operation (pJ).
+
+Each power result must identify its assumptions, activity factors, operating conditions and analysis methodology whenever available.
+
+Measured silicon power must never be claimed without actual hardware measurements.
+
+ASAP7 Technology Classification
+
+All ASAP7 results must explicitly identify:
+
+- Technology: ASAP7.
+- PDK/library version.
+- Standard cell library configuration.
+- Process corner.
+- Voltage assumptions.
+- Temperature assumptions.
+- Synthesis tool and version.
+- Physical implementation tool and version.
+- Timing analysis tool and version.
+
+ASAP7 results represent predictive technology-model evaluations. They do not constitute proof of fabricated silicon performance or guaranteed commercial operating characteristics.
+
+Experimental Comparison Requirements
+
+All experimental frequency targets must be evaluated against the same official N200 RTL baseline.
+
+Comparisons must preserve:
+
+- Identical functional RTL.
+- Identical ISA specification.
+- Identical architectural configuration.
+- Consistent synthesis constraints.
+- Consistent library assumptions.
+- Consistent reporting methodology.
+
+Any modification to experimental constraints or implementation parameters must be documented.
+
+The official N200 ISA and approved functional architecture must not be modified merely to improve experimental PPA results.
+
+Reproducibility and Evidence Requirements
+
+Every PPA experiment must preserve the following evidence whenever applicable:
+
+1. RTL source revision and Git commit SHA.
+2. Synthesis configuration.
+3. Timing constraints (SDC).
+4. ASAP7 library files and version identifiers.
+5. Tool names and versions.
+6. Synthesis logs.
+7. Placement and routing logs.
+8. STA reports.
+9. Area reports.
+10. Power estimation reports.
+11. DRC reports.
+12. LVS reports.
+13. Machine-readable experimental results.
+
+Every experiment must have a unique identifier and an explicit execution status.
+
+Results must be reproducible from the preserved source revision and configuration.
+
+Validation Status Classification
+
+Each experiment must use one of the following statuses:
+
+- NOT STARTED
+- IN PROGRESS
+- COMPLETED
+- PASSED
+- FAILED
+- BLOCKED
+- NOT AVAILABLE
+
+A completed experiment does not automatically constitute a passed validation.
+
+A frequency target must not be declared validated solely because synthesis completed successfully.
+
+Official Frequency Approval Criteria
+
+The official 75 MHz reference remains unchanged.
+
+An experimental frequency target can only be considered for official approval after:
+
+1. Successful synthesis.
+2. Successful timing analysis.
+3. Successful placement.
+4. Successful routing, where applicable.
+5. Post-layout timing validation.
+6. Setup and hold timing closure.
+7. Physical design rule validation.
+8. Reproducible PPA evidence.
+9. Documented engineering review.
+
+The official maximum N200 operating frequency remains pending sufficient validation evidence.
+
+No experimental frequency target automatically replaces the 75 MHz reference.
+
+N200 and N300 Project Separation
+
+N200 AI-NATIVE and N300 AI-CONCURRENT must maintain independent GitHub repositories.
+
+Shared ASAP7 methodology, reporting standards and infrastructure may be reused.
+
+However:
+
+- N200 RTL, constraints, experiments and PPA results belong to the N200 repository.
+- N300 RTL, constraints, experiments and PPA results belong to the N300 repository.
+- N200 experimental results must never be presented as N300 validation.
+- N300 experimental results must never be presented as N200 validation.
+- Shared methodology does not authorize mixing project-specific implementation files or results.
+
+Final Reporting Principle
+
+All N200 PPA reports must prioritize technical accuracy, traceability, reproducibility and transparent classification of measured, estimated and predictive results.
+
+No experimental result may be presented as an officially validated N200 specification without the required supporting evidence.
+
+The 75 MHz official reference remains the baseline until a higher operating frequency has been independently validated and formally approved.
