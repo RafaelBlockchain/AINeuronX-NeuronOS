@@ -1,4 +1,3 @@
-
 `timescale 1ns/1ps
 
 // ============================================================
@@ -16,29 +15,11 @@
 // Packet:
 //   {DEST_X, DEST_Y, DEST_Z, PAYLOAD}
 //
-// Command payload:
-//   [159:158] = OPCODE
-//   [157:94]  = VECTOR A
-//   [93:30]   = VECTOR B
-//   [29:22]   = SOURCE X
-//   [21:14]   = SOURCE Y
-//   [13:6]    = SOURCE Z
-//   [5:0]     = RESERVED (must be zero)
-//
-// Response payload:
-//   [159:158] = OP_CLEAR (response identifier)
-//   [157:30]  = RESULT (4 x 32 bits)
-//   [29:6]    = RESERVED
-//   [5:0]     = RESPONSE_MARKER
-//
-// Cardinal ports:
-//   0 = +X
-//   1 = -X
-//   2 = +Y
-//   3 = -Y
-//   4 = +Z
-//   5 = -Z
-//   6 = LOCAL
+// Regional Drain:
+//   - Blocks new packets addressed to this node.
+//   - Allows transit traffic to continue.
+//   - Allows previously buffered local commands to execute.
+//   - Waits for adapter, vector and tensor activity to finish.
 //
 // ============================================================
 
@@ -49,7 +30,12 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     parameter int TILE_Y = 0,
     parameter int TILE_Z = 0,
 
-    parameter logic [5:0] CARDINAL_MASK = 6'b111111
+    parameter logic [5:0] CARDINAL_MASK = 6'b111111,
+
+    // Backward-compatible default.
+    // Existing mesh instances remain operational until
+    // Regional Drain is explicitly enabled.
+    parameter bit ENABLE_REGIONAL_DRAIN = 1'b0
 )(
     input logic clk,
     input logic rst_n,
@@ -81,7 +67,15 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     // ROUTER DIAGNOSTICS
 
-    output logic [6:0] route_error
+    output logic [6:0] route_error,
+
+    // REGIONAL DRAIN INTERFACE
+
+    input logic drain_request,
+    input logic drain_release,
+
+    output logic drain_active,
+    output logic drain_complete
 );
 
     // ========================================================
@@ -105,6 +99,10 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     localparam logic [1:0] OP_CLEAR = 2'b11;
 
     localparam logic [5:0] RESPONSE_MARKER = 6'b101010;
+
+    localparam logic [COORD_WIDTH-1:0] NODE_X = TILE_X;
+    localparam logic [COORD_WIDTH-1:0] NODE_Y = TILE_Y;
+    localparam logic [COORD_WIDTH-1:0] NODE_Z = TILE_Z;
 
     // ========================================================
     // ROUTER INTERFACE
@@ -153,6 +151,85 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     logic response_marker;
     logic local_response_valid;
+
+    // ========================================================
+    // REGIONAL DRAIN CONTROL
+    // ========================================================
+
+    logic drain_request_effective;
+    logic drain_release_effective;
+
+    logic regional_issue_block;
+
+    logic adapter_idle;
+    logic pending_local_command;
+
+    logic [5:0] block_incoming_local;
+
+    // Drain inputs are disabled by default.
+    // This preserves compatibility with existing instances
+    // that do not yet connect the Regional Drain interface.
+
+    assign drain_request_effective =
+        ENABLE_REGIONAL_DRAIN
+            ? drain_request
+            : 1'b0;
+
+    assign drain_release_effective =
+        ENABLE_REGIONAL_DRAIN
+            ? drain_release
+            : 1'b0;
+
+    // A command is pending only when a valid non-response
+    // packet is already present at the local router output.
+
+    assign pending_local_command =
+        router_out_valid[6] && !response_marker;
+
+    // The adapter is idle only when its FSM is IDLE
+    // and no local command is waiting to be accepted.
+
+    assign adapter_idle =
+        (state == IDLE) &&
+        !pending_local_command;
+
+    // Block only packets addressed to this Compute Node.
+    // Packets addressed to other nodes remain routable.
+
+    always_comb begin
+
+        for (int i = 0; i < 6; i++) begin
+
+            block_incoming_local[i] =
+                regional_issue_block &&
+                (network_in_data[i][PACKET_WIDTH-1 -: COORD_WIDTH] == NODE_X) &&
+                (network_in_data[i][PACKET_WIDTH-COORD_WIDTH-1 -: COORD_WIDTH] == NODE_Y) &&
+                (network_in_data[i][PAYLOAD_WIDTH+COORD_WIDTH-1 -: COORD_WIDTH] == NODE_Z);
+
+        end
+
+    end
+
+    // Regional Drain controller.
+    // This controller is instantiated in every Compute Node.
+
+    n200_regional_drain_ctrl u_regional_drain_ctrl (
+
+        .clk(clk),
+        .rst_n(rst_n),
+
+        .drain_request(drain_request_effective),
+        .drain_release(drain_release_effective),
+
+        .adapter_idle(adapter_idle),
+        .vector_busy(vector_busy),
+        .tensor_busy(unused_tensor_busy),
+
+        .issue_block(regional_issue_block),
+        .drain_active(drain_active),
+        .drain_complete(drain_complete)
+
+    );
 
     // ========================================================
     // RESULT SKID BUFFER
@@ -224,13 +301,18 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     // ROUTER INPUT CONNECTIONS
     // ========================================================
 
-    // Six cardinal inputs connect directly to the network.
+    // Six cardinal inputs connect to the network.
+    //
+    // During Regional Drain, only packets addressed to this
+    // node are blocked. Transit packets remain enabled.
 
-    assign router_in_valid[5:0] = network_in_valid;
+    assign router_in_valid[5:0] =
+        network_in_valid & ~block_incoming_local;
 
     assign router_in_data[5:0] = network_in_data;
 
-    assign network_in_ready = router_in_ready[5:0];
+    assign network_in_ready =
+        router_in_ready[5:0] & ~block_incoming_local;
 
     // LOCAL input is used exclusively for response injection.
 
@@ -251,20 +333,26 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
 
     // LOCAL output:
     //
-    // Incoming command:
-    //   accepted only when compute node is IDLE.
-    //
     // Incoming response:
     //   accepted when the result buffer is empty,
     //   or when its current result is being consumed.
     //
-    // This permits simultaneous result consumption
-    // and capture of a new response.
+    // Incoming command:
+    //   accepted when the adapter is IDLE.
+    //
+    // During Regional Drain, a command already buffered
+    // locally is still accepted and executed.
+    //
+    // New packets addressed to this node are blocked at
+    // the cardinal inputs, not at the local output.
 
     assign router_out_ready[6] =
         response_marker
             ? (!result_pending || result_ready)
-            : (state == IDLE);
+            : (
+                (state == IDLE) &&
+                (!regional_issue_block || pending_local_command)
+              );
 
     // ========================================================
     // CARDINAL ROUTER
