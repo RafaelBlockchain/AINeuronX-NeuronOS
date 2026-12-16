@@ -1,7 +1,7 @@
 AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 
 Document: "research/asap7/README.md"
-Document Version: 1.1.0
+Document Version: 1.2.0
 Architecture: AINeuronX N200 AI-NATIVE
 Technology Research Platform: ASAP7 Predictive 7nm FinFET PDK
 Current Research Scope: 12 Shared Research Lines + 58 N200-Specific Research Lines
@@ -174,8 +174,6 @@ Shared research lines establish reusable methodology, tools, infrastructure, and
 
 They do not replace architecture-specific experiments.
 
-The following boundaries are mandatory:
-
 Shared line| Shared responsibility| N200-specific responsibility
 SH-01 Standard Cell Characterization| Establish cell characterization methodology and library-level baselines.| Evaluate the impact of applicable cells on N200 structures.
 SH-05 Library Characterization| Identify and characterize library models and configurations.| Evaluate their use in the N200 implementation.
@@ -322,20 +320,29 @@ Timing violations| Number
 DRC violations| Number
 LVS result| PASS / FAIL
 
-Metric applicability and availability must be classified separately.
+7.1 Individual Metric Availability
 
-Use the following conventions:
+The availability of each individual metric must be classified independently.
+
+Use the following classifications:
 
 Classification| Meaning
+MEASURED| The metric was obtained through an applicable measurement or tool-reported result.
+CALCULATED| The metric was derived using documented inputs and an applicable calculation method.
+ESTIMATED| The metric was estimated using documented assumptions or models.
 NOT_MEASURED| The metric applies, but it has not yet been measured.
-NOT_APPLICABLE| The metric does not apply to the experiment, with a documented reason.
 NOT_AVAILABLE| The required data, model, or measurement capability is unavailable.
+NOT_APPLICABLE| The metric does not apply to the experiment, with a documented reason.
 
-These classifications must not be treated as numerical values.
+These classifications describe individual metric availability and must not be used as experiment execution statuses, engineering validation results, or reproducibility classifications.
+
+They must not be treated as numerical values.
 
 A missing measurement must never be replaced with zero or an inferred value.
 
 Estimated values must be clearly distinguished from measured or tool-reported values.
+
+Calculated values must retain traceability to their input data and calculation method.
 
 ---
 
@@ -380,9 +387,18 @@ An experiment cannot be considered reproducible without sufficient information t
 
 9. Experiment Status and Result Classifications
 
-Execution status, engineering validation result, and reproducibility classification are independent dimensions.
+Every experiment must maintain four independent classification dimensions:
 
-They must not be combined into a single status field.
+1. Execution Status.
+2. Engineering Validation Result.
+3. Reproducibility Classification.
+4. Individual Metric Availability.
+
+These dimensions describe different aspects of an experiment and must never be combined into a single status field.
+
+The first three dimensions apply to the experiment record.
+
+The fourth dimension applies independently to each individual metric.
 
 9.1 Execution Status
 
@@ -421,9 +437,64 @@ PARTIALLY_REPRODUCIBLE| The procedure was reconstructed only in part, with docum
 NOT_REPRODUCIBLE| The procedure or results could not be reconstructed as required, or critical evidence is missing.
 NOT_TESTED| No reproduction attempt has been performed.
 
-The authoritative reproducibility procedure is defined in "REPRODUCIBILITY.md".
+The authoritative reproducibility procedure is defined in:
+
+"research/asap7/methodology/REPRODUCIBILITY.md"
 
 A reproducibility classification must never be inferred from execution status alone.
+
+9.4 Individual Metric Availability
+
+Each individual metric must have its own availability classification.
+
+The mandatory classifications are:
+
+Classification| Meaning
+MEASURED| The metric was obtained through an applicable measurement or tool-reported result.
+CALCULATED| The metric was derived using documented input data and a documented calculation method.
+ESTIMATED| The metric was estimated using documented assumptions or models.
+NOT_MEASURED| The metric applies but has not yet been measured.
+NOT_AVAILABLE| The required data, model, or measurement capability is unavailable.
+NOT_APPLICABLE| The metric does not apply to the experiment, with a documented technical reason.
+
+Metric availability must be assigned separately for every applicable metric.
+
+An experiment may contain metrics with different availability classifications.
+
+For example, an experiment may have measured area, calculated energy, estimated power, and timing metrics that remain NOT_MEASURED.
+
+The availability classification of one metric must not be used to classify another metric.
+
+A metric classified as NOT_AVAILABLE must not be silently replaced by an estimate.
+
+An estimated metric must not be represented as measured.
+
+A NOT_APPLICABLE metric requires a technical justification.
+
+Metric availability does not determine whether an experiment has passed engineering validation or is reproducible.
+
+9.5 Mandatory Separation of the Four Dimensions
+
+Every experiment summary and final record must preserve the four dimensions independently.
+
+Dimension| Applies to| Authoritative classifications
+Execution Status| Experiment| PLANNED, READY, IN_PROGRESS, COMPLETED
+Engineering Validation Result| Experiment| NOT_EVALUATED, PASS, FAIL, BLOCKED, NOT_APPLICABLE
+Reproducibility Classification| Experiment| REPRODUCIBLE, PARTIALLY_REPRODUCIBLE, NOT_REPRODUCIBLE, NOT_TESTED
+Individual Metric Availability| Each metric| MEASURED, CALCULATED, ESTIMATED, NOT_MEASURED, NOT_AVAILABLE, NOT_APPLICABLE
+
+No dimension may be inferred from another.
+
+For example:
+
+- COMPLETED does not imply PASS.
+- PASS does not imply REPRODUCIBLE.
+- REPRODUCIBLE does not imply PASS.
+- MEASURED does not imply PASS.
+- NOT_MEASURED does not automatically imply FAIL.
+- NOT_AVAILABLE does not automatically imply NOT_APPLICABLE.
+
+The experiment record must provide enough evidence to support each classification independently.
 
 ---
 
@@ -448,7 +519,6 @@ Experimental variants must remain identifiable and isolated from the approved ba
 A change to RTL, ISA, architecture, constraints, or implementation configuration must be documented and associated with an identifiable experiment revision.
 
 ---
-
 11. ASAP7 Research Limitations
 
 ASAP7 is a predictive academic research PDK.
@@ -499,9 +569,13 @@ research/
     └── results/
         └── n200/
 
+This tree defines the intended logical organization of the research program. It does not assert that every directory has already been created or populated.
+
 Experiment-specific subdirectories may be created as the research program develops.
 
 The structure must preserve traceability between research lines, experiment identifiers, original reports, and generated artifacts.
+
+Each experiment must retain identifiable records for its configuration, inputs, execution logs, results, reports, and supporting evidence, following the requirements in the methodology documents.
 
 Large artifacts may be stored outside Git when technically necessary, provided their storage locations, identifiers, integrity hashes, and retrieval information are documented.
 
@@ -521,6 +595,7 @@ The N200 ASAP7 research program can be formally closed only when:
 - RTL revisions and experimental baselines are traceable.
 - Applicable PPA metrics and original tool reports have been reviewed.
 - Reproducibility classifications are documented.
+- Individual metric availability classifications are documented.
 - DRC and LVS results are documented wherever applicable.
 - Failures and blocked items have been resolved or formally dispositioned.
 - NOT_APPLICABLE classifications have technical justification.
@@ -540,6 +615,7 @@ The final closure review must make the overall N200 research status clear and mu
 - Failed validation results.
 - Blocked research lines.
 - Not-applicable experiments.
+- Individual metric availability and limitations.
 - Remaining limitations and accepted risks.
 
 No N300 research execution may begin before these requirements are fulfilled and N200 receives explicit final approval.
@@ -566,6 +642,8 @@ The following documents define the detailed technical requirements and are autho
 - "methodology/REPRODUCIBILITY.md": experiment manifests, environment identification, integrity verification, and independent reproduction requirements.
 
 In case of a documentation inconsistency, the relevant methodology document governs its technical subject, while this README governs program scope, research inventory, execution sequence, and repository governance.
+
+The four classification dimensions defined by the methodology documents must remain consistent across all experiment records, summaries, and reports.
 
 Any inconsistency must be documented and corrected before the affected research activity proceeds.
 
@@ -594,3 +672,5 @@ The program must preserve the approved N200 ISA v2.0.0, the approved functional 
 The N200 research program must be completed and formally approved before the independent N300 ASAP7 research phase begins.
 
 The final result must be an auditable engineering research record, not an unsupported performance claim.
+
+
