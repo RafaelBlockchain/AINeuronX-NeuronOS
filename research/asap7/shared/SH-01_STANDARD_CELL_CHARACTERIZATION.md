@@ -1,5 +1,5 @@
 SH-01 — Standard Cell Characterization
-
+    
 Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 Research ID: SH-01
 Document: "research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md"
