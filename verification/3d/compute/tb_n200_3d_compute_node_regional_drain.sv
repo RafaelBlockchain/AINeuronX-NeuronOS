@@ -173,6 +173,9 @@ module tb_n200_3d_compute_node_regional_drain;
 
     // --------------------------------------------------------
     // WAIT FOR NETWORK OUTPUT
+    //
+    // Capture valid/data while output is stalled.
+    // Then allow exactly one output handshake.
     // --------------------------------------------------------
 
     task automatic wait_for_output(
@@ -188,6 +191,8 @@ module tb_n200_3d_compute_node_regional_drain;
             cycles = 0;
             found = 1'b0;
             packet = '0;
+
+            network_out_ready[output_port] = 1'b0;
 
             while (
                 cycles < TIMEOUT_CYCLES &&
@@ -213,6 +218,15 @@ module tb_n200_3d_compute_node_regional_drain;
                     "Timeout waiting for output port %0d",
                     output_port
                 );
+
+            // Packet captured. Permit the transfer now.
+
+            network_out_ready[output_port] = 1'b1;
+
+            @(posedge clk);
+            @(negedge clk);
+
+            network_out_ready[output_port] = 1'b0;
 
         end
 
@@ -264,7 +278,8 @@ module tb_n200_3d_compute_node_regional_drain;
         network_in_valid = '0;
         network_in_data = '0;
 
-        network_out_ready = '1;
+        // Outputs remain stalled until explicitly consumed.
+        network_out_ready = '0;
 
         result_ready = 1'b1;
 
