@@ -522,3 +522,285 @@ The authoritative reproducibility procedure is defined in:
 A reproducibility classification must never be inferred from execution status alone.
 
 9.4 Individual Metric Availability
+
+The availability of every individual metric must be classified independently.
+
+The following classifications are mandatory:
+
+Classification| Meaning
+MEASURED| Directly reported by the applicable measurement tool, with supporting evidence.
+CALCULATED| Derived from identified input values using a documented formula.
+ESTIMATED| Produced through a documented estimation methodology.
+NOT_MEASURED| The metric has not been measured.
+NOT_AVAILABLE| The required data, model, library, tool capability, or evidence is unavailable.
+NOT_APPLICABLE| The metric does not apply to the experiment, with documented technical justification.
+
+The classification must be recorded separately for every applicable metric.
+
+Every reported metric must include, where applicable:
+
+- Metric name.
+- Numeric value or explicit unavailability classification.
+- Unit.
+- Measurement stage.
+- Measurement methodology.
+- Source report or calculation reference.
+- Relevant assumptions.
+- Technical limitations.
+
+The following rules are mandatory:
+
+1. Missing measurements must never be represented as zero.
+2. An unavailable metric must never be classified as NOT_APPLICABLE without technical justification.
+3. An estimated value must never be presented as a directly measured value.
+4. A calculated value must identify its input values and calculation method.
+5. A measured value must have an identifiable source report or measurement artifact.
+6. A metric classification does not determine the experiment's engineering validation result.
+7. Metric availability must not be used to infer execution completion or reproducibility.
+
+The authoritative measurement classification definitions are maintained in:
+
+"research/asap7/methodology/PPA_METRICS.md"
+
+10. Research Governance
+
+The N200 ASAP7 research program must follow strict architectural, methodological, and repository governance.
+
+10.1 Architectural Baseline Protection
+
+The following approved N200 baselines must remain protected throughout the research program:
+
+- N200 ISA v2.0.0.
+- Approved N200 functional architecture.
+- Approved N200 RTL implementation.
+- Official N200 reference frequency: 75 MHz.
+
+ASAP7 research does not authorize changes to these baselines.
+
+Any proposed architectural, ISA, or RTL modification requires a separate engineering review and explicit approval.
+
+10.2 Research Result Integrity
+
+Every research result must:
+
+- Identify its architecture.
+- Identify its experiment ID.
+- Identify its exact source revision.
+- Preserve original evidence.
+- Identify its measurement methodology.
+- Record all applicable status classifications.
+- Document limitations and deviations.
+- Remain traceable to its original execution.
+
+Results must never be altered to conceal failed experiments, missing evidence, or unfavorable measurements.
+
+10.3 Shared Research Governance
+
+The 12 shared research lines establish reusable research definitions and methodology.
+
+Their initial execution belongs to the N200 research phase.
+
+Their methodology may be reused by N300 in the future, but N200 results do not constitute N300 validation.
+
+Each architecture must maintain independent:
+
+- Experiment records.
+- Source revisions.
+- Tool configurations.
+- Measurement reports.
+- Verification evidence.
+- Engineering conclusions.
+- Approval records.
+
+10.4 Repository Independence
+
+The N200 and N300 architecture projects must remain independent.
+
+N200 research files and results belong to:
+
+"RafaelBlockchain/AINeuronX-NeuronOS"
+
+Future N300 research files and results belong to the independent N300 AI-CONCURRENT repository.
+
+No N300-specific implementation, experiment result, or workflow is to be merged into the N200 research program.
+
+11. Authorized Research Execution Sequence
+
+The research program must follow the approved sequence below.
+
+No phase may be skipped or reordered without an explicit engineering decision.
+
+11.1 Phase 1 — Twelve Shared Research Lines in N200
+
+The first execution phase consists of the 12 shared research lines.
+
+All 12 must initially be developed, documented, executed, and evaluated within the N200 AI-NATIVE repository.
+
+The objectives are to establish:
+
+- Shared characterization methodology.
+- Experimental infrastructure.
+- Reproducible execution procedures.
+- Evidence management.
+- Measurement conventions.
+- Technical limitations.
+- Initial architecture-specific results.
+
+The 12 shared lines must be completed and reviewed before beginning the 58 N200-specific research lines.
+
+11.2 Phase 2 — Fifty-Eight N200-Specific Research Lines
+
+After completion and approval of the 12 shared lines, execute the 58 N200-specific research lines.
+
+These experiments must evaluate the approved N200 architecture using its protected ISA, functional architecture, and RTL baseline.
+
+Each research line must have independent execution records and supporting evidence.
+
+All applicable acceptance criteria must be evaluated.
+
+11.3 Phase 3 — Formal N200 Research Closure
+
+After completion of all 70 N200 research lines, perform a formal closure audit.
+
+The audit must verify:
+
+1. Completion of the 12 shared research lines in N200.
+2. Completion of the 58 N200-specific research lines.
+3. Traceability of every experiment to its source revision.
+4. Availability and integrity of original evidence.
+5. Correct execution, validation, reproducibility, and metric classifications.
+6. Documentation of failed, blocked, incomplete, and unavailable results.
+7. Consistency of the consolidated technical reports.
+8. Preservation of the approved N200 architectural baselines.
+9. Formal engineering review and approval.
+
+A research line with an unresolved blocking condition must not be represented as successfully completed.
+
+The N200 program cannot be formally closed merely because all experiments have been attempted.
+
+Closure requires an explicit review of outstanding issues and documented disposition of every research line.
+
+11.4 Phase 4 — Future N300 AI-CONCURRENT Research
+
+N300 research may begin only after formal N200 research closure and separate authorization.
+
+The future N300 execution sequence is:
+
+1. Execute the 36 N300-specific research lines.
+2. Reuse the 12 shared research methodologies.
+3. Independently execute and validate those 12 shared lines in the N300 architecture context.
+4. Preserve all N300 results in the independent N300 repository.
+5. Perform an independent N300 research closure review.
+
+The 36 N300-specific lines must precede the N300-context execution and validation of the 12 shared lines.
+
+N200 results must never be reused as substitutes for N300 measurements or acceptance evidence.
+
+12. Research Inventory and Architecture Assignments
+
+The complete program contains 106 unique research-line identifiers.
+
+Research group| Unique identifiers| Architecture-context assignments
+Shared research lines| 12| 24
+N200-specific research lines| 58| 58
+N300-specific research lines| 36| 36
+Total| 106| 118
+
+The 24 shared architecture-context assignments represent:
+
+- 12 shared lines executed in N200.
+- The same 12 shared lines independently executed and validated in N300.
+
+The program therefore contains:
+
+- 106 unique research-line identifiers.
+- 70 N200 architecture-context assignments.
+- 48 N300 architecture-context assignments.
+- 118 total planned architecture-context assignments.
+
+These counts describe research-line identities and architecture-context assignments.
+
+They do not represent the number of tool runs, executions, reports, simulations, or verification invocations.
+
+Additional executions may be required to satisfy reproducibility, configuration coverage, or acceptance criteria.
+
+13. Required Research Documentation
+
+Every research line must maintain documentation appropriate to its scope.
+
+At minimum, the research record must identify:
+
+- Research-line identifier.
+- Research-line title.
+- Architecture.
+- Research objective.
+- Technical scope.
+- Applicable acceptance criteria.
+- Approved source revision.
+- PDK and library identification.
+- Toolchain and configuration.
+- Execution procedure.
+- Original evidence.
+- Results and measurement classifications.
+- Execution status.
+- Engineering validation result.
+- Reproducibility classification.
+- Limitations and deviations.
+- Engineering conclusion.
+- Review and approval record.
+
+Detailed requirements are defined in:
+
+- "research/asap7/methodology/EXPERIMENT_PROTOCOL.md"
+- "research/asap7/methodology/PPA_METRICS.md"
+- "research/asap7/methodology/REPRODUCIBILITY.md"
+
+These methodology documents remain authoritative for their respective technical requirements.
+
+14. Program Completion Criteria
+
+The N200 ASAP7 research program is eligible for formal closure only when:
+
+1. All 12 shared research lines have been evaluated in the N200 context.
+2. All 58 N200-specific research lines have been evaluated.
+3. Required experiment records and original evidence are preserved.
+4. Missing and unavailable measurements are explicitly classified.
+5. Failed and blocked experiments are documented.
+6. Reproducibility requirements have been evaluated.
+7. Architecture-specific results remain correctly separated.
+8. The consolidated research documentation has been audited.
+9. Outstanding technical issues have documented dispositions.
+10. Formal engineering approval has been recorded.
+
+A research program must not claim complete validation when required evidence is missing or unresolved.
+
+Formal closure must identify the reviewed repository revision and the approval record.
+
+15. Final Research Principles
+
+The following principles govern the entire ASAP7 research program:
+
+- Evidence takes precedence over assumptions.
+- Measured, calculated, and estimated values remain distinguishable.
+- Missing values are never replaced by zero.
+- Experiment execution is independent of engineering validation.
+- Engineering validation is independent of reproducibility.
+- Individual metric availability is independent of experiment-level status.
+- Shared methodology does not establish shared results.
+- N200 and N300 research results remain independent.
+- Approved ISA, functional architecture, and RTL baselines remain protected.
+- Predictive PDK results are never represented as fabricated silicon results.
+- The official N200 reference frequency remains 75 MHz unless separately reviewed and approved.
+- N300 research begins only after formal N200 closure and authorization.
+
+The ultimate objective is to establish a technically defensible, reproducible, and auditable research foundation for AINeuronX N200 AI-NATIVE, followed by an independent and equally rigorous research program for N300 AI-CONCURRENT.
+
+---
+
+End of Document.
+
+Document: "research/asap7/README.md"
+Document Version: 1.3.0
+Architecture: AINeuronX N200 AI-NATIVE
+Technology Research Platform: ASAP7 Predictive 7nm FinFET PDK
+Status: N200 Research Preparation and Execution
