@@ -548,4 +548,49 @@ No N300 research execution may begin before these requirements are fulfilled and
 
 14. Program Governance
 
-The N200 ASAP7 research program follows these princ
+The N200 ASAP7 research program follows these principles:
+
+- Preserve the approved N200 ISA v2.0.0 and functional architecture.
+- Maintain strict separation between shared infrastructure and N200-specific experiments.
+- Preserve the independence of the N200 and N300 repositories.
+- Require traceable configurations, original evidence, and reproducible procedures.
+- Report experimental results accurately, including failures, limitations, and unavailable measurements.
+- Do not promote experimental results to approved specifications without formal engineering review.
+- Keep all research documentation consistent with the methodology documents.
+- Require explicit engineering approval before changing the approved N200 baseline or closing the research program.
+
+The following documents define the detailed technical requirements and are authoritative within their respective scopes:
+
+- "methodology/EXPERIMENT_PROTOCOL.md": experiment lifecycle, execution procedures, acceptance criteria, failure management, and program closure.
+- "methodology/PPA_METRICS.md": PPA definitions, equations, units, measurement stages, and comparison rules.
+- "methodology/REPRODUCIBILITY.md": experiment manifests, environment identification, integrity verification, and independent reproduction requirements.
+
+In case of a documentation inconsistency, the relevant methodology document governs its technical subject, while this README governs program scope, research inventory, execution sequence, and repository governance.
+
+Any inconsistency must be documented and corrected before the affected research activity proceeds.
+
+---
+
+15. Final Objective
+
+The objective of the N200 ASAP7 Research Program is to establish a complete, technically rigorous, reproducible, and independently reviewable engineering evaluation of the AINeuronX N200 AI-NATIVE architecture.
+
+The program must produce:
+
+- A documented characterization of the approved N200 implementation.
+- Reproducible synthesis and optimization results.
+- Register, memory, arithmetic, and systolic architecture evaluations.
+- Timing and frequency characterization.
+- Power and energy estimations.
+- Physical-design and verification evidence wherever supported by the available tools and models.
+- Complete experiment records, original reports, and traceable artifacts.
+- A consolidated final engineering report.
+- An explicit final research disposition and approval.
+
+All conclusions must distinguish experimental evidence from assumptions, estimates, and unavailable data.
+
+The program must preserve the approved N200 ISA v2.0.0, the approved functional architecture, and the official 75 MHz reference frequency unless a separate formal engineering approval authorizes a change.
+
+The N200 research program must be completed and formally approved before the independent N300 ASAP7 research phase begins.
+
+The final result must be an auditable engineering research record, not an unsupported performance claim.
