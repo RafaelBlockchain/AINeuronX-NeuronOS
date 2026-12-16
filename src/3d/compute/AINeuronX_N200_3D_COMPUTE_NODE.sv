@@ -196,19 +196,22 @@ module AINeuronX_N200_3D_COMPUTE_NODE #(
     // Block only packets addressed to this Compute Node.
     // Packets addressed to other nodes remain routable.
 
-    always_comb begin
+    
+    // Generate one statically indexed comparison per
+    // cardinal input. This avoids variable indexing of
+    // packed multidimensional arrays in Icarus Verilog.
 
-        for (int i = 0; i < 6; i++) begin
+    generate
+        for (genvar i = 0; i < 6; i++) begin : gen_regional_drain_input_filter
 
-            block_incoming_local[i] =
+            assign block_incoming_local[i] =
                 regional_issue_block &&
                 (network_in_data[i][PACKET_WIDTH-1 -: COORD_WIDTH] == NODE_X) &&
                 (network_in_data[i][PACKET_WIDTH-COORD_WIDTH-1 -: COORD_WIDTH] == NODE_Y) &&
                 (network_in_data[i][PAYLOAD_WIDTH+COORD_WIDTH-1 -: COORD_WIDTH] == NODE_Z);
 
         end
-
-    end
+    endgenerate
 
     // Regional Drain controller.
     // This controller is instantiated in every Compute Node.
