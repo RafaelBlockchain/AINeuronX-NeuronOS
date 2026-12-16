@@ -1,29 +1,59 @@
 AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 
+Document: "research/asap7/README.md"
+Document Version: 1.1.0
+Architecture: AINeuronX N200 AI-NATIVE
+Technology Research Platform: ASAP7 Predictive 7nm FinFET PDK
+Current Research Scope: 12 Shared Research Lines + 58 N200-Specific Research Lines
+Future Research Scope: 36 N300-Specific Research Lines
+Program Status: N200 Research Preparation and Execution
+
+---
+
 1. Purpose
 
 This directory contains the experimental research, characterization, synthesis, timing analysis, power estimation, and physical-design evaluation program for the AINeuronX N200 AI-NATIVE architecture using the ASAP7 predictive 7nm FinFET Process Design Kit (PDK).
 
-The primary objective is to establish a reproducible, evidence-based engineering evaluation of the N200 architecture while preserving its approved ISA, functional architecture, and RTL implementation.
+The primary objective is to establish a technically rigorous, reproducible, evidence-based engineering evaluation of the N200 architecture while preserving its approved ISA, functional architecture, and RTL implementation.
 
-ASAP7 is used strictly as a predictive research and experimental environment. Results obtained using this PDK do not establish that the design has been manufactured in silicon or is qualified for commercial production.
+The ASAP7 platform is used strictly for predictive research and experimental evaluation.
+
+Results obtained using this PDK do not establish that the design has been manufactured in silicon, qualified by a production foundry, or validated for commercial production.
+
+This README defines the program scope, research inventory, execution sequence, repository organization, status conventions, and governance requirements.
+
+Detailed experimental procedures, PPA measurement rules, and reproducibility requirements are maintained in their respective methodology documents.
+
+---
 
 2. Repository Scope and Independence
 
 This program belongs exclusively to the N200 AI-NATIVE GitHub repository.
 
-AINeuronX maintains two independent architecture repositories:
+AINeuronX maintains two independent architecture projects:
 
-- N200 AI-NATIVE: independent repository and current ASAP7 research priority.
-- N300 AI-CONCURRENT: separate repository, with its own architecture, RTL, documentation, workflows, verification, and research results.
+- N200 AI-NATIVE: Independent repository and exclusive current ASAP7 research priority.
+- N300 AI-CONCURRENT: Separate repository, with its own architecture, RTL, documentation, workflows, verification, and research results.
+
+The following separation rules are mandatory:
+
+- N200 implementation files and research results belong exclusively to the N200 repository.
+- N300 implementation files and research results belong exclusively to the N300 repository.
+- N200 experiment results must not be represented as N300 validation.
+- N300 experiment results must not be represented as N200 validation.
+- Repository-specific workflows and experimental evidence must remain independent.
+
+Shared research methodology and infrastructure may be reused in a future N300 phase.
+
+However, each architecture must independently validate its own configurations, implementation, measurements, and results.
 
 No N300 implementation files, experiment results, or repository workflows are to be merged into this N200 repository.
 
-The shared research methodology may be reused in the future, but each architecture must maintain its own evidence, execution records, and validation results.
+---
 
 3. Research Inventory
 
-The complete ASAP7 research program contains 106 research lines:
+The complete ASAP7 research program contains 106 research lines.
 
 Research group| Total lines| Execution priority
 Shared methodology and infrastructure| 12| First, within N200
@@ -31,25 +61,35 @@ N200 AI-NATIVE| 58| After the initial shared lines
 N300 AI-CONCURRENT| 36| Future, in its independent repository
 Total| 106| Sequential execution
 
-This README documents the overall program structure while defining the current execution scope as the 12 shared lines and the 58 N200-specific lines.
+The current authorized N200 research scope consists of:
 
-N300 research is not authorized to begin under the current execution phase.
+- 12 shared research lines.
+- 58 N200-specific research lines.
+- 70 total research lines.
+
+The 36 N300-specific research lines belong to a future phase and are excluded from current execution authorization.
+
+N300 research must not begin before N200 has completed its required verification, evidence review, and formal final approval.
+
+---
 
 4. Official Execution Sequence
 
-The execution order is mandatory.
+The execution sequence is mandatory and must be followed without skipping the N200 closure requirements.
 
 Phase 1 — Shared Research Lines
 
 Execute the 12 shared research lines first, within the N200 repository.
 
-These lines establish the common experimental methodology, library characterization, process-corner assumptions, synthesis infrastructure, verification procedures, and reproducibility framework.
+These lines establish common experimental methodology, library characterization, process-corner assumptions, synthesis infrastructure, physical-verification infrastructure, and reproducibility procedures.
 
-The initial execution must produce documented evidence suitable for the N200 program.
+The shared infrastructure must produce documented evidence suitable for use by the N200 research program.
+
+Shared infrastructure work must remain distinguishable from architecture-specific N200 characterization.
 
 Phase 2 — N200 AI-NATIVE Research
 
-After the initial shared infrastructure is established, execute all 58 N200-specific research lines.
+After the applicable shared infrastructure has been established and reviewed, execute all 58 N200-specific research lines.
 
 The research must cover:
 
@@ -61,24 +101,34 @@ The research must cover:
 - Power and energy estimation.
 - Physical-design evaluation.
 
+Each experiment must use an identifiable N200 baseline and preserve the approved architecture and ISA.
+
 Phase 3 — N200 Final Verification and Approval
 
 Before closing the N200 ASAP7 program:
 
-1. Complete all applicable research lines.
-2. Verify experiment configurations and tool versions.
-3. Review synthesis, timing, power, and physical-design reports.
-4. Verify reproducibility.
-5. Audit experiment logs and generated artifacts.
-6. Resolve or formally document failures and blocked items.
-7. Produce the final N200 research report.
-8. Obtain explicit final approval.
+1. Verify that all 12 shared research lines have documented final dispositions.
+2. Verify that all 58 N200-specific research lines have documented final dispositions.
+3. Review experiment configurations and tool versions.
+4. Review synthesis, timing, power, and physical-design reports.
+5. Review reproducibility evidence and classifications.
+6. Audit experiment logs, manifests, and generated artifacts.
+7. Resolve or formally disposition failures and blocked items.
+8. Verify that all applicable acceptance criteria have been evaluated.
+9. Produce the consolidated N200 research report.
+10. Obtain explicit final engineering approval.
 
-N300 research must not begin before this closure and approval.
+A research line does not need to report PASS automatically to receive a documented final disposition.
+
+However, every FAIL, BLOCKED, or NOT_APPLICABLE classification must have an appropriate technical explanation and documented review.
+
+Unresolved failures or blocked items must not be hidden or represented as successful validation.
+
+N300 research must not begin before N200 completes this closure process and receives explicit final approval.
 
 Phase 4 — Future N300 AI-CONCURRENT Research
 
-After N200 has been completely verified and approved, the N300 program may begin in its independent GitHub repository.
+Only after formal N200 closure and approval may the N300 program begin in its independent GitHub repository.
 
 The future N300 program will contain:
 
@@ -87,9 +137,13 @@ The future N300 program will contain:
 
 The shared methodology may be reused, but N200 measurements and results must never be treated as automatic proof of N300 performance or correctness.
 
+N300 must maintain its own execution records, configurations, evidence, reports, and engineering approvals.
+
+---
+
 5. Shared Research Lines — 12
 
-These lines are initially developed and executed in the N200 repository.
+These lines are initially established and executed within the N200 repository.
 
 ID| Research area
 SH-01| Standard Cell Characterization
@@ -105,7 +159,35 @@ SH-10| Experiment Reproducibility
 SH-11| Regression Testing Infrastructure
 SH-12| Benchmark Infrastructure
 
-Each line must have its own documented scope, execution configuration, evidence, and result.
+Each shared research line must have its own:
+
+- Research objective and scope.
+- Methodology and execution configuration.
+- Input and dependency identification.
+- Execution records.
+- Original reports and evidence.
+- Validation result and final disposition.
+
+5.1 Shared Infrastructure Boundaries
+
+Shared research lines establish reusable methodology, tools, infrastructure, and characterization procedures.
+
+They do not replace architecture-specific experiments.
+
+The following boundaries are mandatory:
+
+Shared line| Shared responsibility| N200-specific responsibility
+SH-01 Standard Cell Characterization| Establish cell characterization methodology and library-level baselines.| Evaluate the impact of applicable cells on N200 structures.
+SH-05 Library Characterization| Identify and characterize library models and configurations.| Evaluate their use in the N200 implementation.
+SH-07 Physical Verification Infrastructure| Establish physical verification tools, rule decks, and execution procedures.| Verify the actual N200 design artifacts.
+SH-08 Parasitic Extraction| Establish extraction methodology and infrastructure.| Characterize parasitic effects on the N200 implementation.
+SH-10 Experiment Reproducibility| Establish common reproducibility procedures and infrastructure.| Preserve and reproduce each N200 experiment independently.
+
+The same separation principle applies to all shared infrastructure.
+
+A shared infrastructure PASS does not automatically establish that an N200-specific experiment has passed.
+
+---
 
 6. N200 AI-NATIVE Research Lines — 58
 
@@ -169,9 +251,9 @@ N200-38| Clock Skew
 N200-39| Clock Buffering
 N200-40| Frequency Scaling
 
-Reference frequency: 75 MHz.
+Official N200 reference frequency: 75 MHz.
 
-Experimental frequency points:
+Experimental frequency targets:
 
 - 100 MHz
 - 150 MHz
@@ -179,7 +261,11 @@ Experimental frequency points:
 - 250 MHz
 - 300 MHz
 
-These are research targets, not guaranteed operating frequencies. The official 75 MHz reference remains unchanged unless a separate engineering approval establishes otherwise.
+These are research targets, not guaranteed operating frequencies.
+
+The official 75 MHz reference remains unchanged unless a separate engineering approval establishes otherwise.
+
+An experimental timing result does not automatically authorize a frequency specification change.
 
 6.6 Power and Energy
 
@@ -207,9 +293,17 @@ N200-56| Buffer Insertion
 N200-57| Design Rule Check (DRC)
 N200-58| Layout Versus Schematic (LVS)
 
+---
+
 7. Mandatory Research Metrics
 
-Each experiment must record all applicable metrics.
+Each experiment must record all metrics applicable to its scope.
+
+The authoritative definitions, equations, units, measurement stages, and comparison rules are maintained in:
+
+"research/asap7/methodology/PPA_METRICS.md"
+
+The program-level metric inventory includes:
 
 Metric| Unit or format
 Standard cell area| µm²
@@ -220,60 +314,118 @@ Dynamic power| mW
 Leakage power| mW
 Total power| mW
 Energy per operation| pJ
-Cell count| Number
-Routing congestion| %
-Metal utilization| %
+Standard cell count| Number
+Placement utilization| %
+Routing congestion| Tool-reported metric
+Metal utilization| Tool-reported metric
 Timing violations| Number
 DRC violations| Number
 LVS result| PASS / FAIL
 
-Metrics that do not apply to a particular experiment must be explicitly marked NOT_APPLICABLE, with a reason.
+Metric applicability and availability must be classified separately.
+
+Use the following conventions:
+
+Classification| Meaning
+NOT_MEASURED| The metric applies, but it has not yet been measured.
+NOT_APPLICABLE| The metric does not apply to the experiment, with a documented reason.
+NOT_AVAILABLE| The required data, model, or measurement capability is unavailable.
+
+These classifications must not be treated as numerical values.
+
+A missing measurement must never be replaced with zero or an inferred value.
 
 Estimated values must be clearly distinguished from measured or tool-reported values.
 
+---
+
 8. Experiment Documentation Requirements
 
-Every experiment must have a reproducible record containing:
+Every experiment must have a reproducible record containing, as applicable:
 
-1. Experiment ID.
-2. Research objective.
+1. Experiment ID and revision.
+2. Research objective and scope.
 3. Architecture identification.
-4. RTL revision or commit hash.
-5. ASAP7 PDK version.
-6. Standard cell library identification.
-7. Process corner.
-8. Voltage assumptions.
-9. Temperature assumptions.
-10. Synthesis configuration.
-11. Timing constraints.
-12. Tool names and versions.
-13. Execution commands or scripts.
-14. Input files and dependencies.
-15. Generated netlists.
-16. Execution logs.
-17. Timing and PPA reports.
-18. Physical-design reports, when applicable.
-19. Verification results.
-20. Final engineering conclusion.
+4. Repository and RTL revision or commit hash.
+5. Applicable ISA version.
+6. ASAP7 PDK version.
+7. Standard-cell library identification.
+8. Process corner.
+9. Voltage assumptions.
+10. Temperature assumptions.
+11. Synthesis configuration.
+12. Timing constraints.
+13. Tool names and versions.
+14. Execution commands or scripts.
+15. Input files and dependencies.
+16. Generated netlists and artifacts.
+17. Execution logs.
+18. Timing and PPA reports.
+19. Physical-design reports, when applicable.
+20. Verification and reproducibility results.
+21. Deviations and limitations.
+22. Final engineering conclusion and review.
 
-Missing evidence must be explicitly documented. An experiment cannot be considered reproducible without sufficient information to reconstruct its execution environment.
+The detailed requirements are defined in:
 
-9. Experiment Status Definitions
+- "research/asap7/methodology/EXPERIMENT_PROTOCOL.md"
+- "research/asap7/methodology/PPA_METRICS.md"
+- "research/asap7/methodology/REPRODUCIBILITY.md"
 
-The following status values are mandatory:
+Missing evidence must be explicitly documented.
+
+An experiment cannot be considered reproducible without sufficient information to reconstruct its execution environment and procedures.
+
+---
+
+9. Experiment Status and Result Classifications
+
+Execution status, engineering validation result, and reproducibility classification are independent dimensions.
+
+They must not be combined into a single status field.
+
+9.1 Execution Status
+
+The following execution statuses are mandatory:
 
 Status| Meaning
-PLANNED| Defined but not started
-IN_PROGRESS| Currently executing
-COMPLETED| Execution and documentation finished
-PASS| Acceptance criteria satisfied
-FAIL| Acceptance criteria not satisfied
-BLOCKED| Execution prevented by an unresolved dependency
-NOT_APPLICABLE| Not relevant to the experiment, with justification
+PLANNED| Defined but not yet prepared for execution.
+READY| Pre-execution requirements have been reviewed and satisfied.
+IN_PROGRESS| Experiment execution is underway.
+COMPLETED| Execution and required documentation have finished.
 
-COMPLETED does not automatically mean PASS.
+COMPLETED does not automatically mean that the experiment passed validation.
 
-A successful synthesis or simulation does not automatically establish physical implementation success.
+9.2 Engineering Validation Result
+
+The following validation results are mandatory:
+
+Result| Meaning
+NOT_EVALUATED| Acceptance criteria have not yet been evaluated.
+PASS| Applicable acceptance criteria have been satisfied with supporting evidence.
+FAIL| One or more applicable acceptance criteria have not been satisfied.
+BLOCKED| An unresolved technical or external dependency prevents completion or evaluation.
+NOT_APPLICABLE| The validation requirement does not apply, with documented justification.
+
+A successful synthesis, simulation, or tool invocation does not automatically establish physical implementation success.
+
+A BLOCKED result requires an explanation of the blocking condition and its disposition.
+
+9.3 Reproducibility Classification
+
+Reproducibility must use the following independent classifications:
+
+Classification| Meaning
+REPRODUCIBLE| The documented procedure was independently reconstructed and results satisfy predefined comparison criteria.
+PARTIALLY_REPRODUCIBLE| The procedure was reconstructed only in part, with documented limitations.
+NOT_REPRODUCIBLE| The procedure or results could not be reconstructed as required, or critical evidence is missing.
+NOT_TESTED| No reproduction attempt has been performed.
+
+The authoritative reproducibility procedure is defined in "REPRODUCIBILITY.md".
+
+A reproducibility classification must never be inferred from execution status alone.
+
+---
 
 10. Architecture Preservation Rules
 
@@ -282,7 +434,7 @@ The ASAP7 research program must preserve the approved N200 architecture.
 The following rules are mandatory:
 
 - Do not modify the approved N200 ISA v2.0.0.
-- Do not modify approved functional architecture without separate authorization.
+- Do not modify the approved functional architecture without separate authorization.
 - Do not change approved RTL behavior merely to improve an experimental PPA result.
 - Do not redefine the official 75 MHz reference frequency.
 - Do not introduce unapproved instruction formats or architectural features.
@@ -292,6 +444,10 @@ The following rules are mandatory:
 Any proposed architectural modification must be evaluated and approved separately before implementation.
 
 Experimental variants must remain identifiable and isolated from the approved baseline.
+
+A change to RTL, ISA, architecture, constraints, or implementation configuration must be documented and associated with an identifiable experiment revision.
+
+---
 
 11. ASAP7 Research Limitations
 
@@ -311,6 +467,10 @@ It does not independently establish:
 - Guaranteed production power consumption.
 
 All conclusions must remain within the scope of the available models, libraries, assumptions, and tools.
+
+Predictive PDK results must never be represented as actual measured silicon results.
+
+---
 
 12. Repository Structure
 
@@ -339,249 +499,53 @@ research/
     └── results/
         └── n200/
 
-The N300 repository will establish its own independent research directory when its execution phase is authorized.
+Experiment-specific subdirectories may be created as the research program develops.
+
+The structure must preserve traceability between research lines, experiment identifiers, original reports, and generated artifacts.
+
+Large artifacts may be stored outside Git when technically necessary, provided their storage locations, identifiers, integrity hashes, and retrieval information are documented.
+
+The N300 repository will establish its own independent research directory when its execution phase is formally authorized.
 
 The N200 repository must not contain N300 experiment results as if they were N200 results.
 
+---
+
 13. N200 Final Acceptance Criteria
 
-The N200 ASAP7 research program can be closed only when:
+The N200 ASAP7 research program can be formally closed only when:
 
-- All 12 initial shared research lines have documented execution results.
-- All 58 N200-specific research lines have documented final statuses.
-- Applicable experiments have reproducible configurations.
+- All 12 shared research lines have documented execution and final dispositions.
+- All 58 N200-specific research lines have documented execution and final dispositions.
+- Applicable experiment configurations are documented.
 - RTL revisions and experimental baselines are traceable.
-- Synthesis, timing, power, and physical-design evidence has been audited.
+- Applicable PPA metrics and original tool reports have been reviewed.
+- Reproducibility classifications are documented.
 - DRC and LVS results are documented wherever applicable.
 - Failures and blocked items have been resolved or formally dispositioned.
-- The final N200 research report is complete.
+- NOT_APPLICABLE classifications have technical justification.
+- Outstanding limitations and deviations are explicitly documented.
+- The consolidated N200 research report is complete.
 - Explicit final engineering approval has been recorded.
 
-No N300 research execution may begin before these requirements are fulfilled and N200 receives final approval.
+A final disposition is not equivalent to PASS.
+
+An experiment with a FAIL or BLOCKED result may be included in the closure record only when its technical condition, impact, corrective action or accepted disposition, and review are explicitly documented.
+
+No unresolved critical issue may be silently waived or represented as successful validation.
+
+The final closure review must make the overall N200 research status clear and must distinguish:
+
+- Successfully validated results.
+- Failed validation results.
+- Blocked research lines.
+- Not-applicable experiments.
+- Remaining limitations and accepted risks.
+
+No N300 research execution may begin before these requirements are fulfilled and N200 receives explicit final approval.
+
+---
 
 14. Program Governance
 
-The N200 ASAP7 research program follows these principles:
-
-1. N200 is the exclusive current architectural priority.
-2. Shared research lines are executed first within N200.
-3. N200-specific research follows the shared infrastructure phase.
-4. N200 must be completely verified and approved before N300 begins.
-5. N300 remains an independent GitHub project.
-6. Shared methodology can be reused, but architectural results must be independently validated.
-7. No experiment is considered approved without documented evidence.
-8. No architectural modification is authorized implicitly by research activity.
-
-15. Final Objective
-
-The objective is to establish a technically rigorous, reproducible, and independently auditable ASAP7 research baseline for AINeuronX N200 AI-NATIVE.
-
-The immediate mission is to complete all 12 shared research lines and all 58 N200 research lines, verify the complete evidence, and obtain final N200 approval before starting the N300 AI-CONCURRENT research program.
-
-Mandatory PPA Reporting Metrics
-
-Every N200 PPA experiment must report the following metrics whenever the corresponding data is available:
-
-1. Standard Cell Area (µm²).
-2. Core Area (µm²).
-3. Maximum Estimated Frequency (MHz).
-4. Critical Path Delay (ns).
-5. Dynamic Power (mW).
-6. Leakage Power (mW).
-7. Total Estimated Power (mW).
-8. Energy per Operation (pJ).
-9. Total Standard Cell Count.
-10. Placement Utilization (%).
-11. Routing Congestion.
-12. Timing Violations.
-13. Design Rule Check (DRC) Results.
-14. Layout Versus Schematic (LVS) Results.
-
-Unavailable metrics must be explicitly marked as NOT AVAILABLE. Missing measurements must never be replaced with fabricated or inferred values.
-
-Frequency Classification
-
-All frequency results must be classified into the following categories:
-
-Official Reference
-
-- 75 MHz: Official N200 reference frequency.
-
-Experimental Frequency Targets
-
-- 100 MHz
-- 150 MHz
-- 200 MHz
-- 250 MHz
-- 300 MHz
-
-Experimental targets must not be presented as officially supported operating frequencies until their corresponding validation criteria have been satisfied.
-
-Timing Reporting Requirements
-
-Timing results must be reported in two independent categories:
-
-Pre-Layout Timing
-
-- Synthesis-based timing analysis.
-- Estimated critical path delay.
-- Estimated maximum frequency.
-- Setup and hold timing analysis, where available.
-
-Post-Layout Timing
-
-- Placement-aware timing analysis.
-- Routing-aware timing analysis.
-- Extracted parasitic effects, where available.
-- Final critical path delay.
-- Final maximum estimated frequency.
-- Setup and hold timing analysis.
-
-Pre-layout timing must never be substituted for post-layout timing.
-
-Post-layout results must explicitly identify whether parasitic extraction and routing information were included.
-
-Area Reporting Requirements
-
-Area reporting must distinguish:
-
-Standard Cell Area
-
-- Total area occupied by mapped standard cells.
-- Cell count and library composition, where available.
-
-Core Area
-
-- Total physical core dimensions.
-- Core area in µm².
-- Placement utilization.
-
-Standard Cell Area and Core Area must never be combined into a single area metric.
-
-Power and Energy Reporting Requirements
-
-All power measurements derived from predictive ASAP7 implementation flows must be identified as estimated.
-
-The report must distinguish:
-
-- Estimated Dynamic Power (mW).
-- Estimated Leakage Power (mW).
-- Estimated Total Power (mW).
-- Estimated Energy per Operation (pJ).
-
-Each power result must identify its assumptions, activity factors, operating conditions and analysis methodology whenever available.
-
-Measured silicon power must never be claimed without actual hardware measurements.
-
-ASAP7 Technology Classification
-
-All ASAP7 results must explicitly identify:
-
-- Technology: ASAP7.
-- PDK/library version.
-- Standard cell library configuration.
-- Process corner.
-- Voltage assumptions.
-- Temperature assumptions.
-- Synthesis tool and version.
-- Physical implementation tool and version.
-- Timing analysis tool and version.
-
-ASAP7 results represent predictive technology-model evaluations. They do not constitute proof of fabricated silicon performance or guaranteed commercial operating characteristics.
-
-Experimental Comparison Requirements
-
-All experimental frequency targets must be evaluated against the same official N200 RTL baseline.
-
-Comparisons must preserve:
-
-- Identical functional RTL.
-- Identical ISA specification.
-- Identical architectural configuration.
-- Consistent synthesis constraints.
-- Consistent library assumptions.
-- Consistent reporting methodology.
-
-Any modification to experimental constraints or implementation parameters must be documented.
-
-The official N200 ISA and approved functional architecture must not be modified merely to improve experimental PPA results.
-
-Reproducibility and Evidence Requirements
-
-Every PPA experiment must preserve the following evidence whenever applicable:
-
-1. RTL source revision and Git commit SHA.
-2. Synthesis configuration.
-3. Timing constraints (SDC).
-4. ASAP7 library files and version identifiers.
-5. Tool names and versions.
-6. Synthesis logs.
-7. Placement and routing logs.
-8. STA reports.
-9. Area reports.
-10. Power estimation reports.
-11. DRC reports.
-12. LVS reports.
-13. Machine-readable experimental results.
-
-Every experiment must have a unique identifier and an explicit execution status.
-
-Results must be reproducible from the preserved source revision and configuration.
-
-Validation Status Classification
-
-Each experiment must use one of the following statuses:
-
-- NOT STARTED
-- IN PROGRESS
-- COMPLETED
-- PASSED
-- FAILED
-- BLOCKED
-- NOT AVAILABLE
-
-A completed experiment does not automatically constitute a passed validation.
-
-A frequency target must not be declared validated solely because synthesis completed successfully.
-
-Official Frequency Approval Criteria
-
-The official 75 MHz reference remains unchanged.
-
-An experimental frequency target can only be considered for official approval after:
-
-1. Successful synthesis.
-2. Successful timing analysis.
-3. Successful placement.
-4. Successful routing, where applicable.
-5. Post-layout timing validation.
-6. Setup and hold timing closure.
-7. Physical design rule validation.
-8. Reproducible PPA evidence.
-9. Documented engineering review.
-
-The official maximum N200 operating frequency remains pending sufficient validation evidence.
-
-No experimental frequency target automatically replaces the 75 MHz reference.
-
-N200 and N300 Project Separation
-
-N200 AI-NATIVE and N300 AI-CONCURRENT must maintain independent GitHub repositories.
-
-Shared ASAP7 methodology, reporting standards and infrastructure may be reused.
-
-However:
-
-- N200 RTL, constraints, experiments and PPA results belong to the N200 repository.
-- N300 RTL, constraints, experiments and PPA results belong to the N300 repository.
-- N200 experimental results must never be presented as N300 validation.
-- N300 experimental results must never be presented as N200 validation.
-- Shared methodology does not authorize mixing project-specific implementation files or results.
-
-Final Reporting Principle
-
-All N200 PPA reports must prioritize technical accuracy, traceability, reproducibility and transparent classification of measured, estimated and predictive results.
-
-No experimental result may be presented as an officially validated N200 specification without the required supporting evidence.
-
-The 75 MHz official reference remains the baseline until a higher operating frequency has been independently validated and formally approved.
+The N200 ASAP7 research program follows these princ
