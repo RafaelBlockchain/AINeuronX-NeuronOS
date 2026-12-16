@@ -332,6 +332,9 @@ module tb_n200_3d_compute_node_regional_drain;
 
         drain_request = 1'b1;
 
+        // Allow combinational control signals to settle.
+        #1;
+
         if (drain_active !== 1'b1)
             $fatal(1, "Drain did not become active");
 
