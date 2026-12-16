@@ -9,6 +9,7 @@ on:
       - 'src/3d/cardinal/**'
       - 'src/3d/compute/**'
       - 'src/core_compute/**'
+      - 'src/core_control/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4.yml'
 
@@ -19,6 +20,7 @@ on:
       - 'src/3d/cardinal/**'
       - 'src/3d/compute/**'
       - 'src/core_compute/**'
+      - 'src/core_control/**'
       - 'verification/3d/compute/tb_n200_3d_compute_mesh_4x4x4.sv'
       - '.github/workflows/n200_3d_compute_mesh_4x4x4.yml'
 
@@ -53,6 +55,7 @@ jobs:
             -s tb_n200_3d_compute_mesh_4x4x4 \
             -o build/n200_3d_compute_mesh_4x4x4/sim.vvp \
             src/3d/cardinal/AINeuronX_N200_3D_CARDINAL_ROUTER.sv \
+            src/core_control/n200_regional_drain_ctrl.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv \
             src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv \
