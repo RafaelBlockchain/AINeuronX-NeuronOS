@@ -625,6 +625,8 @@ Original upstream PDK files must remain in their controlled acquisition location
 
 SH-01 must reference those files using their exact source paths and integrity identifiers.
 
+---
+
 15. Execution Procedure
 
 The SH-01 experiment must follow the sequence below.
