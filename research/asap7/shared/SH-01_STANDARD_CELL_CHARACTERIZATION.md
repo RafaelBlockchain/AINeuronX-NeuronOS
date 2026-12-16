@@ -1,5 +1,5 @@
 SH-01 — Standard Cell Characterization
-    
+
 Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 Research ID: SH-01
 Document: "research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md"
@@ -626,9 +626,6 @@ Original upstream PDK files must remain in their controlled acquisition location
 SH-01 must reference those files using their exact source paths and integrity identifiers.
 
 Large generated artifacts may be stored externally when necessary, provided their identifiers, storage locations, checksums, and retrieval procedures are documented.
-
----
-
 15. Execution Procedure
 
 The SH-01 experiment must follow the sequence below.
