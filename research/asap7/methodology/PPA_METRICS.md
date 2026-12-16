@@ -1279,13 +1279,29 @@ A technical justification is mandatory.
 
 Unavailable data is not automatically "NOT_APPLICABLE".
 
-18.5 Separation of Validation and Reproducibility
+18.5 Separation of Execution, Validation, and Reproducibility
 
-PPA validation and reproducibility are independent engineering dimensions.
+PPA experiment reporting must preserve the independent status dimensions defined in "EXPERIMENT_PROTOCOL.md" v2.0.0.
 
-A PPA result must not be classified as reproducible merely because its original execution succeeded.
+Every experiment record must report separately:
 
-The reproducibility classification must follow "EXPERIMENT_PROTOCOL.md" v2.0.0 and "REPRODUCIBILITY.md".
+- Execution Status: whether the experiment was executed, is in progress, remains blocked, or was not started.
+- Engineering Validation Result: whether the available evidence satisfies the defined engineering acceptance criteria.
+- Reproducibility Classification: whether the experiment can be reproduced under the documented conditions.
+
+These dimensions must never be merged into a single status.
+
+A completed execution does not automatically establish a successful engineering validation.
+
+A successful engineering validation does not automatically establish reproducibility.
+
+A reproducible experiment does not automatically establish that its engineering result passes the acceptance criteria.
+
+Measurement availability classifications defined in Section 16.1 are a separate dimension and must not replace any of these experiment-level classifications.
+
+The PPA experiment summary must include all three experiment-level status fields and the applicable measurement availability classifications.
+
+All status values must follow "EXPERIMENT_PROTOCOL.md" v2.0.0 and the applicable requirements of "REPRODUCIBILITY.md".
 
 18.6 Limits of PPA Acceptance
 
