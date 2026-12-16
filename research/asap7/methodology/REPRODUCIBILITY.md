@@ -664,27 +664,63 @@ All fields must be populated with actual information before the report is accept
 Unavailable information must be explicitly identified rather than replaced with assumed values.
 
 ---
-
 22. Reproducibility Review and Acceptance
-
 Reproducibility acceptance requires technical review of the complete evidence package.
-
 The reviewer must verify:
-
-1. The original experiment is uniquely identifiable.
-2. Its inputs and execution conditions are sufficiently documented.
-3. The source and toolchain revisions are traceable.
-4. The original evidence is preserved.
-5. The reproduction procedure is technically valid.
-6. The comparison criteria are appropriate.
-7. All deviations are documented.
-8. The assigned classification is supported by evidence.
-
+The original experiment is uniquely identifiable.
+Its inputs and execution conditions are sufficiently documented.
+The source and toolchain revisions are traceable.
+The original evidence is preserved.
+The reproduction procedure is technically valid.
+The comparison criteria are appropriate.
+All deviations are documented.
+The assigned classification is supported by evidence.
 An experiment classified as NOT_TESTED cannot be described as independently reproduced.
-
 An experiment classified as PARTIALLY_REPRODUCIBLE cannot be presented as fully reproducible.
-
 Final acceptance must be recorded explicitly.
-
----
-
+23. Reproducibility Versus Correctness
+Reproducibility and correctness are separate engineering properties.
+An experiment can be reproducible while containing an incorrect design, incorrect configuration, or invalid assumption.
+Likewise, a technically correct result may be difficult to reproduce if its execution evidence is incomplete.
+Therefore:
+Reproducibility does not establish functional correctness.
+Reproducibility does not establish ISA compliance.
+Reproducibility does not establish timing closure.
+Reproducibility does not establish physical-design signoff.
+Reproducibility does not establish manufacturability.
+Reproducibility does not establish commercial silicon performance.
+Each property requires its own verification and evidence.
+24. ASAP7 Predictive-Model Limitations
+All ASAP7 results must be interpreted within the limitations of the predictive research platform.
+Reproducibility of an ASAP7 experiment establishes that its modeled procedure and results can be reconstructed under documented conditions.
+It does not establish:
+Production-foundry process qualification.
+Commercial silicon fabrication.
+Manufacturing yield.
+Real silicon timing.
+Real silicon power consumption.
+Complete thermal behavior.
+Package-level performance.
+Production reliability.
+Reports must clearly distinguish predictive PDK evidence from measured silicon evidence.
+25. N200 Research Closure Requirements
+Before the N200 ASAP7 program can receive final approval, reproducibility evidence must be reviewed across all applicable research lines.
+The closure review must cover:
+SH-01 through SH-12.
+N200-01 through N200-58.
+Shared infrastructure revisions.
+Experiment manifests.
+Source and toolchain traceability.
+Original reports and logs.
+Reproduction attempts.
+Reproducibility classifications.
+Outstanding limitations.
+Final engineering approvals.
+Experiments classified as NOT_TESTED must remain explicitly identified.
+Unresolved reproducibility failures must not be hidden by aggregate program-level success statements.
+N200 research closure must be completed and formally approved before the N300 AI-CONCURRENT ASAP7 research phase begins.
+N300 must maintain its own independent experiment records, evidence, and reproducibility approvals.
+26. Final Objective
+This methodology establishes a rigorous reproducibility framework for the AINeuronX N200 AI-NATIVE ASAP7 research program.
+The objective is to ensure that every accepted experimental result can be traced to its exact source, environment, tools, libraries, configurations, commands, and original evidence.
+A result is not considered fully reproducible because it was executed successfully once. It must be independently reconstructable, verifiable, and supported by preserved technical evidence.
