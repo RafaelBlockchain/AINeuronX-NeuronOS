@@ -597,11 +597,13 @@ def is_license_file(path: Path) -> bool:
 
     if name in exact_names:
         return True
-            return (        name.startswith("license.")
+
+    return (
+        name.startswith("license.")
         or name.startswith("copying.")
         or name.startswith("notice.")
     )
-
+                           
 
 def build_file_inventory() -> dict[str, Any]:
     """
