@@ -3,7 +3,7 @@
 AINeuronX N200-ASAP7
 ASAP7 PDK acquisition and provenance audit.
 
-Version: 1.1.2
+Version: 1.1.3
 
 Safety policy:
 - All project outputs remain inside N200-ASAP7/.
@@ -597,8 +597,7 @@ def is_license_file(path: Path) -> bool:
 
     if name in exact_names:
         return True
-
-    return (        name.startswith("license.")
+            return (        name.startswith("license.")
         or name.startswith("copying.")
         or name.startswith("notice.")
     )
@@ -793,7 +792,7 @@ def update_manifest(
     verification is claimed by this acquisition audit.
     """
     manifest["project"] = "AINeuronX N200-ASAP7"
-    manifest["manifest_version"] = "1.1.0"
+    manifest["manifest_version"] = "1.1.1"
     manifest["status"] = "ACQUISITION_AUDITED"
 
     pdk = manifest.setdefault("pdk", {})
@@ -814,6 +813,33 @@ def update_manifest(
         "acquisition_directory": str(
             UPSTREAM_DIR.relative_to(PROJECT_ROOT)
         ),
+    })
+
+    provenance = manifest.setdefault(
+        "provenance",
+        {},
+    )
+
+    if not isinstance(provenance, dict):
+        raise AuditError(
+            "Manifest field 'provenance' must be an object."
+        )
+
+    source_verification = provenance.setdefault(
+        "source_verification",
+        {},
+    )
+
+    if not isinstance(source_verification, dict):
+        raise AuditError(
+            "Manifest field 'provenance.source_verification' "
+            "must be an object."
+        )
+
+    source_verification.update({
+        "upstream_identity_confirmed": True,
+        "version_1_7_documented": True,
+        "commit_pinned": True,
     })
 
     components = manifest.setdefault(
@@ -1023,7 +1049,7 @@ def main() -> int:
     audit: dict[str, Any] = {
         "project": "AINeuronX N200-ASAP7",
         "script": "pdk/asap7/acquire_and_verify.py",
-        "script_version": "1.1.2",
+        "script_version": "1.1.3",
         "started_at_utc": started_at,
         "status": "RUNNING",
         "ready_for_synthesis": False,
@@ -1160,4 +1186,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-    
