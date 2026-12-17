@@ -1,12 +1,23 @@
 
 # ASAP7 v1.7 — Controlled PDK Acquisition
 
-Project: AINeuronX N200-ASAP7
-PDK: ASAP7 v1.7
-Status: ACQUISITION PENDING
-Reference: The-OpenROAD-Project/asap7
+Project: AINeuronX N200-ASAP7  
+PDK: ASAP7 v1.7  
+Upstream: The-OpenROAD-Project/asap7  
+Acquisition status: ACQUISITION_AUDITED  
+Synthesis qualification: NOT APPROVED  
+Acquisition script: `pdk/asap7/acquire_and_verify.py`  
+Script version: 1.1.3
 
-## 1. Authoritative Source
+## 1. Purpose
+
+This directory documents the controlled acquisition and provenance verification process for the ASAP7 v1.7 predictive research PDK.
+
+The acquisition process preserves the upstream repository identity, pinned Git commit, initialized submodules, original directory structure and local file inventory.
+
+Acquisition success does not constitute foundry qualification, manufacturing readiness, RTL compatibility, timing closure, physical-design verification or authorization for synthesis.
+
+## 2. Authoritative Upstream Source
 
 Repository:
 
@@ -16,65 +27,62 @@ Official project documentation:
 
 https://asap.asu.edu/
 
-## 2. Acquisition Requirements
+Upstream repository URL:
 
-The acquisition must preserve:
+`https://github.com/The-OpenROAD-Project/asap7.git`
 
-- Original upstream source.
-- Complete Git commit SHA.
-- All Git submodules.
-- Original licensing files.
-- Original directory structure.
-- Original technology files.
-- Original standard-cell libraries.
+The acquisition script verifies the upstream repository and records the complete commit SHA.
 
-No upstream file may be silently modified.
+The upstream commit used in the verified acquisition is:
 
-## 3. Repository Acquisition
+`d24f8b857ff74cf5b21ab18a7e1b11a3954c449b`
 
-Execute from the N200-ASAP7 repository root:
+The pinned commit must remain consistent across subsequent verification runs.
 
-```bash
-mkdir -p pdk/asap7
+## 3. Acquisition Directory Structure
 
-git clone --recurse-submodules \
-  https://github.com/The-OpenROAD-Project/asap7.git \
-  pdk/asap7/upstream
+The acquired upstream repository is stored at:
+
+```text
+N200-ASAP7/
+└── pdk/
+    └── asap7/
+        ├── README.md
+        ├── acquire_and_verify.py
+        └── upstream/
 ```
 
-## 4. Submodule Verification
+The upstream checkout must retain its original repository structure.
 
-Execute:
+The acquisition process must not silently modify upstream files.
 
-```bash
-cd pdk/asap7/upstream
+## 4. Automated Acquisition and Verification
 
-git submodule update --init --recursive
-
-git submodule status --recursive
-
-git status --short
-```
-
-All submodules must be initialized.
-
-Any missing, modified or mismatched submodule must be investigated before acceptance.
-
-## 5. Record Upstream Revision
-
-Execute:
+Run the approved acquisition script from the repository root:
 
 ```bash
-git rev-parse HEAD
-git rev-parse HEAD^{tree}
-git remote -v
+python3 N200-ASAP7/pdk/asap7/acquire_and_verify.py
 ```
 
-Record the complete commit SHA and repository URL.
+The script performs the following operations:
 
-Never use an abbreviated SHA as the sole provenance identifier.
+- Validates project isolation.
+- Reads the provenance manifest.
+- Acquires or verifies the upstream repository.
+- Verifies the pinned upstream commit.
+- Initializes and verifies all required Git submodules.
+- Generates a complete local file inventory.
+- Generates individual local SHA-256 checksums.
+- Detects timing and physical-design library resources.
+- Inventories potential license and notice files.
+- Updates the provenance manifest.
+- Generates a machine-readable acquisition audit.
 
-## 6. Verify Expected Components
+Existing upstream checkouts are not reset, cleaned or overwritten.
+
+All generated project outputs are restricted to `N200-ASAP7/`.
+
+## 5. Required Upstream Components
 
 The following directories must be present:
 
@@ -86,98 +94,190 @@ asap7sc7p5t_27/
 asap7sc7p5t_28/
 ```
 
-Verify:
+They represent:
 
-- PDK core.
+- ASAP7 core PDK resources.
 - SRAM resources.
 - 6-track standard-cell library.
-- 7.5-track version 27 library.
-- 7.5-track version 28 library.
+- 7.5-track version 27 standard-cell library.
+- 7.5-track version 28 standard-cell library.
 
-## 7. Generate SHA-256 Evidence
+All five submodules must be initialized and checked against their expected commits.
 
-From the upstream repository:
+## 6. Provenance and Submodule Verification
 
-```bash
-mkdir -p ../../../../reports/pdk_provenance
-
-find . -type f \
-  -not -path './.git/*' \
-  -print0 |
-  sort -z |
-  xargs -0 sha256sum \
-  > ../../../../reports/pdk_provenance/ASAP7_V1_7_SHA256SUMS.txt
-```
-
-The generated checksum inventory must be retained as acquisition evidence.
-
-## 8. Record Git Submodule Revisions
-
-Save the output of:
+The upstream repository identity is established through:
 
 ```bash
-git submodule status --recursive
+git -C N200-ASAP7/pdk/asap7/upstream rev-parse HEAD
+git -C N200-ASAP7/pdk/asap7/upstream rev-parse HEAD^{tree}
+git -C N200-ASAP7/pdk/asap7/upstream remote -v
+git -C N200-ASAP7/pdk/asap7/upstream submodule status --recursive
 ```
 
-in:
+The full commit SHA and submodule revisions must be retained as provenance evidence.
+
+Abbreviated commit identifiers may be used for display but never as the sole provenance identifier.
+
+Any missing, modified or mismatched submodule must be investigated before accepting the acquisition.
+
+## 7. Acquisition Evidence
+
+All generated evidence must remain inside:
 
 ```text
-reports/pdk_provenance/
+N200-ASAP7/reports/pdk_provenance/
+```
+
+Expected evidence files:
+
+```text
+ASAP7_V1_7_ACQUISITION_AUDIT.json
+ASAP7_V1_7_FILE_INVENTORY.json
+ASAP7_V1_7_SHA256SUMS.txt
 ASAP7_V1_7_SUBMODULE_STATUS.txt
 ```
 
+The evidence includes:
+
+- Acquisition audit results.
+- Complete local file inventory.
+- Individual local SHA-256 values.
+- Git submodule status and commit verification.
+- Detected technology-library resources.
+- License-file candidate inventory.
+
+The approved acquisition script manages these output paths. Do not generate duplicate evidence in alternative directories.
+
+## 8. SHA-256 Integrity Scope
+
+The generated SHA-256 inventory records local file hashes.
+
+These hashes establish a reproducible local inventory but do not independently authenticate the files against vendor-published checksums.
+
+The following statuses must remain distinct:
+
+- Local SHA-256 inventory generated.
+- Vendor checksum independently authenticated.
+- Archive integrity verified, when applicable.
+- Upstream Git commit pinned and verified.
+
+A successful local checksum generation must never be described as vendor checksum authentication.
+
 ## 9. Licensing Review
 
-Inspect the upstream LICENSE file and the licensing information associated with each component.
+The acquisition process identifies potential license and notice files.
 
-Record any separate distribution requirements.
+Identification does not constitute legal review.
 
-Do not assume that separately distributed Calibre decks are included in the Git repository.
+Before redistribution or commercial use, review:
+
+- The upstream license.
+- Licensing terms for each submodule.
+- Standard-cell library distribution requirements.
+- SRAM resource licensing.
+- Any additional component-specific notices.
+
+Record applicable restrictions and distribution obligations.
+
+The acquisition audit must not mark licensing compliance verified until the required manual review is complete.
 
 ## 10. Calibre Decks
 
-The upstream README identifies Calibre decks as a separate download.
+Calibre technology files and verification decks may require separate acquisition and licensing.
 
-Source:
+Official project source:
 
 https://asap.asu.edu/
 
-Their acquisition, licensing and integrity must be independently documented.
+Their acquisition, licensing, provenance and integrity must be independently documented.
 
-Missing Calibre decks do not automatically prevent initial Yosys synthesis, but they prevent claiming completed Calibre-based physical verification.
+Missing Calibre decks do not automatically prevent initial Yosys synthesis experiments.
 
-## 11. Acceptance Criteria
+However, their absence prevents any claim of completed Calibre-based physical verification.
 
-The acquisition cannot be marked VERIFIED until:
+## 11. Current Acquisition Status
 
-- [ ] Authoritative repository confirmed.
-- [ ] Full commit SHA recorded.
-- [ ] All submodules initialized.
-- [ ] Submodule revisions recorded.
-- [ ] Required directories present.
-- [ ] SHA-256 inventory generated.
+The acquisition audit completed successfully.
+
+Verified acquisition properties:
+
+- Upstream repository identity confirmed.
+- ASAP7 v1.7 source identified.
+- Upstream commit pinned.
+- Five submodules initialized and verified.
+- Local file inventory generated.
+- Local SHA-256 inventory generated.
+- Timing and physical library resources inventoried.
+- Potential license files identified.
+- Provenance manifest updated.
+
+Remaining qualification activities:
+
+- Manual license review.
+- Independent vendor checksum authentication.
+- Calibre deck acquisition and verification.
+- N200 RTL compatibility verification.
+- Standard-cell library compatibility verification.
+- Timing constraints and timing analysis.
+- Physical-design qualification.
+
+Current synthesis readiness:
+
+`NOT READY FOR SYNTHESIS`
+
+## 12. Acceptance Criteria
+
+Acquisition audit acceptance requires:
+
+- [x] Authoritative upstream repository confirmed.
+- [x] Full upstream commit SHA pinned.
+- [x] All required submodules initialized.
+- [x] Submodule revisions verified.
+- [x] Required upstream directories present.
+- [x] Local file inventory generated.
+- [x] Local SHA-256 inventory generated.
+- [x] Acquisition audit completed successfully.
+- [x] Provenance manifest updated.
 - [ ] License review completed.
-- [ ] Acquisition evidence archived.
-- [ ] No unexpected source modifications detected.
-- [ ] ICS55 V2 remains untouched.
+- [ ] Vendor checksums independently authenticated.
+- [ ] Calibre decks acquired and verified.
+- [ ] N200 RTL compatibility verified.
+- [ ] Standard-cell library compatibility verified.
+- [ ] Timing constraints verified.
+- [ ] Physical-design verification completed.
 
-## 12. Final Status
+The acquisition audit and synthesis qualification are separate acceptance stages.
 
-Initial status:
+## 13. Project Isolation
 
-NOT VERIFIED
+The acquisition script must preserve the following boundaries:
 
-Permitted status transitions:
+- All acquisition outputs remain inside `N200-ASAP7/`.
+- Existing upstream content is not silently modified.
+- The pinned upstream commit is preserved.
+- Submodule revisions are checked on every verification run.
+- N200 ICS55 V2 RTL, configurations and workflows remain untouched.
+- Acquisition success never automatically authorizes synthesis.
 
-NOT VERIFIED
-→ ACQUIRED
-→ INTEGRITY CHECKED
-→ AUDITED
-→ VERIFIED
+## 14. Status Definitions
 
-Only an approved audit can authorize the VERIFIED status.
+| Status | Meaning |
+|---|---|
+| NOT VERIFIED | Acquisition evidence is insufficient. |
+| ACQUIRED | Upstream source has been acquired. |
+| INTEGRITY CHECKED | Repository and local inventory checks completed. |
+| ACQUISITION_AUDITED | Acquisition audit passed. |
+| VERIFIED | All formally required verification criteria approved. |
+
+`ACQUISITION_AUDITED` does not imply `VERIFIED`.
+
+`VERIFIED` does not automatically imply synthesis readiness.
+
+Synthesis readiness requires its own explicit technical qualification and approval.
 
 ---
 
-AINeuronX N200-ASAP7
-Controlled PDK Acquisition
+AINeuronX N200-ASAP7  
+Controlled PDK Acquisition  
+ASAP7 v1.7
