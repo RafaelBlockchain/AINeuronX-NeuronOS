@@ -1,10 +1,11 @@
+
 AINeuronX N200-ASAP7
 
 MASTER ARCHITECTURE AND RESEARCH PLAN
 
 Document ID: N200-ASAP7-MASTER-PLAN-001
-Version: 1.0
-Status: ACTIVE — INITIAL RESEARCH PHASE
+Version: 1.1
+Status: ACTIVE — ACQUISITION AUDITED, RESEARCH IN PROGRESS
 Project: AINeuronX N200-ASAP7
 Target PDK: ASAP7 v1.7
 Technology: Predictive 7 nm FinFET
@@ -37,6 +38,8 @@ The results will provide an additional technological reference for evaluating:
 
 ASAP7 is an independent experimental research platform and does not replace the existing ICS55 V2 implementation.
 
+ASAP7 v1.7 is a predictive academic research PDK. It is not a foundry-qualified manufacturing process and does not establish actual silicon performance or production readiness.
+
 ---
 
 2. FUNDAMENTAL PROTECTION RULE
@@ -57,6 +60,8 @@ The following restrictions apply:
 6. No experimental ASAP7 result may overwrite an ICS55 V2 result.
 7. No experimental RTL modification may be transferred into the original N200 RTL without a separate review and approval.
 8. No ASAP7-specific configuration may be introduced into the ICS55 V2 environment.
+9. No experimental frequency target may silently change the approved N200 reference frequency.
+10. No ASAP7 experiment may silently change the approved N200 ISA or architectural behavior.
 
 The experimental project must maintain its own:
 
@@ -106,11 +111,27 @@ Acceptance criteria:
 - Source provenance documented.
 - Version identified.
 - File inventory generated.
-- Integrity verification completed.
+- Local integrity inventory generated.
 - Licensing information recorded.
 - Missing components explicitly documented.
+- Acquisition audit successfully completed.
 
-No PDK component may be considered verified until its provenance and integrity checks have been completed.
+Current status:
+
+ACQUISITION_AUDITED
+
+The acquisition audit has confirmed upstream identity, the pinned commit, all five submodule commits, local file inventory generation and local SHA-256 inventory generation.
+
+The following activities remain pending:
+
+- Manual license review.
+- Independent vendor checksum authentication.
+- Calibre deck acquisition and verification.
+- Further technical qualification of the libraries.
+
+The acquisition audit does not authorize synthesis.
+
+No PDK component may be considered fully qualified until its applicable provenance, licensing, integrity and compatibility requirements have been completed.
 
 OBJECTIVE 2 — YOSYS AND OPENROAD CONFIGURATION
 
@@ -167,6 +188,8 @@ Required activities:
 
 No architectural behavior may be silently changed.
 
+The approved N200 ISA v2.0.0 and the validated functional architecture remain protected.
+
 Any adaptation must be documented, justified and independently verified.
 
 Required deliverable:
@@ -179,12 +202,14 @@ Execute the first controlled synthesis of the N200 architecture using ASAP7 v1.7
 
 Prerequisites:
 
-- PDK provenance verified.
-- Required libraries identified.
+- PDK acquisition audit completed.
+- Required libraries identified and qualified for the intended synthesis use.
+- Applicable licensing restrictions reviewed.
 - Toolchain configured.
 - RTL compatibility established.
 - Synthesis constraints documented.
 - Baseline configuration recorded.
+- Synthesis authorization explicitly approved.
 
 Required measurements:
 
@@ -207,6 +232,8 @@ Required deliverable:
 "reports/N200_ASAP7_FIRST_SYNTHESIS_REPORT.md"
 
 All results must include the exact RTL revision, PDK version, library configuration, tool versions and execution parameters.
+
+Synthesis must not begin solely because PDK acquisition has passed.
 
 OBJECTIVE 5 — FIRST N200-ASAP7 AUDIT
 
@@ -330,7 +357,7 @@ The project must preserve:
 - License information.
 - Local installation manifest.
 
-SHA-256 must be used for integrity verification.
+SHA-256 must be used for local integrity inventory.
 
 The project must distinguish between:
 
@@ -343,6 +370,95 @@ The project must distinguish between:
 Official upstream files must not be silently modified.
 
 Any necessary adaptation must be stored separately and documented.
+
+LOCAL CHECKSUM INVENTORY
+
+Local SHA-256 values establish a reproducible inventory of acquired files.
+
+They do not independently authenticate those files against vendor-published checksums.
+
+VENDOR CHECKSUM AUTHENTICATION
+
+This is a separate verification requirement and must not be reported as complete until independently verified.
+
+ACQUISITION AUDIT
+
+The acquisition audit verifies the upstream repository identity, pinned commit, required submodule commits and local inventory.
+
+It does not establish license compliance, full technology qualification, RTL compatibility or synthesis readiness.
+
+CURRENT VERIFIED UPSTREAM REVISION
+
+Repository:
+
+https://github.com/The-OpenROAD-Project/asap7
+
+Version:
+
+ASAP7 v1.7
+
+Pinned upstream commit:
+
+d24f8b857ff74cf5b21ab18a7e1b11a3954c449b
+
+Verified submodule commits:
+
+asap7_pdk_r1p7:
+58d72c9d291e186a77468586ab0c43d8a21eda6a
+
+asap7_sram_0p0:
+522eeccbccefcd66e61893fa1059df24d95e9f86
+
+asap7sc6t_26:
+390b49923f5e9acb4f0a945c2590c5627c89bcdb
+
+asap7sc7p5t_27:
+adb6d0d354e76e46a782ad06498f1977257d5742
+
+asap7sc7p5t_28:
+f970bd3c3292b79ae4d022a3ec80533534614066
+
+ACQUISITION AUDIT EVIDENCE
+
+GitHub Actions workflow run:
+
+50026244908
+
+Result:
+
+SUCCESS
+
+Acquisition script:
+
+pdk/asap7/acquire_and_verify.py
+
+Script version:
+
+1.1.3
+
+Provenance manifest:
+
+pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json
+
+Manifest version:
+
+1.1.1
+
+The acquisition audit recorded:
+
+- 9,653 regular files.
+- 20 symbolic links.
+- 10,064,371,235 total bytes.
+- 38 timing-library resources.
+- 101 physical-library resources.
+- 38 auxiliary technology resources.
+- 13 potential license-file candidates.
+
+These counts describe the audited local inventory. They do not establish vendor authentication, licensing compliance or library compatibility.
+
+The audit explicitly retained:
+
+ready_for_synthesis: false
 
 ---
 
@@ -375,6 +491,10 @@ An experimental file modified to satisfy specific synthesis or technology requir
 
 No experimental adaptation automatically becomes part of the original N200 implementation.
 
+The N200 ISA v2.0.0 remains unchanged by this research project.
+
+Any proposed architectural change requires a separate review and explicit approval.
+
 ---
 
 7. SYNTHESIS METHODOLOGY
@@ -406,6 +526,8 @@ Every run must record:
 - Synthesis parameters.
 - Timing constraints.
 - Execution result.
+
+No synthesis result may be accepted without sufficient execution metadata.
 
 ---
 
@@ -455,6 +577,8 @@ No direct performance conclusion may be drawn from nominal process-node labels a
 
 The ASAP7 results must be reported as experimental estimates, not as demonstrated silicon performance.
 
+All comparative experiments must preserve the original ICS55 V2 implementation.
+
 ---
 
 10. AUTOMATION AND CONTINUOUS INTEGRATION
@@ -476,6 +600,8 @@ Each workflow must operate exclusively on the N200-ASAP7 project environment.
 
 No workflow may write to ICS55 V2 files or configurations.
 
+All workflow results must preserve execution logs, commit references and artifacts required for reproducibility.
+
 ---
 
 11. EXPERIMENTAL REPRODUCIBILITY
@@ -496,6 +622,14 @@ The project must preserve:
 
 Results without sufficient execution metadata must not be considered fully reproducible.
 
+All reports must distinguish:
+
+- Direct tool measurements.
+- Derived calculations.
+- Predictive model estimates.
+- Assumptions.
+- Unverified hypotheses.
+
 ---
 
 12. TECHNOLOGY LIMITATIONS
@@ -513,48 +647,234 @@ Its use does not establish:
 
 All conclusions must remain within the scope of the available models, libraries, tools and verification resources.
 
+The term "7 nm" identifies the predictive technology platform and must not be interpreted as proof of a commercially manufacturable N200 implementation.
+
 ---
 
-13. INITIAL PROJECT MILESTONES
+13. N200 FREQUENCY REFERENCE AND EXPERIMENTAL TARGETS
 
-Milestone| Description| Status
-M01| ASAP7 v1.7 provenance and integrity| PENDING
-M02| Yosys/OpenROAD configuration| PENDING
-M03| N200 RTL compatibility| PENDING
-M04| First ASAP7 technology synthesis| PENDING
-M05| Initial N200-ASAP7 audit| PENDING
+The approved N200 AI-NATIVE reference frequency remains:
+
+75 MHz
+
+This reference frequency is not modified by the ASAP7 research project.
+
+ASAP7 frequency evaluation is an independent experimental activity.
+
+The following frequencies are experimental investigation points:
+
+- 100 MHz.
+- 150 MHz.
+- 200 MHz.
+- 250 MHz.
+- 300 MHz.
+
+These values are targets for evaluation, not achieved results or guaranteed operating frequencies.
+
+Each frequency point requires:
+
+- A documented timing constraint.
+- A defined RTL revision.
+- A defined library configuration.
+- Synthesis results.
+- Static timing analysis.
+- Timing violation reporting.
+- Reproducible execution evidence.
+
+The maximum supported experimental frequency must be determined from actual synthesis, timing and physical-design evidence.
+
+No experimental result may silently replace the approved 75 MHz N200 reference.
+
+The N200 ISA v2.0.0 and approved functional architecture remain unchanged.
+
+---
+
+14. INITIAL PROJECT MILESTONES
+
+Milestone status is based on documented evidence.
+
+M01 | ASAP7 v1.7 provenance and acquisition | ACQUISITION_AUDITED
+
+M02 | Yosys/OpenROAD configuration | PENDING
+
+M03 | N200 RTL compatibility | PENDING
+
+M04 | First ASAP7 technology synthesis | BLOCKED
+
+M05 | Initial N200-ASAP7 audit | PENDING
+
+M01 — ACQUISITION_AUDITED
+
+The upstream source identity, pinned commit, five submodule commits and local inventory have passed the acquisition audit.
+
+This milestone has not yet achieved full technology qualification.
+
+Remaining M01 qualification activities include:
+
+- Manual license review.
+- Independent vendor checksum authentication.
+- Calibre deck acquisition and verification.
+- Applicable library qualification.
+
+M02 — PENDING
+
+The independent Yosys/OpenROAD toolchain has not yet completed its required configuration and qualification.
+
+M03 — PENDING
+
+N200 RTL compatibility against ASAP7 has not yet been formally established.
+
+M04 — BLOCKED
+
+First technology synthesis cannot begin until its prerequisites have been completed and explicitly approved.
+
+M05 — PENDING
+
+The comprehensive experimental audit depends on the availability of the required technical evidence.
 
 Milestones must be approved based on documented evidence, not assumptions.
 
 A milestone cannot be marked PASS until its acceptance criteria have been satisfied.
 
----
-
-14. FINAL RESEARCH OBJECTIVE
-
-The ultimate purpose of N200-ASAP7 is to establish an independent, reproducible and technically auditable evaluation of the AINeuronX N200 architecture using ASAP7 v1.7.
-
-This research line will provide additional implementation evidence, expose architectural and synthesis limitations, and establish a basis for future technology comparisons.
-
-The project is intended to expand the technological knowledge and implementation flexibility of AINeuronX without compromising existing validated work.
+ACQUISITION_AUDITED must not be treated as equivalent to VERIFIED.
 
 ---
 
-15. MASTER PROJECT RULE
+15. VERIFICATION AND READINESS STATES
 
-N200-ASAP7 IS AN INDEPENDENT EXPERIMENTAL RESEARCH LINE.
+The project must use explicit and separate verification states.
 
-ICS55 V2 MUST REMAIN UNMODIFIED.
+NOT VERIFIED
+
+Required evidence is missing or insufficient.
+
+ACQUIRED
+
+The upstream source has been acquired.
+
+INTEGRITY CHECKED
+
+Repository identity, pinned commits, submodules and local inventory checks have been completed.
+
+ACQUISITION_AUDITED
+
+The acquisition audit has passed.
+
+VERIFIED
+
+All formally required verification criteria for the specific scope have been satisfied and approved.
+
+## READY FOR SYNTHESIS
+
+**Current status: NOT READY FOR SYNTHESIS**
+
+The ASAP7 v1.7 acquisition audit has passed. However, acquisition verification does not constitute complete PDK qualification or authorization to execute synthesis.
+
+The following requirements remain outstanding:
+
+- Complete third-party license review.
+- Verify vendor-provided checksums where available.
+- Resolve the Calibre availability and verification requirements.
+- Validate the compatibility of the selected standard-cell libraries with the N200 RTL and synthesis flow.
+- Validate timing-library configuration and operating conditions.
+- Validate physical-library configuration and technology files.
+- Establish reproducible Yosys and OpenROAD configurations.
+- Complete the required technical and methodological reviews.
+
+The acquisition audit establishes provenance and repository integrity. It does not establish functional, timing, physical-design or manufacturing qualification.
+
+### Synthesis authorization
+
+Synthesis is not authorized by this document alone.
+
+Execution requires:
+
+1. Completion of the applicable qualification requirements.
+2. Documented evidence for each acceptance criterion.
+3. A successful review of the synthesis environment.
+4. Explicit approval before the first synthesis execution.
+
+Until these conditions are satisfied:
+
+- `ready_for_synthesis` must remain `false`.
+- No synthesis result may be reported as completed.
+- No frequency target may be reported as achieved.
+- No PPA result may be presented as measured experimental evidence.
+
+### Frequency evaluation targets
+
+The official N200 reference frequency remains **75 MHz**.
+
+The following frequencies are experimental evaluation targets only:
+
+| Frequency | Classification |
+|---|---|
+| 75 MHz | Official reference |
+| 100 MHz | Experimental target |
+| 150 MHz | Experimental target |
+| 200 MHz | Experimental target |
+| 250 MHz | Experimental target |
+| 300 MHz | Experimental target |
+
+No experimental target becomes an official operating frequency without supporting synthesis, timing and validation evidence.
+
+---
+
+## PROJECT GOVERNANCE AND PROTECTED BASELINES
+
+The following baselines remain protected:
+
+- N200 ISA v2.0.0.
+- Approved N200 functional architecture.
+- Approved N200 RTL.
+- ICS55 V2 reference implementation and verification environment.
+
+ASAP7 experiments must remain isolated from the protected ICS55 V2 implementation.
+
+Any proposed modification to these baselines requires a separate technical justification, review and explicit approval.
+
+The N200-ASAP7 research project must preserve traceability between source revisions, PDK provenance, tool configurations, execution records and experimental results.
+
+---
+
+## FINAL PROJECT STATUS
+
+| Component | Current status |
+|---|---|
+| ASAP7 v1.7 acquisition | ACQUISITION_AUDITED |
+| Provenance manifest | VERIFIED |
+| Acquisition script | APPROVED |
+| PDK documentation | APPROVED |
+| Master architecture plan | ACTIVE |
+| Synthesis configuration | PENDING |
+| RTL compatibility | PENDING |
+| Physical-design qualification | PENDING |
+| Synthesis authorization | NOT APPROVED |
+
+The project remains in the **acquisition-audited and research-in-progress** stage.
+
+Completion of the acquisition audit is an important prerequisite, but it must not be confused with full technology qualification or synthesis readiness.
+
+---
+
+## MASTER PROJECT RULE
+
+**N200-ASAP7 IS AN INDEPENDENT EXPERIMENTAL RESEARCH LINE.**
+
+**ICS55 V2 MUST REMAIN UNMODIFIED.**
 
 All PDK integration, RTL adaptations, synthesis configurations, physical-design experiments and reports must remain isolated within N200-ASAP7.
 
-Any future proposal to transfer changes or results into another AINeuronX implementation requires a separate technical audit and explicit approval.
+No synthesis execution is authorized until the applicable qualification requirements have been completed and explicit approval has been granted.
+
+No experimental result may be presented as verified silicon performance or manufacturing qualification.
 
 ---
 
-END OF DOCUMENT
+**AINeuronX N200-ASAP7**
 
-AINeuronX N200-ASAP7
 Master Architecture and Research Plan
-Document ID: N200-ASAP7-MASTER-PLAN-001
-Version: 1.0
+
+Document ID: `N200-ASAP7-MASTER-PLAN-001`
+
+Version: `1.1`
