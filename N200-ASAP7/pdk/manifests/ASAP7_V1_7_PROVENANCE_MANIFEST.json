@@ -3,8 +3,8 @@
   "manifest_id": "AINX-N200-ASAP7-PDK-MANIFEST-001",
   "project": "AINeuronX N200-ASAP7",
   "document": "ASAP7 v1.7 Provenance and Integrity Manifest",
-  "manifest_version": "1.0.0",
-  "status": "PENDING_LOCAL_VERIFICATION",
+  "manifest_version": "1.1.1",
+  "status": "ACQUISITION_AUDITED",
 
   "pdk": {
     "name": "ASAP7",
@@ -19,8 +19,9 @@
     "primary_upstream_repository": "https://github.com/The-OpenROAD-Project/asap7",
     "upstream_branch": "main",
     "upstream_version_reference": "Current Version: 1.7",
-    "upstream_commit": null,
-    "upstream_commit_status": "MUST_BE_PINNED_AT_ACQUISITION"
+    "upstream_commit": "d24f8b857ff74cf5b21ab18a7e1b11a3954c449b",
+    "upstream_commit_status": "PINNED_AND_VERIFIED",
+    "acquisition_directory": "pdk/asap7/upstream"
   },
 
   "provenance": {
@@ -52,7 +53,7 @@
       "upstream_identity_confirmed": true,
       "version_1_7_documented": true,
       "actual_download_verified": false,
-      "commit_pinned": false,
+      "commit_pinned": true,
       "sha256_verified": false
     }
   },
@@ -72,14 +73,14 @@
     "pdk_core": {
       "directory": "asap7_pdk_r1p7",
       "upstream_submodule_commit": "58d72c9",
-      "full_commit_sha": null,
-      "verification_status": "PENDING"
+      "full_commit_sha": "58d72c9d291e186a77468586ab0c43d8a21eda6a",
+      "verification_status": "COMMIT_VERIFIED"
     },
     "sram": {
       "directory": "asap7_sram_0p0",
       "upstream_submodule_commit": "522eecc",
-      "full_commit_sha": null,
-      "verification_status": "PENDING"
+      "full_commit_sha": "522eeccbccefcd66e61893fa1059df24d95e9f86",
+      "verification_status": "COMMIT_VERIFIED"
     },
     "standard_cell_libraries": [
       {
@@ -87,24 +88,24 @@
         "library_type": "6-track",
         "library_version": "26",
         "upstream_submodule_commit": "390b499",
-        "full_commit_sha": null,
-        "verification_status": "PENDING"
+        "full_commit_sha": "390b49923f5e9acb4f0a945c2590c5627c89bcdb",
+        "verification_status": "COMMIT_VERIFIED"
       },
       {
         "directory": "asap7sc7p5t_27",
         "library_type": "7.5-track",
         "library_version": "27",
         "upstream_submodule_commit": "adb6d0d",
-        "full_commit_sha": null,
-        "verification_status": "PENDING"
+        "full_commit_sha": "adb6d0d354e76e46a782ad06498f1977257d5742",
+        "verification_status": "COMMIT_VERIFIED"
       },
       {
         "directory": "asap7sc7p5t_28",
         "library_type": "7.5-track",
         "library_version": "28",
         "upstream_submodule_commit": "f970bd3",
-        "full_commit_sha": null,
-        "verification_status": "PENDING"
+        "full_commit_sha": "f970bd3c3292b79ae4d022a3ec80533534614066",
+        "verification_status": "COMMIT_VERIFIED"
       }
     ]
   },
@@ -131,29 +132,102 @@
   },
 
   "acquisition_record": {
-    "acquisition_date_utc": null,
-    "retrieval_method": null,
-    "repository_commit_full_sha": null,
+    "acquisition_date_utc": "2026-12-17T10:01:15Z",
+    "retrieval_method": "GIT_CLONE_RECURSIVE_OR_EXISTING_CHECKOUT",
+    "repository_commit_full_sha": "d24f8b857ff74cf5b21ab18a7e1b11a3954c449b",
     "archive_filename": null,
     "archive_sha256": null,
     "archive_size_bytes": null,
-    "submodules_initialized": false,
-    "submodule_status_recorded": false,
-    "file_inventory_generated": false,
-    "individual_checksums_generated": false,
-    "license_files_reviewed": false
+    "submodules_initialized": true,
+    "submodule_status_recorded": true,
+    "file_inventory_generated": true,
+    "individual_checksums_generated": true,
+    "license_files_reviewed": false,
+    "license_files_identified": 13
+  },
+
+  "acquisition": {
+    "status": "ACQUIRED_AND_LOCALLY_INVENTORIED",
+    "timestamp_utc": "2026-12-17T10:01:15Z",
+    "retrieval_method": "GIT_CLONE_RECURSIVE_OR_EXISTING_CHECKOUT",
+    "git": {
+      "branch": "main",
+      "commit": "d24f8b857ff74cf5b21ab18a7e1b11a3954c449b",
+      "tree": "c2d07c13c010db454127e3dca9341d98ee5a94f9",
+      "remote": "https://github.com/The-OpenROAD-Project/asap7.git",
+      "working_tree": "CLEAN",
+      "pin_status": "PINNED_ON_THIS_RUN"
+    },
+    "submodules": {
+      "status": "VERIFIED",
+      "count": 5,
+      "entries": [
+        {
+          "path": "asap7_pdk_r1p7",
+          "commit": "58d72c9d291e186a77468586ab0c43d8a21eda6a",
+          "state": "INITIALIZED",
+          "expected_commit_prefix": "58d72c9",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "path": "asap7_sram_0p0",
+          "commit": "522eeccbccefcd66e61893fa1059df24d95e9f86",
+          "state": "INITIALIZED",
+          "expected_commit_prefix": "522eecc",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "path": "asap7sc6t_26",
+          "commit": "390b49923f5e9acb4f0a945c2590c5627c89bcdb",
+          "state": "INITIALIZED",
+          "expected_commit_prefix": "390b499",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "path": "asap7sc7p5t_27",
+          "commit": "adb6d0d354e76e46a782ad06498f1977257d5742",
+          "state": "INITIALIZED",
+          "expected_commit_prefix": "adb6d0d",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "path": "asap7sc7p5t_28",
+          "commit": "f970bd3c3292b79ae4d022a3ec80533534614066",
+          "state": "INITIALIZED",
+          "expected_commit_prefix": "f970bd3",
+          "verification_status": "VERIFIED"
+        }
+      ],
+      "report": "reports/pdk_provenance/ASAP7_V1_7_SUBMODULE_STATUS.txt"
+    },
+    "inventory": {
+      "status": "GENERATED",
+      "file": "reports/pdk_provenance/ASAP7_V1_7_FILE_INVENTORY.json",
+      "sha256_sums_file": "reports/pdk_provenance/ASAP7_V1_7_SHA256SUMS.txt",
+      "regular_file_count": 9653,
+      "symlink_count": 20,
+      "total_size_bytes": 10064371235,
+      "timing_library_count": 38,
+      "physical_library_count": 101,
+      "auxiliary_technology_count": 38
+    },
+    "license_inventory": {
+      "candidate_count": 13,
+      "review_status": "NOT_REVIEWED"
+    }
   },
 
   "integrity_results": {
-    "source_identity": "DOCUMENTED",
-    "version_identity": "DOCUMENTED",
-    "repository_commit": "PENDING",
-    "archive_integrity": "NOT_VERIFIED",
-    "individual_file_integrity": "NOT_VERIFIED",
-    "submodule_integrity": "NOT_VERIFIED",
-    "license_compliance": "PENDING",
+    "source_identity": "UPSTREAM_REMOTE_VERIFIED",
+    "version_identity": "RELEASE_DIRECTORY_VERIFIED",
+    "repository_commit": "PINNED_AND_VERIFIED",
+    "archive_integrity": "NOT_APPLICABLE_GIT_ACQUISITION",
+    "individual_file_integrity": "LOCAL_SHA256_INVENTORY_GENERATED",
+    "submodule_integrity": "EXPECTED_COMMITS_VERIFIED",
+    "license_compliance": "PENDING_MANUAL_REVIEW",
     "calibre_deck_integrity": "NOT_ACQUIRED",
-    "overall_status": "NOT_VERIFIED"
+    "vendor_checksum_authentication": "NOT_VERIFIED",
+    "overall_status": "ACQUISITION_AUDIT_PASSED"
   },
 
   "project_isolation": {
@@ -182,24 +256,44 @@
   ],
 
   "acceptance_criteria": {
-    "source_provenance_confirmed": false,
+    "source_provenance_confirmed": true,
     "version_confirmed": true,
-    "commit_pinned": false,
-    "all_submodules_present": false,
+    "commit_pinned": true,
+    "all_submodules_present": true,
     "licenses_reviewed": false,
-    "file_inventory_complete": false,
-    "all_checksums_generated": false,
-    "integrity_audit_passed": false,
+    "license_files_identified": true,
+    "file_inventory_complete": true,
+    "all_checksums_generated": true,
+    "vendor_checksums_independently_verified": false,
+    "integrity_audit_passed": true,
+    "calibre_decks_acquired": false,
+    "rtl_compatibility_verified": false,
+    "library_compatibility_verified": false,
+    "timing_constraints_verified": false,
+    "physical_design_verified": false,
     "ics55_v2_untouched": true,
     "ready_for_synthesis": false
   },
 
+  "verification": {
+    "status": "ACQUISITION_CHECKS_PASSED",
+    "ready_for_synthesis": false,
+    "vendor_checksum_independently_verified": false,
+    "license_compliance_verified": false,
+    "calibre_decks_acquired": false,
+    "rtl_compatibility_verified": false,
+    "library_compatibility_verified": false,
+    "timing_constraints_verified": false,
+    "physical_design_verified": false,
+    "note": "This audit verifies acquisition, commit provenance, submodule commits and local file inventory only. It does not authorize synthesis or physical design."
+  },
+
   "audit": {
     "audit_id": "N200-ASAP7-PDK-PROVENANCE-AUDIT-001",
-    "audit_status": "PENDING",
+    "audit_status": "ACQUISITION_AUDIT_PASSED_PENDING_ENGINEERING_APPROVAL",
     "auditor": "AINeuronX Engineering",
     "approval_required": true,
     "approval_date": null,
     "evidence_directory": "reports/pdk_provenance/"
   }
-}
+    }
