@@ -551,5 +551,833 @@ No timing result may be extrapolated to unsupported voltage conditions.
 
 The experiment must distinguish cell-level timing observations from full-design static timing analysis.
 
-9.5 Timing Limitations
+9.5 Timing Limit
 
+A cell-level timing comparison does not establish:
+
+- Full N200 timing closure.
+- Clock-tree feasibility.
+- Routed interconnect timing.
+- Signal-integrity closure.
+- Setup or hold closure.
+- Silicon operating frequency.
+- Production timing qualification.
+
+10. Power Characterization
+
+Power evaluation must distinguish the different power components represented by the available models.
+
+10.1 Leakage Power
+
+Where available, inspect:
+
+- Leakage-power values.
+- Related cell states.
+- State-dependent leakage declarations.
+- Operating-condition associations.
+- Units and source metadata.
+
+Leakage comparisons must use equivalent cell identities and compatible operating conditions.
+
+10.2 Internal Power
+
+Where available, inspect:
+
+- Internal-power groups.
+- Related timing or power arcs.
+- Rise and fall transitions.
+- State-dependent conditions.
+- Input transition assumptions.
+- Related model tables.
+
+Internal-power comparisons must preserve the exact arc and operating conditions.
+
+10.3 Dynamic Power
+
+Dynamic power may be evaluated only when the required capacitance, voltage, frequency, and switching-activity assumptions are available and documented.
+
+For a simplified capacitive switching model:
+
+[
+P_{dynamic} = \alpha C V^2 f
+]
+
+Where:
+
+- (\alpha) is the switching activity factor under the chosen convention.
+- (C) is the effective switched capacitance.
+- (V) is the applicable voltage.
+- (f) is the switching frequency.
+
+This expression is a simplified analytical relationship.
+
+It is not a substitute for a complete power model or a tool-based power analysis.
+
+The experiment must explicitly document the convention used for switching activity and whether the model represents per-transition energy, average power, or another quantity.
+
+10.4 Power Components Must Remain Separate
+
+The report must not combine leakage, internal, and dynamic power into a single value unless the methodology defines the aggregation and the input data support it.
+
+If a total is calculated, retain all component values and document the calculation.
+
+10.5 Power Interpretation
+
+A reduction in one power component does not automatically imply a reduction in total power.
+
+Power comparisons must identify the activity assumptions, operating conditions, cell coverage, and model availability.
+
+No full-chip power conclusion may be inferred from isolated cell-level measurements.
+
+11. Voltage-Scaling Calculations
+
+All calculations must use source-supported values and explicitly documented units.
+
+11.1 Voltage Difference
+
+For two supported voltage conditions:
+
+[
+\Delta V = V_2 - V_1
+]
+
+11.2 Relative Voltage Difference
+
+[
+\Delta V_{%} =
+\frac{V_2-V_1}{V_1}\times 100
+]
+
+The reference voltage must be nonzero and explicitly identified.
+
+11.3 Timing Sensitivity
+
+Where sufficient compatible measurements exist, a finite-difference timing sensitivity may be calculated:
+
+[
+S_T =
+\frac{T_{V_2}-T_{V_1}}{V_2-V_1}
+]
+
+Units must be reported, for example, time per volt.
+
+This is a measured finite-difference comparison over the selected voltage interval. It must not be described as a universal physical derivative or extrapolated beyond the evaluated interval.
+
+11.4 Power Sensitivity
+
+Where sufficient compatible measurements exist:
+
+[
+S_P =
+\frac{P_{V_2}-P_{V_1}}{V_2-V_1}
+]
+
+Units must be reported.
+
+The result must identify the power component and its associated operating conditions.
+
+11.5 Reference Conditions
+
+Every percentage or sensitivity result must identify:
+
+- Reference voltage.
+- Comparison voltage.
+- Reference process.
+- Reference temperature.
+- Library family.
+- Cell and arc, where applicable.
+- Measurement type.
+- Units.
+- Source evidence.
+
+11.6 Invalid Calculations
+
+A calculation must be classified as unavailable when:
+
+- The reference value is missing.
+- The reference value is zero where division is required.
+- Units cannot be normalized.
+- The compared models are incompatible.
+- Required operating conditions are unknown.
+- The underlying metric is not available.
+
+No missing input may be silently replaced with zero.
+
+12. Library and Model Compatibility
+
+A voltage comparison must not combine incompatible models.
+
+12.1 Compatibility Checks
+
+Verify:
+
+- Library family identity.
+- Cell identity.
+- Pin identity.
+- Timing-arc identity.
+- Operating-condition declarations.
+- Timing-model structure.
+- Power-model structure.
+- Units.
+- Source revision.
+- File integrity.
+- Applicable model conventions.
+
+12.2 Missing Model Data
+
+Missing timing or power data must be reported explicitly.
+
+The experiment must not infer missing values from another library family or voltage condition.
+
+Any derived value must be stored separately and clearly labelled as derived.
+
+12.3 Structural Validation
+
+The applicable Liberty files must be checked for:
+
+- Successful parsing.
+- Valid library declarations.
+- Valid operating-condition declarations.
+- Expected cell structures.
+- Required timing and power groups.
+- Consistent units.
+- Duplicate or conflicting definitions.
+- Malformed or incomplete data.
+
+A successful parser invocation alone does not establish model correctness.
+
+12.4 Model Compatibility Status
+
+Each model must receive an explicit status:
+
+- "VALIDATED_FOR_COMPARISON"
+- "PARTIALLY_VALIDATED"
+- "INCOMPATIBLE"
+- "INVALID"
+- "NOT_EVALUATED"
+
+The evidence supporting the status must be retained.
+
+13. Toolchain and Execution Environment
+
+Every executed SH-03 experiment must identify its toolchain.
+
+13.1 Required Tool Information
+
+Record, where applicable:
+
+- Operating system.
+- Operating-system version.
+- CPU architecture.
+- Python version.
+- Liberty parsing tool and version.
+- Static timing analysis tool and version.
+- Power analysis tool and version.
+- OpenSTA version, if used.
+- Yosys version, if used.
+- OpenROAD version, if used.
+- Supporting dependencies.
+- Execution scripts.
+- Configuration files.
+
+Tools must be used only within their supported capabilities.
+
+13.2 Tool Capability Boundaries
+
+A tool-generated result must be classified according to what the tool actually evaluated.
+
+For example:
+
+- Liberty parsing is not timing validation.
+- Cell-level timing analysis is not full-design timing closure.
+- A power estimate is not fabricated-silicon power measurement.
+- A successful script is not engineering acceptance.
+
+13.3 Tool Failures
+
+Every relevant tool failure must be preserved.
+
+The experiment must not suppress errors or convert a failed execution into a successful status.
+
+Warnings must be recorded and evaluated for their impact on the result.
+
+14. Experimental Procedure
+
+The following sequence governs SH-03 execution.
+
+Phase 1 — Source Verification
+
+1. Identify the approved PDK acquisition record.
+2. Verify the pinned upstream revision.
+3. Verify applicable submodule revisions.
+4. Identify the active source directory.
+5. Verify the source-file inventory.
+6. Verify available checksum evidence.
+7. Record unresolved licensing and provenance limitations.
+
+Phase 2 — Voltage Discovery
+
+1. Discover applicable Liberty files.
+2. Extract library declarations.
+3. Extract operating-condition groups.
+4. Extract voltage declarations.
+5. Extract process declarations.
+6. Extract temperature declarations.
+7. Normalize voltage units.
+8. Generate the voltage coverage matrix.
+9. Identify incomplete or unresolved models.
+
+Phase 3 — Model Validation
+
+1. Parse the applicable Liberty files.
+2. Verify structural consistency.
+3. Verify cell and arc coverage.
+4. Verify timing-model availability.
+5. Verify power-model availability.
+6. Verify operating-condition consistency.
+7. Verify source integrity.
+8. Classify model compatibility.
+
+Phase 4 — Experimental Pairing
+
+1. Select eligible voltage conditions.
+2. Match equivalent process conditions.
+3. Match equivalent temperature conditions.
+4. Match library families.
+5. Match cell identities.
+6. Match timing and power arcs.
+7. Record comparison classes.
+8. Exclude incompatible comparisons.
+
+Phase 5 — Timing Evaluation
+
+1. Extract source timing data.
+2. Apply controlled input-transition and output-load conditions.
+3. Compare equivalent timing arcs.
+4. Calculate absolute differences.
+5. Calculate percentage differences where valid.
+6. Preserve original values.
+7. Record limitations.
+
+Phase 6 — Power Evaluation
+
+1. Extract available leakage data.
+2. Extract available internal-power data.
+3. Identify dynamic-power inputs where available.
+4. Document activity assumptions.
+5. Compare equivalent operating conditions.
+6. Calculate supported differences.
+7. Preserve original values.
+8. Record limitations.
+
+Phase 7 — Evidence and Reproducibility
+
+1. Generate experiment manifests.
+2. Preserve exact commands.
+3. Preserve tool versions.
+4. Preserve source-file hashes.
+5. Preserve original reports.
+6. Preserve extracted datasets.
+7. Preserve comparison scripts.
+8. Record warnings and failures.
+9. Verify output integrity.
+10. Prepare the experiment report.
+
+Phase 8 — Engineering Review
+
+1. Review source provenance.
+2. Review voltage-condition coverage.
+3. Review process and temperature controls.
+4. Review model compatibility.
+5. Review timing results.
+6. Review power results.
+7. Review evidence completeness.
+8. Review limitations.
+9. Assign engineering validation status.
+10. Record approval or rejection.
+
+No phase may be marked complete without the required evidence.
+
+15. Experimental Evidence Requirements
+
+Every executed experiment must preserve sufficient evidence for independent review.
+
+15.1 Required Evidence
+
+The evidence package must include, where applicable:
+
+- Experiment identifier.
+- Experiment version.
+- Execution timestamp in UTC.
+- Repository commit SHA.
+- PDK upstream commit SHA.
+- Submodule revisions.
+- Source-file inventory.
+- Source-file SHA-256 values.
+- Voltage coverage matrix.
+- Process and temperature mapping.
+- Liberty parser reports.
+- Model validation reports.
+- Cell and arc matching records.
+- Original timing data.
+- Original power data.
+- Calculated comparison datasets.
+- Tool versions.
+- Execution commands.
+- Configuration files.
+- Analysis scripts.
+- Warnings and errors.
+- Reproducibility manifest.
+- Engineering review record.
+
+15.2 Evidence Integrity
+
+Original source data and tool reports must remain unchanged.
+
+Derived datasets must be stored separately.
+
+Every derived artifact must identify its input artifacts and generation procedure.
+
+15.3 Evidence Location
+
+SH-03 evidence must be stored within the approved research evidence structure.
+
+A proposed location is:
+
+"research/asap7/reports/shared/SH-03/"
+
+The actual evidence path must be recorded in the experiment manifest.
+
+The experiment must not overwrite evidence from an earlier execution.
+
+15.4 Evidence Classification
+
+Each artifact must be classified as one of:
+
+- "ORIGINAL_SOURCE"
+- "SOURCE_METADATA"
+- "TOOL_OUTPUT"
+- "EXTRACTED_DATA"
+- "DERIVED_DATA"
+- "ANALYSIS_REPORT"
+- "REPRODUCIBILITY_RECORD"
+- "ENGINEERING_REVIEW"
+
+16. Reproducibility Requirements
+
+SH-03 must comply with "research/asap7/methodology/REPRODUCIBILITY.md" v2.0.0.
+
+At minimum, every execution must preserve:
+
+1. Exact source revisions.
+2. Exact input-file hashes.
+3. Tool versions.
+4. Execution environment.
+5. Configuration files.
+6. Analysis scripts.
+7. Commands and parameters.
+8. Random seeds, if applicable.
+9. Original outputs.
+10. Derived outputs.
+11. Comparison tolerances.
+12. Known limitations.
+
+Independent reproduction status must be recorded separately from execution status and engineering validation.
+
+A completed execution is not automatically reproducible.
+
+A reproducible execution is not automatically an engineering PASS.
+
+A result classified as "NOT_TESTED" for independent reproduction must not be represented as independently reproduced.
+
+17. Acceptance Criteria
+
+SH-03 acceptance requires evidence-based evaluation.
+
+17.1 Source Acceptance
+
+Required:
+
+- PDK source identity is established.
+- Applicable source revisions are recorded.
+- Source-file integrity is checked.
+- Voltage declarations are traceable.
+- Original units are preserved.
+- Unresolved provenance limitations are disclosed.
+
+17.2 Model Acceptance
+
+Required:
+
+- Applicable Liberty files are identified.
+- Operating-condition declarations are inspected.
+- Voltage values are interpreted consistently.
+- Process and temperature conditions are recorded.
+- Model structures are validated.
+- Missing data are explicitly identified.
+- Model compatibility is classified.
+
+17.3 Comparison Acceptance
+
+Required:
+
+- Comparison classes are assigned.
+- Isolated voltage comparisons control process and temperature where possible.
+- Cell and timing-arc identities are preserved.
+- Power components remain distinct.
+- Units are consistent.
+- Calculations are traceable.
+- Incompatible comparisons are excluded from isolated voltage conclusions.
+
+17.4 Evidence Acceptance
+
+Required:
+
+- Original source references are retained.
+- Tool outputs are preserved.
+- Scripts and commands are available.
+- Input and output hashes are recorded.
+- Experiment manifests are complete.
+- Limitations are documented.
+- Engineering review is recorded.
+
+17.5 Acceptance Rule
+
+An SH-03 PASS may be assigned only when all applicable acceptance requirements have been evaluated and supported by evidence.
+
+If a requirement cannot be evaluated, its status must be reported as "NOT_TESTED", "NOT_AVAILABLE", or another applicable explicit status.
+
+Missing data must not be interpreted as a successful result.
+
+A successful tool invocation alone does not establish SH-03 acceptance.
+
+18. Status Classification
+
+The following status dimensions must remain independent.
+
+18.1 Execution Status
+
+- "NOT_STARTED"
+- "IN_PROGRESS"
+- "COMPLETED"
+- "FAILED"
+- "BLOCKED"
+
+18.2 Engineering Validation
+
+- "NOT_EVALUATED"
+- "PASS"
+- "PASS_WITH_LIMITATIONS"
+- "FAIL"
+
+18.3 Reproducibility
+
+- "NOT_TESTED"
+- "REPRODUCIBLE"
+- "PARTIALLY_REPRODUCIBLE"
+- "NOT_REPRODUCIBLE"
+
+18.4 Metric Availability
+
+- "AVAILABLE"
+- "PARTIALLY_AVAILABLE"
+- "NOT_AVAILABLE"
+- "NOT_APPLICABLE"
+
+18.5 Current SH-03 Status
+
+Dimension| Current status
+Execution| NOT_STARTED
+Engineering validation| NOT_EVALUATED
+Reproducibility| NOT_TESTED
+Metric availability| NOT_EVALUATED
+Methodology document| PLANNED — EXPERIMENT NOT YET EXECUTED
+
+This document defines a planned methodology.
+
+It does not represent experimental execution or validation.
+
+19. Reporting Requirements
+
+The final SH-03 report must contain:
+
+1. Executive summary.
+2. Experiment identity.
+3. PDK provenance.
+4. Source revision information.
+5. Voltage-condition inventory.
+6. Process and temperature coverage.
+7. Library-family coverage.
+8. Model compatibility results.
+9. Timing comparison methodology.
+10. Timing comparison results.
+11. Leakage-power results.
+12. Internal-power results.
+13. Dynamic-power results, if available.
+14. Comparison classifications.
+15. Missing and unsupported conditions.
+16. Evidence inventory.
+17. Reproducibility status.
+18. Engineering validation status.
+19. Limitations and uncertainty.
+20. Final engineering conclusion.
+
+The report must distinguish observations from conclusions.
+
+A comparison result must not be presented without its operating conditions and evidence reference.
+
+19.1 Required Result Table
+
+Where data are available, use a structure equivalent to:
+
+Library| Cell| Process| Temperature| Voltage| Metric| Value| Unit| Evidence
+Source family| Source cell| Source value| Source value| Source value| Timing or power metric| Measured/extracted| Source unit| Artifact reference
+
+No illustrative or placeholder value may be presented as an experimental result.
+
+20. Uncertainty and Limitations
+
+The report must identify uncertainty arising from:
+
+- Predictive PDK models.
+- Incomplete voltage coverage.
+- Incomplete process or temperature coverage.
+- Library-family differences.
+- Cell and arc mismatches.
+- Tool limitations.
+- Model interpolation or normalization.
+- Missing power data.
+- Assumed switching activity.
+- Input transition and output load assumptions.
+- Incomplete provenance.
+- Unverified vendor checksums.
+- Unresolved licensing status.
+
+ASAP7 is a predictive research platform.
+
+SH-03 results do not constitute fabricated-silicon measurements, foundry qualification, or production voltage limits.
+
+No conclusion about safe operating voltage, reliability, lifetime, electromigration, or production margins may be inferred solely from this experiment.
+
+21. Architecture and Implementation Protection
+
+SH-03 must preserve the approved N200 architecture.
+
+21.1 N200 ISA
+
+The approved N200 ISA baseline remains:
+
+"N200 ISA v2.0.0"
+
+SH-03 does not authorize ISA changes.
+
+21.2 N200 Functional Architecture and RTL
+
+The approved N200 functional architecture and RTL remain protected.
+
+SH-03 must not introduce changes to:
+
+- Instruction semantics.
+- Opcode assignments.
+- Functional behavior.
+- Core interfaces.
+- Tile interfaces.
+- Systolic architecture.
+- Approved RTL behavior.
+
+Any future implementation experiment requiring RTL changes must follow its own authorization and review process.
+
+21.3 ICS55 V2 Protection
+
+ICS55 V2 must remain unchanged.
+
+SH-03 does not authorize:
+
+- Modification of ICS55 V2.
+- Replacement of approved testbenches.
+- Changes to approved verification behavior.
+- Changes to the existing ICS55 V2 baseline.
+- Reinterpretation of previous ICS55 V2 results.
+
+21.4 Official Frequency
+
+The official N200 AI-NATIVE reference frequency remains:
+
+75 MHz.
+
+Voltage-scaling experiments do not change this reference.
+
+The previously identified experimental frequency targets of 100, 150, 200, 250, and 300 MHz remain research targets only.
+
+No frequency target becomes validated or official through SH-03.
+
+A voltage-dependent cell-level timing result does not establish full-design frequency capability.
+
+22. N200 and N300 Research Separation
+
+SH-03 is initially executed within the N200 ASAP7 research program.
+
+The current research scope remains:
+
+- 12 shared research lines.
+- 58 N200-specific research lines.
+
+N300 AI-CONCURRENT remains outside the current N200 execution authorization.
+
+Future N300 reuse of SH-03 methodology requires independent:
+
+- Source verification.
+- Experiment configuration.
+- Voltage-condition inventory.
+- Model compatibility evaluation.
+- Timing and power analysis.
+- Evidence generation.
+- Reproducibility assessment.
+- Engineering review.
+
+N200 results must never be presented as N300 validation.
+
+N300 results must never be merged into the N200 evidence record.
+
+23. Safety and Execution Restrictions
+
+SH-03 is a model-characterization methodology.
+
+It does not authorize synthesis, implementation, or physical-design execution.
+
+The following restrictions apply:
+
+1. No RTL synthesis is authorized by this document.
+2. No full-design timing closure is authorized by this document.
+3. No floorplanning is authorized by this document.
+4. No placement or routing is authorized by this document.
+5. No modification of the approved N200 RTL is authorized.
+6. No modification of N200 ISA v2.0.0 is authorized.
+7. No modification of ICS55 V2 is authorized.
+8. No fabricated-silicon claims are permitted.
+9. No unsupported voltage extrapolation is permitted.
+10. No process or temperature variation may be misrepresented as an isolated voltage effect.
+11. No unavailable model value may be invented.
+12. No synthesis-readiness claim may be derived from an SH-03 PASS.
+
+Any broader execution requires separate authorization under the governing N200 ASAP7 program.
+
+24. Experiment Record Template
+
+Every SH-03 execution must create a separate experiment record.
+
+24.1 Identification
+
+Field| Value
+Research ID| SH-03
+Experiment ID| To be assigned
+Experiment version| To be assigned
+Execution date| To be recorded in UTC
+Repository commit| To be recorded
+PDK revision| To be recorded
+Upstream commit| To be recorded
+Submodule revisions| To be recorded
+Operator| To be recorded
+Reviewer| To be recorded
+
+24.2 Voltage Conditions
+
+Field| Value
+Voltage identifier| To be discovered
+Source voltage| To be extracted
+Normalized voltage| To be calculated
+Process condition| To be extracted
+Temperature condition| To be extracted
+Library family| To be identified
+Liberty source| To be identified
+Source SHA-256| To be calculated
+
+24.3 Comparison Configuration
+
+Field| Value
+Comparison class| To be assigned
+Reference voltage| To be identified
+Comparison voltage| To be identified
+Process equivalence| To be evaluated
+Temperature equivalence| To be evaluated
+Cell matching| To be evaluated
+Timing arc matching| To be evaluated
+Power-model compatibility| To be evaluated
+Analysis conditions| To be documented
+
+24.4 Results
+
+Metric| Result| Unit| Evidence
+Timing| Not yet measured| —| —
+Leakage power| Not yet measured| —| —
+Internal power| Not yet measured| —| —
+Dynamic power| Not yet measured| —| —
+Voltage sensitivity| Not yet calculated| —| —
+
+24.5 Final Status
+
+Dimension| Status
+Execution| NOT_STARTED
+Engineering validation| NOT_EVALUATED
+Reproducibility| NOT_TESTED
+Metric availability| NOT_EVALUATED
+Engineering approval| PENDING
+
+25. Final Acceptance and Closure
+
+SH-03 may be considered methodologically complete only when:
+
+1. The voltage-condition inventory has been generated.
+2. Applicable source models have been identified.
+3. Source provenance has been reviewed.
+4. Model compatibility has been evaluated.
+5. Applicable timing and power comparisons have been completed or explicitly classified as unavailable.
+6. Experimental evidence has been preserved.
+7. Reproducibility requirements have been reviewed.
+8. Limitations have been documented.
+9. Engineering validation has been recorded.
+10. An authorized reviewer has approved the closure record.
+
+Methodology-document approval and experimental closure are separate decisions.
+
+Approval of this document does not establish that the experiment has run.
+
+Completion of the experiment does not automatically establish a PASS.
+
+SH-03 closure must be recorded independently from SH-01, SH-02, SH-04, and SH-05.
+
+No N200 synthesis authorization is implied by SH-03 completion.
+
+26. References
+
+The following project documents govern or support SH-03:
+
+1. "research/asap7/README.md"
+2. "research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md"
+3. "research/asap7/shared/SH-02_PROCESS_CORNER_CHARACTERIZATION.md"
+4. "research/asap7/methodology/EXPERIMENT_PROTOCOL.md"
+5. "research/asap7/methodology/PPA_METRICS.md"
+6. "research/asap7/methodology/REPRODUCIBILITY.md"
+7. "N200-ASAP7/pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json"
+8. "N200-ASAP7/pdk/asap7/README.md"
+
+External technical sources:
+
+- ASAP7 upstream repository: "https://github.com/The-OpenROAD-Project/asap7"
+- ASAP project documentation: "https://asap.asu.edu/"
+- Liberty model interpretation must follow the applicable source format and tool documentation.
+
+The exact revisions and versions used in an experiment must be recorded in its evidence manifest.
+
+---
+
+END OF DOCUMENT
+
+SH-03 — Voltage Scaling
+Document Version: 1.0.0
+Status: PLANNED — EXPERIMENT NOT YET EXECUTED
+Architecture Priority: N200 AI-NATIVE
+ISA Baseline: N200 ISA v2.0.0
+Official Reference Frequency: 75 MHz
+ICS55 V2: PROTECTED — NO MODIFICATIONS AUTHORIZED
+Synthesis Authorization: NOT GRANTED
