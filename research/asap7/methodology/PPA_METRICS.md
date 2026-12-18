@@ -1,5 +1,5 @@
 PPA Metrics and Measurement Methodology
-
+    
 AINeuronX N200 AI-NATIVE — ASAP7 Research Program
 
 - Document: "research/asap7/methodology/PPA_METRICS.md"
