@@ -568,4 +568,654 @@ Coverage records must include:
 
 10.2 Coverage Classification
 
- 
+Use the following classifications:
+
+Classification| Meaning
+"COMPLETE"| All defined required fields and checks for the applicable record are satisfied.
+"PARTIAL"| Some required information is available, but one or more elements are missing.
+"INCOMPLETE"| Essential source information is missing or unusable.
+"UNSUPPORTED"| The selected tool or parser cannot process the required source construct.
+"NOT_VERIFIED"| Available evidence is insufficient to establish correctness.
+"NOT_APPLICABLE"| The field or analysis does not apply to the record.
+
+Coverage must be reported independently for each corner and library family.
+
+A corner with incomplete timing or power information must not be reported as fully characterized.
+
+10.3 Coverage Reporting
+
+The final coverage report must include:
+
+- Total discovered corner records.
+- Total verified corner records.
+- Total source Liberty files inspected.
+- Total successfully parsed files.
+- Total cells identified.
+- Total cells with timing information.
+- Total cells with power information.
+- Total records with incomplete PVT metadata.
+- Total incompatible comparisons.
+- Total excluded records.
+- Total unresolved validation issues.
+
+Counts must be generated from actual experiment outputs.
+
+No expected count may be reported as an observed result.
+
+11. Model Integrity and Structural Validation
+
+Every source model must undergo structural and integrity checks.
+
+11.1 File Integrity
+
+Verify:
+
+1. Source file existence.
+2. File readability.
+3. Source repository identity.
+4. Pinned upstream revision.
+5. Applicable submodule revision.
+6. Source-file SHA-256.
+7. Correspondence with the experiment manifest.
+8. Absence of unauthorized source modifications.
+
+11.2 Liberty Structural Validation
+
+Validate, as applicable:
+
+- Library declarations.
+- Operating-condition groups.
+- Process-related attributes.
+- Voltage declarations.
+- Temperature declarations.
+- Time units.
+- Power units.
+- Capacitance units.
+- Cell declarations.
+- Pin declarations.
+- Timing groups.
+- Timing-table templates.
+- Power groups.
+- Numerical values.
+- Referenced operating conditions.
+
+Malformed or unsupported constructs must be reported explicitly.
+
+11.3 Cross-Corner Consistency
+
+For comparable cells, verify:
+
+- Cell identity.
+- Functional declaration.
+- Pin identity.
+- Pin direction.
+- Timing-arc identity.
+- Timing-type compatibility.
+- Table-template compatibility.
+- Operating-condition traceability.
+- Model availability.
+
+Differences must be classified as:
+
+- Expected source variation.
+- Structural difference.
+- Missing information.
+- Unsupported model feature.
+- Incompatible comparison.
+- Unresolved discrepancy.
+
+A structural difference must not automatically be treated as a process-dependent electrical effect.
+
+11.4 Source Preservation
+
+All original source data must remain recoverable.
+
+Extraction scripts must not overwrite original models.
+
+Any normalized comparison dataset must preserve references to the original source files and exact source locations when available.
+
+12. Experimental Environment
+
+SH-02 must execute in an isolated environment within the N200 ASAP7 research program.
+
+The approved N200 ISA, functional architecture, RTL baseline, and ICS55 V2 implementation must remain untouched.
+
+12.1 Required Environment Information
+
+Record:
+
+- Operating system and version.
+- CPU architecture.
+- Python version, when applicable.
+- Liberty parser and exact version.
+- Static timing analysis tool and exact version, when applicable.
+- Supporting scripts and dependencies.
+- Git version.
+- Project repository commit.
+- PDK upstream commit.
+- Submodule revisions.
+- Source library checksums.
+- Experiment identifier.
+- Execution-attempt identifier.
+- Execution date and time in UTC.
+- Environment configuration.
+- Relevant tool configuration.
+
+12.2 Tool Requirements
+
+Selected tools must:
+
+- Support the Liberty constructs present in the source.
+- Preserve cell and pin identifiers.
+- Preserve operating-condition information.
+- Preserve timing-table structures.
+- Preserve power-model information when applicable.
+- Detect malformed input.
+- Identify unsupported constructs.
+- Produce machine-readable output.
+- Report failures explicitly.
+- Avoid silently discarding source information.
+
+Tool selection and version must be recorded before execution.
+
+Successful parsing or tool execution does not independently prove engineering correctness.
+
+12.3 Deterministic Execution
+
+Where applicable, scripts must:
+
+- Use explicit input paths.
+- Use controlled configurations.
+- Avoid implicit source discovery that cannot be reproduced.
+- Record relevant environment variables.
+- Preserve command-line arguments.
+- Use deterministic ordering for generated records.
+- Preserve execution logs.
+- Report nonzero exit codes.
+- Record incomplete and failed attempts.
+
+Random seeds must be recorded when any selected tool or procedure uses stochastic behavior.
+
+13. Experimental Procedure
+
+The SH-02 execution must follow the sequence below.
+
+Phase 1 — Source Verification
+
+1. Read the approved PDK provenance manifest.
+2. Verify the upstream repository identity.
+3. Verify the pinned upstream commit.
+4. Verify the applicable submodule revisions.
+5. Confirm that the source inventory is available.
+6. Confirm that the relevant source files have SHA-256 records.
+7. Record any unresolved provenance or licensing limitations.
+
+No source file may be treated as verified solely because it exists in the expected directory.
+
+Phase 2 — Process-Corner Discovery
+
+1. Identify applicable standard-cell library directories.
+2. Discover candidate Liberty files.
+3. Inspect source-declared library identifiers.
+4. Extract operating-condition declarations.
+5. Identify process-related metadata.
+6. Identify voltage and temperature metadata.
+7. Classify each discovered corner.
+8. Preserve ambiguous or missing declarations.
+9. Generate the process-corner inventory.
+
+Phase 3 — Model Validation
+
+1. Validate file integrity.
+2. Parse applicable Liberty files.
+3. Validate library declarations.
+4. Validate operating-condition references.
+5. Validate cell and pin declarations.
+6. Validate timing groups.
+7. Validate available power groups.
+8. Identify unsupported constructs.
+9. Generate validation reports.
+
+Phase 4 — Comparison Preparation
+
+1. Identify comparable library families and cells.
+2. Match equivalent process-only conditions where possible.
+3. Verify voltage equivalence.
+4. Verify temperature equivalence.
+5. Verify cell identity and drive strength.
+6. Verify timing-table compatibility.
+7. Define comparison references.
+8. Exclude incompatible comparisons from process-only conclusions.
+9. Record comparison eligibility.
+
+Phase 5 — Characterization
+
+1. Extract source-declared timing information.
+2. Extract available leakage information.
+3. Extract available internal-power information.
+4. Evaluate comparable model differences.
+5. Preserve original numerical values.
+6. Calculate documented differences.
+7. Record unavailable metrics.
+8. Identify discrepancies and anomalies.
+9. Generate machine-readable results.
+
+Phase 6 — Independent Review
+
+1. Verify source traceability.
+2. Review process-corner classification.
+3. Review PVT condition matching.
+4. Inspect comparison eligibility.
+5. Review original timing and power data.
+6. Verify calculated differences.
+7. Inspect missing and unsupported information.
+8. Confirm evidence completeness.
+9. Document the engineering disposition.
+
+Phase 7 — Final Reporting
+
+Generate:
+
+- Process-corner inventory.
+- Source provenance report.
+- Operating-condition inventory.
+- Model validation report.
+- Corner coverage report.
+- Timing comparison dataset.
+- Power comparison dataset, when available.
+- Incompatibility and exclusion report.
+- Execution logs.
+- Reproducibility manifest.
+- Final engineering review record.
+
+Every output must identify its experiment and execution attempt.
+
+14. Required Metrics and Comparison Rules
+
+All quantitative results must preserve their original units and operating conditions.
+
+14.1 Process Metadata
+
+Record:
+
+- Original process identifier.
+- Normalized process classification, if justified.
+- Source operating-condition group.
+- Source Liberty file.
+- Library family.
+- Voltage.
+- Temperature.
+- Provenance status.
+
+14.2 Timing Metrics
+
+When available, record:
+
+- Cell rise delay.
+- Cell fall delay.
+- Rise transition.
+- Fall transition.
+- Setup time.
+- Hold time.
+- Recovery time.
+- Removal time.
+- Minimum pulse width.
+- Static timing path delay, when a valid analysis is performed.
+- Setup slack, when applicable.
+- Hold slack, when applicable.
+
+Every metric must identify its measurement or extraction stage and conditions.
+
+14.3 Power Metrics
+
+When available, record:
+
+- Cell leakage power.
+- Internal power.
+- Rise internal power.
+- Fall internal power.
+- Associated input-transition conditions.
+- Associated output-load conditions.
+- Source-declared operating conditions.
+
+Do not infer total circuit power from individual-cell power models.
+
+14.4 Comparison Rules
+
+A comparison must identify:
+
+- Reference corner.
+- Compared corner.
+- Library family.
+- Cell identity.
+- Drive strength.
+- Voltage condition.
+- Temperature condition.
+- Timing or power metric.
+- Original values.
+- Units.
+- Difference calculation.
+- Eligibility status.
+
+Comparisons with incompatible conditions must be excluded from isolated process-effect conclusions.
+
+14.5 Frequency Interpretation
+
+The official N200 reference frequency remains:
+
+"75 MHz"
+
+The experimental frequency targets remain:
+
+- 100 MHz.
+- 150 MHz.
+- 200 MHz.
+- 250 MHz.
+- 300 MHz.
+
+These targets are evaluation points, not measured results or guaranteed operating frequencies.
+
+SH-02 does not authorize a change to the official N200 reference frequency.
+
+A process-corner timing comparison does not establish N200 operating-frequency capability.
+
+Frequency conclusions require the applicable architecture-specific timing analysis and engineering approval.
+
+15. Evidence and Reproducibility
+
+Every SH-02 execution must follow:
+
+"research/asap7/methodology/REPRODUCIBILITY.md"
+
+The evidence must be sufficient to reconstruct the source conditions, analysis environment, and comparison procedure.
+
+15.1 Required Evidence
+
+Preserve:
+
+- Experiment manifest.
+- Execution-attempt identifier.
+- Repository commit.
+- PDK upstream commit.
+- Submodule revisions.
+- Source-file inventory.
+- Source SHA-256 values.
+- Tool versions.
+- Parser versions.
+- Configuration files.
+- Analysis scripts.
+- Exact execution commands.
+- Original Liberty source references.
+- Process-corner inventory.
+- Operating-condition records.
+- Generated comparison datasets.
+- Original tool reports.
+- Standard output and error logs.
+- Exit codes.
+- Validation reports.
+- Engineering review.
+- Known limitations.
+
+15.2 Evidence Integrity
+
+Original evidence must not be overwritten.
+
+Corrections must generate a new traceable execution attempt or documented revision.
+
+The evidence manifest must identify every generated artifact and its SHA-256.
+
+15.3 Independent Reproduction
+
+An independent reproduction must use the documented inputs and environment or explicitly record justified differences.
+
+The reproduction must verify:
+
+- Source identity.
+- Process-corner inventory.
+- Operating-condition interpretation.
+- Model validation.
+- Comparison eligibility.
+- Numerical consistency.
+- Evidence integrity.
+
+A successful original execution does not independently establish reproducibility.
+
+A reproducibility classification must be supported by actual evidence.
+
+16. Acceptance Criteria
+
+SH-02 may receive an engineering PASS only when all applicable requirements have been satisfied and reviewed.
+
+16.1 Mandatory Acceptance Requirements
+
+- [ ] Authoritative upstream repository confirmed.
+- [ ] Complete upstream commit SHA recorded.
+- [ ] Applicable submodule revisions verified.
+- [ ] Relevant source files identified.
+- [ ] Source SHA-256 values recorded.
+- [ ] Process-corner discovery completed.
+- [ ] Original process identifiers preserved.
+- [ ] Operating-condition metadata extracted.
+- [ ] Voltage and temperature conditions distinguished.
+- [ ] Ambiguous or missing metadata explicitly recorded.
+- [ ] Applicable Liberty models structurally validated.
+- [ ] Cell and timing-model identities preserved.
+- [ ] Comparison eligibility established.
+- [ ] Incompatible comparisons excluded from isolated process conclusions.
+- [ ] Available timing differences documented.
+- [ ] Available power differences documented.
+- [ ] Missing metrics explicitly identified.
+- [ ] Coverage report generated.
+- [ ] Original evidence preserved.
+- [ ] Reproducibility requirements reviewed.
+- [ ] Engineering review completed.
+- [ ] Limitations documented.
+- [ ] Final disposition approved.
+
+16.2 Acceptance Restrictions
+
+The acceptance criteria must be evaluated against the actual scope and available source models.
+
+An unavailable metric must not be treated as a measured zero.
+
+A missing process corner must not be fabricated to complete an expected matrix.
+
+A comparison that cannot isolate process variation must not be accepted as a process-only result.
+
+A successful parser execution alone does not establish an engineering PASS.
+
+16.3 Engineering Disposition
+
+The final disposition must distinguish:
+
+- Execution Status.
+- Engineering Validation Result.
+- Reproducibility Classification.
+- Individual Metric Availability.
+
+These dimensions must remain independent.
+
+Permitted execution statuses must follow the approved experiment protocol.
+
+A completed execution does not automatically establish a PASS.
+
+A PASS does not automatically establish independent reproducibility.
+
+17. Failure and Exception Handling
+
+The following conditions must be documented:
+
+- Missing Liberty files.
+- Missing operating-condition declarations.
+- Unrecognized process identifiers.
+- Inconsistent voltage declarations.
+- Inconsistent temperature declarations.
+- Unsupported Liberty constructs.
+- Malformed timing tables.
+- Missing timing arcs.
+- Missing power groups.
+- Incompatible cell identities.
+- Incompatible drive strengths.
+- Incompatible library families.
+- Incomplete model coverage.
+- Invalid comparison conditions.
+- Tool execution failures.
+- Unexpected numerical values.
+- Evidence-integrity failures.
+
+Each issue must include:
+
+1. Issue identifier.
+2. Affected source or experiment record.
+3. Description.
+4. Impact.
+5. Detection method.
+6. Supporting evidence.
+7. Resolution status.
+8. Engineering disposition.
+
+Failures must not be silently omitted from final reports.
+
+18. Limitations
+
+ASAP7 is a predictive research PDK.
+
+SH-02 results must be interpreted as model-based research evidence.
+
+The experiment does not establish:
+
+- Fabricated N200 silicon performance.
+- Actual foundry process distributions.
+- Manufacturing yield.
+- Commercial process qualification.
+- Production reliability.
+- Foundry signoff.
+- Guaranteed operating frequency.
+- Guaranteed power consumption.
+- Guaranteed timing closure.
+- Physical silicon measurements.
+
+A process-corner model represents the assumptions and characterization encoded in its source data.
+
+It must not be treated as a direct measurement of an actual manufactured process population.
+
+Any conclusions must identify these limitations.
+
+19. Architecture and Project Protection
+
+SH-02 belongs to the AINeuronX N200 AI-NATIVE ASAP7 research program.
+
+The following baselines remain protected:
+
+- N200 ISA v2.0.0.
+- Approved N200 functional architecture.
+- Approved N200 RTL baseline.
+- Official N200 reference frequency of 75 MHz.
+- Existing ICS55 V2 implementation.
+
+SH-02 must not modify:
+
+- Approved N200 ISA definitions.
+- Approved architectural behavior.
+- Existing ICS55 V2 RTL.
+- ICS55 V2 configurations.
+- ICS55 V2 workflows.
+- Files outside the authorized ASAP7 research scope.
+
+All SH-02 scripts, outputs, and evidence must remain within the approved research project structure.
+
+The current N200 execution sequence remains governed by:
+
+"research/asap7/methodology/EXPERIMENT_PROTOCOL.md"
+
+SH-02 completion does not authorize N200 synthesis or physical implementation.
+
+No N300 experiment is authorized by this document.
+
+Future N300 use of the methodology requires independent configurations, execution records, evidence, and engineering approval.
+
+20. Final Deliverables
+
+The SH-02 research record must contain:
+
+1. Process-corner source inventory.
+2. Process-corner identity and classification dataset.
+3. Operating-condition metadata dataset.
+4. Source provenance and integrity report.
+5. Liberty structural validation report.
+6. Model coverage report.
+7. Timing comparison dataset.
+8. Power comparison dataset, when available.
+9. Incompatible comparison report.
+10. Missing and unsupported data report.
+11. Reproducibility manifest.
+12. Original execution logs.
+13. Engineering review record.
+14. Final experiment disposition.
+
+All deliverables must be traceable to SH-02 and its specific execution attempt.
+
+No deliverable may imply that the experiment was executed merely because its methodology has been documented.
+
+21. Experiment Record Template
+
+Every execution must preserve a record containing at least:
+
+Field| Required information
+Research ID| SH-02
+Experiment ID| Unique identifier
+Attempt ID| Unique execution attempt
+Document version| 1.0.0 or applicable revision
+Repository commit| Complete SHA
+PDK upstream commit| Complete SHA
+Submodule revisions| Complete SHAs
+Library family| Exact source identifier
+Process corner| Original source identifier
+Process classification| Source-supported classification
+Voltage| Source-declared value and unit
+Temperature| Source-declared value and unit
+Liberty files| Exact paths
+Source SHA-256| Exact hashes
+Parser| Name and version
+Analysis tools| Names and versions
+Configuration| Exact configuration references
+Execution date| UTC timestamp
+Execution status| Approved protocol classification
+Engineering validation| Approved protocol classification
+Reproducibility| Approved protocol classification
+Metric availability| Per-metric status
+Evidence directory| Exact repository path
+Engineering reviewer| Identified reviewer
+Final disposition| Documented decision
+
+The record must distinguish planned values, source-declared values, extracted values, calculated values, and unavailable values.
+
+22. Completion and Approval
+
+SH-02 is complete only when:
+
+1. Its actual execution records are available.
+2. Source provenance has been verified.
+3. Applicable process-corner models have been identified.
+4. PVT conditions have been evaluated.
+5. Applicable model validation has been completed.
+6. Comparison eligibility has been reviewed.
+7. Available timing and power results have been documented.
+8. Missing and incompatible data have been disclosed.
+9. Reproducibility evidence has been reviewed.
+10. Acceptance criteria have been evaluated.
+11. An engineering disposition has been recorded.
+12. Explicit engineering approval has been obtained.
+
+A methodology document alone does not satisfy these conditions.
+
+SH-02 approval does not automatically authorize synthesis, placement, routing, physical verification, or any change to the approved N200 architecture.
+
+---
+
+Document Version: 1.0.0
+Status: PLANNED — EXPERIMENT NOT YET EXECUTED
+Research ID: SH-02
+Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program
+
+END OF DOCUMENT
