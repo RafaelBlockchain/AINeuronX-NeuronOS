@@ -1,9 +1,11 @@
+
 # SH-01 — Standard Cell Characterization
 
 Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program  
 Research ID: SH-01  
 Document: `research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md`  
-Document Version: 1.1.0  
+Document Version: 1.2.0  
+Previous Version: 1.1.0  
 Status: PLANNED — EXPERIMENT NOT YET EXECUTED  
 Technology: ASAP7 Predictive 7nm FinFET  
 PDK Target: ASAP7 v1.7  
@@ -22,11 +24,28 @@ The characterization covers source-declared functional, physical, electrical, ti
 
 The resulting records will provide a verified cell-level reference for subsequent N200 ASAP7 research activities.
 
-SH-01 is a shared research line. Its methodology may be reused by future architecture projects. Each architecture must independently validate its own implementation, configurations, and experimental results.
+SH-01 is a shared research line. Its methodology may be reused by future architecture projects. Each architecture must independently validate its own implementation, configurations, source applicability, and experimental results.
 
 No cell characteristic may be reported as verified without supporting source data and reproducible evidence.
 
 The existence of this specification does not establish that the experiment has been executed or that any library or cell has been successfully characterized.
+
+### 1.1 Version 1.2.0 Change Objectives
+
+This revision strengthens the methodology in the following areas:
+
+1. Explicit classification of source-declared, model-extracted, calculated, estimated, measured, unavailable, and not-applicable data.
+2. More complete Liberty metadata and unit discovery.
+3. Explicit treatment of nominal and default operating conditions.
+4. Reproducible extraction of multidimensional timing and power tables.
+5. Strict interpolation boundaries and prohibition of extrapolation.
+6. Formal separation of Liberty area and LEF geometric area.
+7. Parser capability and semantic-validation requirements.
+8. Explicit precision, rounding, and unit-conversion rules.
+9. Stronger source-to-output provenance.
+10. Consistent data-reuse requirements for SH-02 through SH-12.
+
+This revision does not authorize physical implementation, RTL modification, architecture modification, or execution of downstream experiments.
 
 ## 2. Research Objective
 
@@ -40,10 +59,13 @@ SH-01 must establish:
 6. Extraction of timing arcs and timing lookup tables.
 7. Extraction of sequential-cell declarations and constraints.
 8. Extraction of leakage and internal-power model information when available.
-9. Identification of operating conditions declared by the source models.
+9. Identification of operating conditions declared by source models.
 10. Structural and numerical validation of extracted Liberty information.
-11. A reproducible, machine-readable cell-characterization dataset.
+11. Reproducible, machine-readable cell-characterization datasets.
 12. Explicit documentation of missing, incomplete, unsupported, or unavailable information.
+13. Explicit classification of the origin and epistemic status of every reported value.
+14. Reproducible interpretation of table-based model information.
+15. Traceability from each output value to its original source declaration.
 
 The final deliverable must provide cell-level records that can be traced to exact source files and revisions.
 
@@ -276,6 +298,42 @@ Additional analysis or simulation tools may be introduced only when their versio
 
 A parser's successful completion does not independently prove engineering correctness of the extracted data.
 
+### 6.3 Parser Capability Validation
+
+Before processing the complete source inventory, the selected parser must be evaluated against the Liberty constructs actually present in the acquired files.
+
+The capability evaluation must include, where present:
+
+- Library-level attributes.
+- Operating-condition declarations.
+- Cell declarations.
+- Pin declarations.
+- Bus and bundle declarations.
+- Sequential groups.
+- Timing groups.
+- Timing-table templates.
+- One-dimensional lookup tables.
+- Multidimensional lookup tables.
+- Internal-power groups.
+- Leakage-power declarations.
+- Conditional expressions.
+- Unsupported or vendor-specific constructs.
+
+For every construct, record:
+
+| Field | Required information |
+|---|---|
+| Construct | Exact Liberty construct or group |
+| Source occurrence | File and location |
+| Parser support | SUPPORTED / PARTIAL / UNSUPPORTED |
+| Extraction result | Preserved / partially preserved / unavailable |
+| Validation | PASS / FAIL / BLOCKED |
+| Limitation | Explicit technical description |
+
+A parser that ignores a construct without reporting it must not be accepted for the affected extraction scope.
+
+Successful syntax parsing must not be interpreted as semantic validation.
+
 ## 7. Standard-Cell Classification
 
 Every discovered standard cell must be assigned a functional category when its declared function and available source information permit classification.
@@ -441,23 +499,34 @@ For each Liberty file, extract available information:
 - Source filename.
 - Source SHA-256.
 - Library units.
-- Time unit.
-- Voltage unit.
-- Current unit, when defined.
-- Power unit.
-- Capacitance unit.
-- Resistance unit, when defined.
-- Nominal process information, when present.
-- Nominal voltage, when present.
-- Nominal temperature, when present.
-- Operating-condition definitions.
+- `time_unit`.
+- `voltage_unit`.
+- `current_unit`, when defined.
+- `power_unit`.
+- `leakage_power_unit`, when defined.
+- `capacitive_load_unit`.
+- `pulling_resistance_unit`, when defined.
+- `resistance_unit`, when defined.
+- `nom_process`, when present.
+- `nom_voltage`, when present.
+- `nom_temperature`, when present.
+- `operating_conditions` declarations.
+- Default operating-condition references.
 - Wire-load information, when present.
 - Default input constraints, when present.
 - Default output constraints, when present.
+- Default maximum transition, when present.
+- Default maximum capacitance, when present.
+- Default fanout constraints, when present.
 
 Missing metadata must be reported explicitly.
 
+A missing unit must not be replaced by an assumed unit.
+
+A unit inherited from a valid Liberty scope must be recorded together with the scope from which it was inherited.
+
 Library metadata is retained for cell-model provenance. SH-01 does not use this information to perform broader library qualification.
+
 
 ### 9.2 Cell-Level Data
 
@@ -466,14 +535,13 @@ For every discovered cell, extract available information:
 1. Exact original cell name.
 2. Declared cell area.
 3. Pin declarations.
-4. Pin directions.
-5. Pin functions.
-6. Sequential functions, when applicable.
-7. Timing groups.
-8. Timing tables.
-9. Power groups.
-10. Leakage information.
-11. Unsupported or incomplete model sections.
+4. Pin information.
+5. Functional expressions.
+6. Timing groups.
+7. Timing tables.
+8. Power groups.
+9. Leakage information.
+10. Unsupported or incomplete model sections.
 
 The extraction must preserve the original source references for every record.
 
@@ -520,6 +588,40 @@ For sequential cells, identify available declarations:
 A sequential cell must not be classified as fully characterized when essential sequential behavior or timing constraints are missing.
 
 A sequential declaration must not be inferred solely from the cell name.
+
+### 9.5 Operating-Condition Extraction
+
+For each Liberty source, preserve all available operating-condition declarations.
+
+At minimum, the extraction must inspect:
+
+- `nom_process`.
+- `nom_voltage`.
+- `nom_temperature`.
+- Named `operating_conditions` groups.
+- Library-level default operating-condition references.
+- Cell-level or group-level references when supported by the source.
+- Related timing and power model associations.
+
+For every condition, record:
+
+| Field | Description |
+|---|---|
+| Original condition name | Exact source identifier |
+| Source file | Liberty filename |
+| Source location | Group or attribute location |
+| Process value | Original declared value |
+| Voltage value | Original declared value and unit |
+| Temperature value | Original declared value and unit |
+| Default status | YES / NO / UNKNOWN |
+| Associated model | Timing / power / other |
+| Extraction status | Explicit classification |
+
+The methodology must not infer a default condition solely because a condition appears first in a file.
+
+If a default reference is absent or ambiguous, record `UNKNOWN`.
+
+A source-declared condition must not be assumed to apply to every cell or every model unless the Liberty hierarchy and references establish that association.
 
 ## 10. Cell-Level Consistency Validation
 
@@ -620,6 +722,30 @@ The overall consistency report must preserve individual check results.
 
 A successful parser execution must not automatically imply that all consistency checks passed.
 
+### 10.6 Metric Origin Classification
+
+Every reported metric must carry an explicit origin classification.
+
+| Classification | Definition |
+|---|---|
+| `SOURCE_DECLARED` | Value explicitly declared in the original source model. |
+| `MODEL_EXTRACTED` | Value extracted from a source model or table without changing its declared meaning. |
+| `CALCULATED` | Value produced by a documented calculation using identified inputs. |
+| `ESTIMATED` | Approximation produced using a documented estimation method. |
+| `MEASURED` | Value obtained from a documented physical measurement process. |
+| `NOT_AVAILABLE` | Required value is absent or unavailable in the source evidence. |
+| `NOT_APPLICABLE` | Metric does not apply to the examined cell or model. |
+| `NOT_EVALUATED` | Metric has not yet been examined. |
+
+`SOURCE_DECLARED` and `MODEL_EXTRACTED` do not mean physically measured.
+
+A Liberty value must never be classified as `MEASURED` solely because it was extracted successfully.
+
+An estimated value must never replace a source-declared value.
+
+If a value is calculated from source-declared data, retain the original inputs and calculation method.
+
+
 ## 11. Drive-Strength Characterization
 
 Drive-strength variants must be identified separately when they exist in the source libraries.
@@ -677,11 +803,248 @@ Temperature evaluation belongs to SH-04.
 
 SH-01 identifies and records available conditions but does not replace those independent experiments.
 
-## 13. Data Integrity and Machine-Readable Output
+### 12.1 Operating-Condition Comparability
+
+Two model records must not be treated as equivalent merely because their filenames or corner labels appear similar.
+
+Comparability must be evaluated using the actual source-declared attributes and their associations.
+
+At minimum, preserve:
+
+- Process value and source identifier.
+- Voltage value and unit.
+- Temperature value and unit.
+- Library and cell identity.
+- Timing or power model identity.
+- Relevant model group and source location.
+
+If one or more required conditions are absent, ambiguous, or inconsistent, the affected comparison must be classified as `BLOCKED` or `NOT_APPLICABLE`.
+
+SH-01 may identify condition metadata but must not claim process, voltage, or temperature characterization results belonging to SH-02, SH-03, or SH-04.
+
+## 13. Timing and Power Table Interpretation
+
+This section establishes common extraction rules for multidimensional Liberty tables.
+
+These rules apply to timing and power tables extracted by SH-01.
+
+### 13.1 Original Table Preservation
+
+For every applicable table, preserve:
+
+- Original table group name.
+- Original template reference.
+- Original index declarations.
+- Index variable names.
+- Index values.
+- Index units or their documented source context.
+- Number of dimensions.
+- Number of values in each dimension.
+- Original table values.
+- Table value units.
+- Source file and SHA-256.
+- Source location.
+- Parser and extraction version.
+
+The original table must remain recoverable from the immutable Liberty source.
+
+A flattened or transformed representation must not replace the original table.
+
+### 13.2 Table-Dimension Validation
+
+The extraction must verify that:
+
+1. The number of dimensions agrees with the declared template.
+2. Every required index is present.
+3. Every index contains valid numerical values.
+4. Table data dimensions match the declared index dimensions.
+5. Table values are valid numerical values.
+6. Units are identified or explicitly marked unavailable.
+7. The source association is preserved.
+
+A dimension mismatch must be recorded as a validation failure.
+
+A missing index must not be silently generated.
+
+A malformed table must not be repaired without preserving the original source and documenting the transformation.
+
+### 13.3 Direct Table Lookup
+
+When a requested input transition or output load exactly matches a source table index, the corresponding source value may be returned directly.
+
+The result must retain:
+
+- Exact selected index values.
+- Original source table value.
+- Source table reference.
+- Units.
+- Origin classification `MODEL_EXTRACTED`.
+
+### 13.4 Interpolation
+
+Interpolation may be used only when all of the following conditions are satisfied:
+
+1. The source table is structurally valid.
+2. The requested point lies within the available index range in every relevant dimension.
+3. The interpolation method is explicitly identified.
+4. The source index values and units are preserved.
+5. The selected neighboring points are recorded.
+6. The calculated value is marked `CALCULATED`.
+7. The calculation is deterministic and reproducible.
+
+For a one-dimensional table, linear interpolation may be used when the required conditions are satisfied.
+
+For multidimensional tables, interpolation must use a documented method that respects all relevant dimensions.
+
+The method must not silently collapse a multidimensional table into a one-dimensional approximation.
+
+### 13.5 No Extrapolation
+
+Extrapolation beyond the source table's declared index range is prohibited.
+
+If a requested input transition, output load, or other index lies outside the available range:
+
+- Do not generate an extrapolated value.
+- Do not clamp the request to the nearest index and present it as an exact result.
+- Record the requested point.
+- Record the available range.
+- Classify the requested result as `NOT_AVAILABLE` or `BLOCKED`, as appropriate.
+
+No unsupported timing or power value may be invented to complete a comparison.
+
+### 13.6 Precision and Rounding
+
+The extraction must preserve the original numerical precision.
+
+Any calculated result must record:
+
+- Calculation method.
+- Input values.
+- Input precision.
+- Output precision.
+- Rounding policy.
+- Tool or script version.
+
+Rounding must not be applied before calculations unless the method explicitly requires it.
+
+Displayed rounded values must not replace the original extracted or calculated values in machine-readable evidence.
+
+### 13.7 Timing-Table Comparability
+
+Timing-table comparisons require compatible:
+
+- Cell identity and functional behavior.
+- Timing arc.
+- Timing sense and type.
+- Related pins.
+- Operating conditions.
+- Table variables.
+- Index units.
+- Input transition range.
+- Output load range.
+- Table value units.
+
+A comparison that lacks any required compatibility condition must not be reported as a direct numerical comparison.
+
+The reason for non-comparability must be recorded.
+
+### 13.8 Power-Table Comparability
+
+Power-table comparisons require independent compatibility checks for:
+
+- Power group identity.
+- Related pin.
+- Timing or power condition.
+- Input transition.
+- Output load.
+- Operating conditions.
+- Table variables and dimensions.
+- Power units.
+
+Timing compatibility does not imply power compatibility.
+
+Power compatibility does not imply timing compatibility.
+
+Each metric must receive its own comparability result.
+
+## 14. Power Interpretation and Double-Counting Prevention
+
+Power data must be interpreted according to its source model and documented assumptions.
+
+### 14.1 Leakage Power
+
+Leakage values must remain associated with:
+
+- Source cell.
+- Source library.
+- Source condition.
+- Declared units.
+- Relevant state or condition information.
+- Extraction origin.
+
+A cell-level leakage value must not be interpreted as full-circuit leakage.
+
+### 14.2 Internal Power
+
+Internal-power tables and groups must retain their original associations and conditions.
+
+Internal power must not automatically be added to an independently calculated switching-power estimate without checking for overlapping model contributions.
+
+The report must identify which components are included in each power value.
+
+### 14.3 Switching-Power Convention
+
+When an independent switching-power estimate is produced, the methodology must define the activity convention explicitly.
+
+The commonly used relation is:
+
+`P_switching = alpha * C_eff * V^2 * f`
+
+For this document:
+
+- `alpha` represents the expected number of charging events per clock cycle under the declared activity convention.
+- `C_eff` represents the effective switched capacitance associated with the evaluated network.
+- `V` represents the applicable voltage.
+- `f` represents the applicable event or clock frequency under the selected convention.
+
+If an activity factor is instead defined as the probability of a logic transition per cycle, the relationship between that probability and charging events must be stated.
+
+The factor `1/2` must not be inserted or omitted without documenting the chosen activity and energy convention.
+
+### 14.4 Effective Capacitance
+
+The following quantities must not be treated as interchangeable:
+
+- Input pin capacitance.
+- Output load capacitance.
+- Net capacitance.
+- Effective switched capacitance.
+- Total network capacitance.
+
+A pin capacitance value alone does not establish the effective switched capacitance of a circuit.
+
+Any calculated effective capacitance must identify its source and calculation method.
+
+### 14.5 No Double Counting
+
+The experiment must not automatically sum:
+
+- Liberty internal power.
+- Independently calculated switching power.
+- Cell leakage power.
+- Other estimated power components.
+
+Before combining components, document whether the model definitions overlap.
+
+If overlap cannot be ruled out, retain separate values and classify the combined result as `BLOCKED`.
+
+SH-01 does not establish complete circuit or chip power consumption.
+
+## 15. Data Integrity and Machine-Readable Output
 
 The experiment must generate structured outputs suitable for automated analysis.
 
-### 13.1 Required Outputs
+### 15.1 Required Outputs
 
 The execution must generate the following logical deliverables:
 
@@ -697,16 +1060,19 @@ The execution must generate the following logical deliverables:
 10. Parser validation report.
 11. Cell consistency report.
 12. SHA-256 source manifest.
+13. Operating-condition inventory.
+14. Table-interpretation records.
+15. Metric-origin classification records.
+16. Extraction and calculation methodology records.
 
-### 13.2 Recommended Formats
+### 15.2 Recommended Formats
 
 - JSON for machine-readable characterization records.
 - CSV for tabular cell inventories.
 - Markdown for human-readable reports.
 - Original Liberty and LEF files retained as immutable source evidence.
 
-
-### 13.3 Proposed Output Organization
+### 15.3 Proposed Output Organization
 
 The following paths define the intended logical organization:
 
@@ -731,7 +1097,7 @@ Original upstream PDK files must remain in their controlled acquisition location
 
 SH-01 must reference those files using their exact source paths and integrity identifiers.
 
-### 13.4 Recommended Machine-Readable Files
+### 15.4 Recommended Machine-Readable Files
 
 The following filenames define expected deliverables:
 
@@ -743,6 +1109,8 @@ research/asap7/shared/sh01/extracted/
 ├── timing_arcs.json
 ├── sequential_cells.json
 ├── power_characterization.json
+├── operating_conditions.json
+├── table_interpretation.json
 └── extraction_summary.json
 ```
 
@@ -757,13 +1125,14 @@ Every JSON document must include:
 - Source file hashes.
 - Extraction status.
 - Validation status.
+- Metric-origin classification.
 - Explicit missing-data representation.
 
 The extraction output must be deterministic for identical source files, configuration, and tool versions.
 
 Timestamps may differ between independent runs and must be excluded from deterministic content comparisons.
 
-### 13.5 Provenance Requirements
+### 15.5 Provenance Requirements
 
 Every generated record must identify:
 
@@ -773,14 +1142,17 @@ Every generated record must identify:
 - Library identifier.
 - Source file.
 - Source SHA-256.
+- Source location when available.
 - Extraction tool and version.
 - Extraction timestamp.
 - Output file.
 - Output SHA-256.
+- Metric-origin classification.
+- Unit and conversion history, where applicable.
 
 Derived data must remain traceable to the original source.
 
-## 14. Execution Procedure
+## 16. Execution Procedure
 
 SH-01 must follow the sequential stages below.
 
@@ -827,7 +1199,7 @@ Objective: Extract source-declared cell-model information.
 Required activities:
 
 - Parse each applicable Liberty file.
-- Extract library metadata.
+- Extract library metadata and units.
 - Extract cell identities.
 - Extract pin information.
 - Extract functional expressions.
@@ -837,6 +1209,8 @@ Required activities:
 - Extract power models.
 - Preserve units and operating conditions.
 - Record unsupported or incomplete constructs.
+- Record parser capability limitations.
+- Preserve source locations and references.
 
 Parsing failures must be retained in the execution logs.
 
@@ -868,11 +1242,33 @@ Required activities:
 - Validate timing-table dimensions.
 - Validate sequential declarations.
 - Validate individual Liberty and LEF cell identity when both representations are available.
+- Validate source units and unit inheritance.
+- Validate operating-condition associations.
 - Generate a cell-level consistency report.
 
 Every check must receive an explicit validation classification.
 
-### Stage 5 — Characterization Data Generation
+### Stage 5 — Table and Metric Interpretation
+
+Objective: Establish reproducible interpretation of timing and power model tables.
+
+Required activities:
+
+- Preserve original table indices and values.
+- Validate table dimensions.
+- Identify table units.
+- Record the source operating conditions.
+- Apply direct lookup only for exact matching indices.
+- Apply interpolation only within declared index ranges.
+- Prohibit extrapolation.
+- Preserve the calculation method and precision.
+- Assign origin classifications to derived values.
+- Evaluate timing and power comparability independently.
+- Prevent unsupported power-component aggregation.
+
+Every derived value must be reproducible from recorded source inputs.
+
+### Stage 6 — Characterization Data Generation
 
 Objective: Generate deterministic, machine-readable characterization records from verified source inputs.
 
@@ -883,6 +1279,8 @@ Required activities:
 - Generate timing-arc records.
 - Generate sequential-cell records.
 - Generate power and leakage records.
+- Generate operating-condition records.
+- Generate table-interpretation records.
 - Generate the missing-data report.
 - Generate the extraction summary.
 - Preserve source provenance for every record.
@@ -892,11 +1290,11 @@ Cells with incomplete or unsupported declarations must remain identifiable.
 
 Missing attributes must be represented explicitly as unavailable, not assigned invented values.
 
-### Stage 6 — Automated Validation and Regression
+### Stage 7 — Automated Validation and Regression
 
 Objective: Ensure that extraction and validation remain stable across repeated executions.
 
-#### 6.1 Automated Checks
+#### 7.1 Automated Checks
 
 The SH-01 validation suite must verify:
 
@@ -909,11 +1307,15 @@ The SH-01 validation suite must verify:
 7. Timing arcs retain their source references.
 8. Lookup-table dimensions are valid.
 9. Sequential declarations are preserved.
-10. Missing or unsupported attributes are reported.
-11. Output JSON files are valid and schema-compliant.
-12. Every generated record has source provenance.
+10. Units and operating-condition metadata are preserved.
+11. Missing or unsupported attributes are reported.
+12. Output JSON files are valid and schema-compliant.
+13. Every generated record has source provenance.
+14. Metric-origin classifications are valid.
+15. No prohibited extrapolation has occurred.
+16. Calculated values can be reproduced from recorded inputs.
 
-#### 6.2 Regression Testing
+#### 7.2 Regression Testing
 
 The regression suite must include:
 
@@ -924,15 +1326,19 @@ The regression suite must include:
 - Input containing combinational cells.
 - Input containing sequential cells.
 - Input containing timing lookup tables.
+- Input containing multidimensional tables.
 - Input with missing optional attributes.
 - Input with malformed numerical values.
 - Input with inconsistent references.
+- Input with ambiguous operating-condition declarations.
+- Input with missing unit declarations.
+- Input with out-of-range interpolation requests.
 
 Test fixtures must be clearly separated from acquired PDK source files.
 
 Synthetic test data must not be presented as actual ASAP7 characterization results.
 
-#### 6.3 Determinism Testing
+#### 7.3 Determinism Testing
 
 Execute the extraction pipeline at least twice using identical inputs and configuration.
 
@@ -948,10 +1354,12 @@ The comparison must identify:
 - Changed table dimensions.
 - Changed numerical values.
 - Changed provenance information.
+- Changed metric-origin classifications.
+- Changed calculation results.
 
 Any unexplained difference must prevent a reproducibility PASS classification.
 
-#### 6.4 Failure Handling
+#### 7.4 Failure Handling
 
 The pipeline must:
 
@@ -962,11 +1370,11 @@ The pipeline must:
 - Preserve previous verified outputs until replacement outputs pass validation.
 - Distinguish execution failures from engineering validation failures.
 
-### Stage 7 — Reporting and Evidence Generation
+### Stage 8 — Reporting and Evidence Generation
 
 Objective: Produce an auditable report of the SH-01 execution and its results.
 
-#### 7.1 Required Reports
+#### 8.1 Required Reports
 
 The SH-01 execution must generate:
 
@@ -977,19 +1385,24 @@ research/asap7/shared/sh01/reports/
 ├── SH01_CELL_INVENTORY_REPORT.md
 ├── SH01_TIMING_ARC_REPORT.md
 ├── SH01_POWER_DATA_REPORT.md
+├── SH01_OPERATING_CONDITIONS_REPORT.md
+├── SH01_TABLE_INTERPRETATION_REPORT.md
 └── SH01_REPRODUCIBILITY_REPORT.md
 ```
 
 Each report must distinguish:
 
 - Verified source facts.
-- Extracted source-declared data.
+- Source-declared model data.
+- Model-extracted data.
 - Calculated values.
+- Estimated values.
+- Physical measurements, if separately authorized and available.
 - Unavailable information.
 - Unsupported model sections.
 - Engineering interpretations.
 
-#### 7.2 Evidence Requirements
+#### 8.2 Evidence Requirements
 
 The evidence package must include:
 
@@ -998,16 +1411,19 @@ The evidence package must include:
 - Source SHA-256 manifest.
 - Acquisition and extraction configuration.
 - Tool versions.
+- Parser capability report.
 - Execution logs.
 - Validation logs.
 - Regression results.
 - Determinism comparison.
 - Generated JSON files.
+- Table-interpretation records.
+- Calculation scripts and parameters.
 - Report checksums.
 
 Evidence must be sufficient for an independent engineer to reproduce the extraction process without relying on undocumented manual steps.
 
-#### 7.3 Result Integrity
+#### 8.3 Result Integrity
 
 The following statements must not be made without corresponding evidence:
 
@@ -1021,7 +1437,7 @@ The following statements must not be made without corresponding evidence:
 
 The absence of a source attribute must be reported as unavailable, not interpreted as zero.
 
-### Stage 8 — SH-01 Acceptance Criteria
+### Stage 9 — SH-01 Acceptance Criteria
 
 SH-01 may be considered technically complete only when all mandatory acceptance criteria have been evaluated.
 
@@ -1041,6 +1457,13 @@ SH-01 may be considered technically complete only when all mandatory acceptance 
 | SH01-AC-12 | Reports and evidence are generated and checksummed. |
 | SH01-AC-13 | An independent reproduction attempt is documented. |
 | SH01-AC-14 | All limitations and unresolved issues are documented. |
+| SH01-AC-15 | Metric-origin classifications are preserved. |
+| SH01-AC-16 | Liberty units and operating-condition metadata are validated. |
+| SH01-AC-17 | Timing and power table dimensions are validated. |
+| SH01-AC-18 | Interpolation is bounded to source table ranges. |
+| SH01-AC-19 | Extrapolation is prohibited and checked. |
+| SH01-AC-20 | Power interpretation and double-counting controls are documented. |
+| SH01-AC-21 | Parser support and unsupported constructs are explicitly reported. |
 
 A criterion must not be marked PASS without supporting evidence.
 
@@ -1058,11 +1481,11 @@ A criterion with a detected violation must remain FAIL until the violation is co
 
 The overall acceptance report must preserve the original result and any approved exception separately.
 
-### Stage 9 — SH-01 Classification and Closure
+### Stage 10 — SH-01 Classification and Closure
 
 SH-01 closure must use the four independent classification dimensions defined in the N200 ASAP7 methodology.
 
-#### 9.1 Execution Status
+#### 10.1 Execution Status
 
 Permitted values:
 
@@ -1071,7 +1494,7 @@ Permitted values:
 - `IN_PROGRESS`
 - `COMPLETED`
 
-#### 9.2 Engineering Validation Result
+#### 10.2 Engineering Validation Result
 
 Permitted values:
 
@@ -1081,7 +1504,7 @@ Permitted values:
 - `BLOCKED`
 - `NOT_APPLICABLE`
 
-#### 9.3 Reproducibility Classification
+#### 10.3 Reproducibility Classification
 
 Permitted values:
 
@@ -1090,16 +1513,19 @@ Permitted values:
 - `NOT_REPRODUCIBLE`
 - `NOT_TESTED`
 
-#### 9.4 Individual Metric Availability
+#### 10.4 Individual Metric Availability
 
 Permitted values:
 
+- `SOURCE_DECLARED`
+- `MODEL_EXTRACTED`
 - `MEASURED`
 - `CALCULATED`
 - `ESTIMATED`
 - `NOT_MEASURED`
 - `NOT_AVAILABLE`
 - `NOT_APPLICABLE`
+- `NOT_EVALUATED`
 
 Metric availability must be assigned individually to each metric or attribute.
 
@@ -1107,7 +1533,7 @@ The existence of a Liberty value does not make it a physical measurement.
 
 Source-declared Liberty values must be identified as source-declared model data, not as measurements obtained from fabricated silicon.
 
-#### 9.5 Initial Classification
+#### 10.5 Initial Classification
 
 Before the actual experiment has been executed and its evidence reviewed, the initial classification must remain:
 
@@ -1116,11 +1542,11 @@ Before the actual experiment has been executed and its evidence reviewed, the in
 | Execution Status | PLANNED |
 | Engineering Validation Result | NOT_EVALUATED |
 | Reproducibility Classification | NOT_TESTED |
-| Individual Metric Availability | NOT_MEASURED |
+| Individual Metric Availability | NOT_EVALUATED |
 
 This initial classification is a planning state, not an execution result.
 
-#### 9.6 Closure Decision
+#### 10.6 Closure Decision
 
 SH-01 may be closed only after:
 
@@ -1133,7 +1559,7 @@ SH-01 may be closed only after:
 
 SH-02 must not begin until SH-01 has been formally closed under the N200 ASAP7 program's governance process.
 
-## 15. Limitations and Interpretation
+## 17. Limitations and Interpretation
 
 SH-01 characterizes standard-cell information available from the acquired ASAP7 Liberty and associated physical-library sources.
 
@@ -1157,7 +1583,11 @@ Its accuracy and applicability depend on the source models, process corners, vol
 
 SH-01 results must be used as standard-cell characterization evidence for subsequent N200 ASAP7 research, not as proof of manufactured N200 silicon performance.
 
-## 16. Relationship with Other ASAP7 Research Lines
+A calculated or interpolated value remains a derived model result. It must not be described as a physical measurement.
+
+An estimated value remains an estimate and must not be promoted to a source-declared or measured value.
+
+## 18. Relationship with Other ASAP7 Research Lines
 
 SH-01 establishes a standard-cell characterization baseline for subsequent shared ASAP7 research lines and N200-specific experiments.
 
@@ -1170,7 +1600,9 @@ SH-01 does not replace or automatically complete any other characterization acti
 | SH-02 — Process Corner Characterization | Uses validated cell inventory and source provenance to support independent process-corner evaluation. |
 | SH-03 — Voltage Scaling | Uses validated cell models and operating-condition metadata as inputs for voltage-dependent analysis. |
 | SH-04 — Temperature Corner Evaluation | Uses verified cell-model and PVT metadata as supporting inputs for temperature-dependent evaluation. |
-| SH-05 — Library Characterization | Performs broader library-level characterization. SH-01 remains focused on individual standard cells. |
+| SH-05 — Library Characterization | Performs broader library-level characterization. SH-01 remains focused on individual standard cells.
+
+|
 | SH-06 — Logic Synthesis Optimization | Uses validated cell availability, area, timing, and electrical metadata when supported by the selected synthesis flow. |
 | SH-07 — Physical Verification Infrastructure | Uses validated cell inventory and physical-library provenance to support physical verification setup. |
 | SH-08 — Parasitic Extraction | Uses validated cell and physical-library references as supporting inputs where required. |
@@ -1180,7 +1612,7 @@ SH-01 does not replace or automatically complete any other characterization acti
 | SH-12 — Benchmark Infrastructure | Uses validated characterization data as supporting evidence without treating cell-level model data as measured N200 system performance. |
 | N200-specific research lines | May consume SH-01 outputs when technically relevant, with explicit provenance and applicability checks. |
 
-### 16.1 Data Reuse Requirements
+### 18.1 Data Reuse Requirements
 
 Any research line consuming SH-01 outputs must:
 
@@ -1188,12 +1620,14 @@ Any research line consuming SH-01 outputs must:
 2. Record the SH-01 document version and experiment status.
 3. Verify that referenced cell and operating-condition metadata match the consuming experiment.
 4. Preserve original units and metric definitions.
-5. Distinguish measured, calculated, estimated, source-declared, and unavailable values.
+5. Distinguish measured, calculated, estimated, source-declared, model-extracted, and unavailable values.
 6. Avoid treating missing or unverified data as valid characterization results.
 7. Record any transformation, filtering, conversion, or normalization applied to source data.
 8. Preserve traceability to original Liberty files, LEF files, extraction scripts, tool versions, and execution logs.
+9. Verify that any interpolated result remains within the original table ranges.
+10. Verify that the consuming methodology does not introduce unsupported extrapolation or double counting.
 
-### 16.2 Dependency and Approval Restrictions
+### 18.2 Dependency and Approval Restrictions
 
 The existence of an SH-01 specification does not establish that experimental outputs are available.
 
@@ -1205,7 +1639,26 @@ If SH-01 is PLANNED, IN_PROGRESS, BLOCKED, or has failed mandatory acceptance cr
 
 No downstream line may silently convert unavailable, incomplete, or failed SH-01 results into a PASS.
 
-## 17. Final Technical Principle
+### 18.3 N200 and Future Architecture Reuse
+
+The initial execution belongs to the N200 AI-NATIVE research program.
+
+Future reuse by N300 AI-CONCURRENT or another architecture requires an independent validation of:
+
+- Source applicability.
+- Library configuration.
+- Operating conditions.
+- Tool versions.
+- Cell availability.
+- Metric definitions.
+- Experimental configuration.
+- Result provenance.
+
+N200 results must not be represented as N300 experimental results.
+
+Shared methodology does not imply shared validation status.
+
+## 19. Final Technical Principle
 
 SH-01 establishes a traceable and reproducible methodology for characterizing individual standard cells in the selected ASAP7 library environment.
 
@@ -1215,13 +1668,17 @@ The experiment must prioritize:
 - Accurate extraction of Liberty and physical-library cell data.
 - Consistent metric definitions and units.
 - Explicit operating-condition identification.
+- Reproducible interpretation of multidimensional tables.
+- Strict prohibition of unsupported extrapolation.
 - Machine-readable outputs.
 - SHA-256 integrity verification.
 - Reproducible execution and independent verification.
 - Strict separation between specification, execution, validation, and experimental results.
 - Strict separation between individual-cell characterization and library-level qualification.
+- Explicit distinction between model data and physical measurements.
 
 All reported characterization values must be supported by actual source artifacts and execution evidence.
+
 
 No cell area, timing, capacitance, leakage, internal power, or other characterization value may be invented, assumed, or presented as measured without supporting evidence.
 
@@ -1231,14 +1688,15 @@ SH-01 must be formally closed before SH-02 is authorized to use its outputs as v
 
 ---
 
-
 ## Document Status
+
 
 | Field | Value |
 |---|---|
 | Document ID | SH-01 |
 | Document Title | Standard Cell Characterization |
-| Document Version | 1.1.0 |
+| Document Version | 1.2.0 |
+| Previous Version | 1.1.0 |
 | Research Program | ASAP7 v1.7 |
 | Architecture Context | N200 AI-NATIVE — initial execution |
 | Future Reuse | N300 AI-CONCURRENT — independent validation |
@@ -1277,11 +1735,32 @@ Any modification to this specification must:
 
 Changes to the N200 ISA, approved architecture, or RTL are outside the scope of this document.
 
+### Version 1.2.0 Change Record
+
+This revision incorporates the following methodological improvements over version 1.1.0:
+
+- Introduces explicit `SOURCE_DECLARED` and `MODEL_EXTRACTED` classifications.
+- Separates source model values from calculated, estimated, and physically measured values.
+- Expands Liberty unit discovery and metadata preservation.
+- Defines explicit operating-condition and default-condition handling.
+- Adds parser capability validation.
+- Defines reproducible multidimensional table interpretation.
+- Allows interpolation only within source-declared ranges.
+- Prohibits extrapolation.
+- Defines precision and rounding requirements.
+- Strengthens timing and power comparability criteria.
+- Defines switching-power activity conventions.
+- Prevents unsupported power-component double counting.
+- Expands machine-readable output and evidence requirements.
+- Strengthens downstream data-reuse controls.
+
+No experimental results are introduced by this document revision.
+
 ### Final Status Declaration
 
 SH-01 defines the standard-cell characterization procedure for the initial N200 AI-NATIVE ASAP7 v1.7 research phase.
 
-It establishes the experimental scope, cell-level measurement requirements, provenance rules, reproducibility expectations, data organization, and approval conditions.
+It establishes the experimental scope, cell-level characterization requirements, provenance rules, reproducibility expectations, data organization, model interpretation rules, and approval conditions.
 
 It does not claim that characterization has already been executed, that all required libraries are available, or that any particular PPA result has been achieved.
 
@@ -1292,3 +1771,6 @@ The initial execution belongs to the N200 research program. Future use in N300 A
 ---
 
 **END OF SH-01 STANDARD CELL CHARACTERIZATION SPECIFICATION**
+
+
+
