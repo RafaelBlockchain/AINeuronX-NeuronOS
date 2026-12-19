@@ -497,7 +497,147 @@ Power compatibility| Compatible / partial / incompatible / not evaluated
 Source revision| Exact revision
 Source integrity| Verified / failed / unresolved
 
-No missing cell in this matrix may be filled 
+No missing cell in this matrix may be filled using assumptions.
+
+7.3 Availability Classification
+
+Each discovered condition must be assigned one of the following statuses:
+
+- "AVAILABLE"
+- "AVAILABLE_PARTIAL"
+- "UNAVAILABLE"
+- "UNRESOLVED"
+- "INCOMPATIBLE"
+- "NOT_EVALUATED"
+
+The classification must be supported by evidence.
+
+A condition classified as "AVAILABLE_PARTIAL" must identify precisely which model components are missing.
+
+7.4 No Assumed Voltage Sweep
+
+SH-03 does not prescribe a fabricated voltage sweep or a set of voltage points that the acquired PDK must support.
+
+The experiment must first discover the actual characterized voltage conditions.
+
+Only source-supported conditions may be included in a direct model comparison.
+
+A requested voltage point absent from the source models must be reported as unavailable, not generated through undocumented extrapolation.
+
+7.5 Inventory Integrity
+
+The inventory must preserve:
+
+- Original source paths.
+- Original file names.
+- Source-file hashes.
+- Source library names.
+- Operating-condition group names.
+- Original numeric precision.
+- Original units.
+- Extraction tool and version.
+- Extraction timestamp.
+- Extraction status.
+- Warnings and parsing errors.
+
+An inventory generated from an incomplete source directory must be explicitly identified as incomplete.
+
+8. Controlled Experimental Design
+
+The central requirement of SH-03 is to isolate voltage-dependent behavior.
+
+8.1 Independent Variable
+
+The independent variable is the source-supported nominal voltage condition.
+
+The experiment must preserve the exact voltage value and source declaration for each model.
+
+8.2 Controlled Variables
+
+The following variables must be held constant for an isolated voltage comparison whenever compatible models permit:
+
+- Process corner.
+- Temperature.
+- Library family.
+- Cell identity.
+- Timing-model type.
+- Analysis tool and version.
+- Analysis configuration.
+- Input slew.
+- Output load.
+- Transition direction.
+- Timing arc.
+- Input vector or activity assumptions for power analysis.
+- Relevant operating conditions.
+- Applicable model units.
+- Applicable table-index ranges.
+- Calculation precision and comparison method.
+
+Any variable that cannot be held constant must be documented.
+
+8.3 Comparison Classes
+
+Every comparison must be assigned one of these classes:
+
+CLASS A — ISOLATED VOLTAGE COMPARISON
+
+Process, temperature, library family, cell identity, and applicable analysis conditions are equivalent. Voltage is the controlled independent variable.
+
+CLASS B — PARTIALLY CONTROLLED VOLTAGE COMPARISON
+
+Voltage is compared across models with one or more additional differences that cannot be eliminated. Every additional difference must be identified.
+
+CLASS C — COMBINED PVT COMPARISON
+
+Voltage, process, and/or temperature differ simultaneously. Results must not be represented as isolated voltage effects.
+
+CLASS D — INCOMPATIBLE COMPARISON
+
+The models do not provide a technically valid basis for direct comparison.
+
+CLASS D comparisons must not contribute to quantitative voltage-scaling conclusions.
+
+8.4 Pairing Rules
+
+Where possible, compare the same standard cell and equivalent timing or power arcs across voltage conditions.
+
+The experiment must preserve the identity of each matched cell.
+
+If a cell or arc does not exist in every compared model, report the missing coverage.
+
+Do not replace a missing cell with a supposedly equivalent cell without an explicit equivalence methodology and separate classification.
+
+8.5 Comparison Eligibility
+
+A comparison is eligible for isolated voltage analysis only when:
+
+1. Source provenance is established.
+2. The voltage declarations are valid and interpretable.
+3. Process conditions are equivalent.
+4. Temperature conditions are equivalent.
+5. Library family and cell identity are compatible.
+6. Model structures are suitable for the selected metric.
+7. Analysis conditions are controlled.
+8. Required evidence is retained.
+9. Units and table-index semantics are compatible.
+10. Any interpolation is permitted by the applicable model and documented methodology.
+
+If these requirements are not satisfied, the comparison must be downgraded to the appropriate comparison class or rejected.
+
+8.6 Metric-Specific Eligibility
+
+Eligibility must be evaluated separately for each metric.
+
+At minimum, the experiment must distinguish:
+
+- Timing compatibility.
+- Leakage-power compatibility.
+- Internal-power compatibility.
+- External capacitive switching-power compatibility.
+
+A model pair may be eligible for timing comparison but ineligible for power comparison.
+
+A single general-purpose compatibility flag must not conceal metric-specific incompatibility.
 
 
 9. Timing Characterization
