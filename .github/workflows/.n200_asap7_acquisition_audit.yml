@@ -1,0 +1,179 @@
+
+name: N200-ASAP7 Acquisition Audit
+
+run-name: ASAP7 v1.7 Acquisition Audit - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n200-asap7-acquisition-audit
+  cancel-in-progress: false
+
+jobs:
+  acquire-and-audit:
+    name: Acquire and Verify ASAP7 v1.7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Release runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Disk before cleanup:"
+          df -h /
+
+          sudo rm -rf \
+            /usr/local/lib/android \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/chromium \
+            /opt/hostedtoolcache/CodeQL
+
+          if command -v docker >/dev/null 2>&1; then
+            sudo docker system prune -af --volumes || true
+          fi
+
+          echo "Disk after cleanup:"
+          df -h /
+
+          AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          REQUIRED_KB=$((20 * 1024 * 1024))
+
+          if [ "$AVAILABLE_KB" -lt "$REQUIRED_KB" ]; then
+            echo "::error::Insufficient disk space."
+            echo "Required: at least 20 GiB available."
+            echo "Available: $((AVAILABLE_KB / 1024 / 1024)) GiB"
+            exit 1
+          fi
+
+          echo "Disk capacity preflight: PASS"
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify project isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          from pathlib import Path
+
+          repo = Path.cwd().resolve()
+          project = (repo / "N200-ASAP7").resolve()
+          script = (
+              project / "pdk/asap7/acquire_and_verify.py"
+          ).resolve()
+
+          assert project.is_relative_to(repo)
+          assert script.is_relative_to(project)
+          assert script.is_file()
+
+          print(f"Repository: {repo}")
+          print(f"Project root: {project}")
+          print(f"Script: {script}")
+          print("Isolation check: PASS")
+          PY
+
+      - name: Run ASAP7 acquisition and audit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python \
+            N200-ASAP7/pdk/asap7/acquire_and_verify.py
+
+      - name: Validate generated evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("N200-ASAP7")
+
+          report_dir = (
+              root / "reports/pdk_provenance"
+          )
+
+          required_files = [
+              report_dir / "ASAP7_V1_7_ACQUISITION_AUDIT.json",
+              report_dir / "ASAP7_V1_7_FILE_INVENTORY.json",
+              report_dir / "ASAP7_V1_7_SHA256SUMS.txt",
+              report_dir / "ASAP7_V1_7_SUBMODULE_STATUS.txt",
+              root / "pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json",
+          ]
+
+          for path in required_files:
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(
+                      f"Missing or empty evidence: {path}"
+                  )
+              print(f"Verified: {path}")
+
+          audit = json.loads(
+              required_files[0].read_text(encoding="utf-8")
+          )
+
+          manifest = json.loads(
+              required_files[4].read_text(encoding="utf-8")
+          )
+
+          assert audit["status"] == "SUCCESS"
+          assert audit["ready_for_synthesis"] is False
+
+          assert (
+              audit["isolation"]
+              ["ics55_v2_modification_permitted"]
+              is False
+          )
+
+          assert (
+              manifest["verification"]
+              ["ready_for_synthesis"]
+              is False
+          )
+
+          assert (
+              manifest["acceptance_criteria"]
+              ["ready_for_synthesis"]
+              is False
+          )
+
+          print("Audit status: SUCCESS")
+          print("Synthesis authorization: NOT GRANTED")
+          print("ICS55 V2 modification: PROHIBITED")
+          print("Evidence validation: PASS")
+          PY
+
+      - name: Upload ASAP7 provenance evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: n200-asap7-provenance-${{ github.run_id }}
+          path: |
+            N200-ASAP7/reports/pdk_provenance/
+            N200-ASAP7/pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json
+          if-no-files-found: warn
+          retention-days: 30
+          
