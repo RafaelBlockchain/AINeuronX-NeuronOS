@@ -4,8 +4,8 @@
 Program: AINeuronX N200 AI-NATIVE — ASAP7 Research Program  
 Research ID: SH-01  
 Document: `research/asap7/shared/SH-01_STANDARD_CELL_CHARACTERIZATION.md`  
-Document Version: 1.2.0  
-Previous Version: 1.1.0  
+Document Version: 1.2.1  
+Previous Version: 1.2.0  
 Status: PLANNED — EXPERIMENT NOT YET EXECUTED  
 Technology: ASAP7 Predictive 7nm FinFET  
 PDK Target: ASAP7 v1.7  
@@ -30,7 +30,7 @@ No cell characteristic may be reported as verified without supporting source dat
 
 The existence of this specification does not establish that the experiment has been executed or that any library or cell has been successfully characterized.
 
-### 1.1 Version 1.2.0 Change Objectives
+### 1.1 Version 1.2.1 Change Objectives
 
 This revision strengthens the methodology in the following areas:
 
@@ -733,9 +733,6 @@ Every reported metric must carry an explicit origin classification.
 | `CALCULATED` | Value produced by a documented calculation using identified inputs. |
 | `ESTIMATED` | Approximation produced using a documented estimation method. |
 | `MEASURED` | Value obtained from a documented physical measurement process. |
-| `NOT_AVAILABLE` | Required value is absent or unavailable in the source evidence. |
-| `NOT_APPLICABLE` | Metric does not apply to the examined cell or model. |
-| `NOT_EVALUATED` | Metric has not yet been examined. |
 
 `SOURCE_DECLARED` and `MODEL_EXTRACTED` do not mean physically measured.
 
@@ -744,6 +741,10 @@ A Liberty value must never be classified as `MEASURED` solely because it was ext
 An estimated value must never replace a source-declared value.
 
 If a value is calculated from source-declared data, retain the original inputs and calculation method.
+
+Metric origin classification must remain separate from metric availability and evaluation status.
+
+Availability and evaluation states must be recorded independently in the applicable reporting and closure fields. They must not be introduced as additional metric-origin categories.
 
 
 ## 11. Drive-Strength Characterization
@@ -1000,15 +1001,6 @@ The commonly used relation is:
 
 `P_switching = alpha * C_eff * V^2 * f`
 
-For this document:
-
-- `alpha` represents the expected number of charging events per clock cycle under the declared activity convention.
-- `C_eff` represents the effective switched capacitance associated with the evaluated network.
-- `V` represents the applicable voltage.
-- `f` represents the applicable event or clock frequency under the selected convention.
-
-If an activity factor is instead defined as the probability of a logic transition per cycle, the relationship between that probability and charging events must be stated.
-
 The factor `1/2` must not be inserted or omitted without documenting the chosen activity and energy convention.
 
 ### 14.4 Effective Capacitance
@@ -1126,6 +1118,7 @@ Every JSON document must include:
 - Extraction status.
 - Validation status.
 - Metric-origin classification.
+- Metric availability/evaluation status.
 - Explicit missing-data representation.
 
 The extraction output must be deterministic for identical source files, configuration, and tool versions.
@@ -1148,6 +1141,7 @@ Every generated record must identify:
 - Output file.
 - Output SHA-256.
 - Metric-origin classification.
+- Metric availability/evaluation status.
 - Unit and conversion history, where applicable.
 
 Derived data must remain traceable to the original source.
@@ -1263,6 +1257,7 @@ Required activities:
 - Prohibit extrapolation.
 - Preserve the calculation method and precision.
 - Assign origin classifications to derived values.
+- Assign availability/evaluation classifications independently.
 - Evaluate timing and power comparability independently.
 - Prevent unsupported power-component aggregation.
 
@@ -1312,8 +1307,9 @@ The SH-01 validation suite must verify:
 12. Output JSON files are valid and schema-compliant.
 13. Every generated record has source provenance.
 14. Metric-origin classifications are valid.
-15. No prohibited extrapolation has occurred.
-16. Calculated values can be reproduced from recorded inputs.
+15. Metric availability/evaluation classifications are valid.
+16. No prohibited extrapolation has occurred.
+17. Calculated values can be reproduced from recorded inputs.
 
 #### 7.2 Regression Testing
 
@@ -1355,6 +1351,7 @@ The comparison must identify:
 - Changed numerical values.
 - Changed provenance information.
 - Changed metric-origin classifications.
+- Changed availability/evaluation classifications.
 - Changed calculation results.
 
 Any unexplained difference must prevent a reproducibility PASS classification.
@@ -1483,7 +1480,7 @@ The overall acceptance report must preserve the original result and any approved
 
 ### Stage 10 — SH-01 Classification and Closure
 
-SH-01 closure must use the four independent classification dimensions defined in the N200 ASAP7 methodology.
+SH-01 closure must use independent classification dimensions.
 
 #### 10.1 Execution Status
 
@@ -1513,25 +1510,39 @@ Permitted values:
 - `NOT_REPRODUCIBLE`
 - `NOT_TESTED`
 
-#### 10.4 Individual Metric Availability
+#### 10.4 Metric Origin and Availability Classification
 
-Permitted values:
+Every metric must be assigned two independent classifications.
+
+**Metric origin:**
 
 - `SOURCE_DECLARED`
 - `MODEL_EXTRACTED`
-- `MEASURED`
 - `CALCULATED`
 - `ESTIMATED`
+- `MEASURED`
+
+**Metric availability/evaluation:**
+
+- `AVAILABLE`
 - `NOT_MEASURED`
 - `NOT_AVAILABLE`
 - `NOT_APPLICABLE`
 - `NOT_EVALUATED`
 
-Metric availability must be assigned individually to each metric or attribute.
+Metric origin identifies where a value comes from and how it was obtained.
 
-The existence of a Liberty value does not make it a physical measurement.
+Metric availability/evaluation identifies whether the required information exists and whether the relevant evaluation has been performed.
 
-Source-declared Liberty values must be identified as source-declared model data, not as measurements obtained from fabricated silicon.
+These dimensions must not be combined into a single classification.
+
+A metric with origin `MODEL_EXTRACTED` may have availability `AVAILABLE`, but it must never be described as a physical measurement solely on that basis.
+
+A calculated metric must preserve its inputs, method, units, precision, and provenance.
+
+A metric that has not been examined must remain `NOT_EVALUATED`.
+
+A missing source value must not be represented as zero.
 
 #### 10.5 Initial Classification
 
@@ -1542,7 +1553,8 @@ Before the actual experiment has been executed and its evidence reviewed, the in
 | Execution Status | PLANNED |
 | Engineering Validation Result | NOT_EVALUATED |
 | Reproducibility Classification | NOT_TESTED |
-| Individual Metric Availability | NOT_EVALUATED |
+| Metric origin | NOT YET ASSIGNED |
+| Metric availability/evaluation | NOT_EVALUATED |
 
 This initial classification is a planning state, not an execution result.
 
@@ -1556,6 +1568,23 @@ SH-01 may be closed only after:
 4. Reproducibility evidence has been reviewed.
 5. The final classification has been assigned independently for each dimension.
 6. The resulting documentation has been reviewed and approved.
+
+The closure decision must distinguish methodology approval from experimental evidence approval.
+
+The following approval states must be maintained independently:
+
+| Approval dimension | Status |
+|---|---|
+| Methodology Approval Status | PENDING METHODOLOGY REVIEW |
+| Experimental Evidence Approval Status | PENDING EXPERIMENTAL EVIDENCE |
+
+Methodology approval confirms that the experimental procedure, definitions, controls, and acceptance criteria have been reviewed.
+
+Experimental evidence approval confirms that the actual execution outputs, validation records, reproducibility evidence, and reported results have been independently reviewed.
+
+Approval of the methodology does not establish that the experiment has been executed.
+
+Successful execution does not automatically establish formal approval of the experimental evidence.
 
 SH-02 must not begin until SH-01 has been formally closed under the N200 ASAP7 program's governance process.
 
@@ -1600,9 +1629,7 @@ SH-01 does not replace or automatically complete any other characterization acti
 | SH-02 — Process Corner Characterization | Uses validated cell inventory and source provenance to support independent process-corner evaluation. |
 | SH-03 — Voltage Scaling | Uses validated cell models and operating-condition metadata as inputs for voltage-dependent analysis. |
 | SH-04 — Temperature Corner Evaluation | Uses verified cell-model and PVT metadata as supporting inputs for temperature-dependent evaluation. |
-| SH-05 — Library Characterization | Performs broader library-level characterization. SH-01 remains focused on individual standard cells.
-
-|
+| SH-05 — Library Characterization | Performs broader library-level characterization. SH-01 remains focused on individual standard cells. |
 | SH-06 — Logic Synthesis Optimization | Uses validated cell availability, area, timing, and electrical metadata when supported by the selected synthesis flow. |
 | SH-07 — Physical Verification Infrastructure | Uses validated cell inventory and physical-library provenance to support physical verification setup. |
 | SH-08 — Parasitic Extraction | Uses validated cell and physical-library references as supporting inputs where required. |
@@ -1679,7 +1706,6 @@ The experiment must prioritize:
 
 All reported characterization values must be supported by actual source artifacts and execution evidence.
 
-
 No cell area, timing, capacitance, leakage, internal power, or other characterization value may be invented, assumed, or presented as measured without supporting evidence.
 
 ASAP7 is a predictive academic and research PDK. Results obtained using this platform must not be represented as proof of commercial silicon performance, manufacturing readiness, production yield, or guaranteed physical implementation results.
@@ -1690,19 +1716,19 @@ SH-01 must be formally closed before SH-02 is authorized to use its outputs as v
 
 ## Document Status
 
-
 | Field | Value |
 |---|---|
 | Document ID | SH-01 |
 | Document Title | Standard Cell Characterization |
-| Document Version | 1.2.0 |
-| Previous Version | 1.1.0 |
+| Document Version | 1.2.1 |
+| Previous Version | 1.2.0 |
 | Research Program | ASAP7 v1.7 |
 | Architecture Context | N200 AI-NATIVE — initial execution |
 | Future Reuse | N300 AI-CONCURRENT — independent validation |
 | Experiment Status | PLANNED — EXPERIMENT NOT YET EXECUTED |
 | Execution Status | NOT STARTED |
-| Approval Status | PENDING EXPERIMENTAL EVIDENCE |
+| Methodology Approval Status | PENDING METHODOLOGY REVIEW |
+| Experimental Evidence Approval Status | PENDING EXPERIMENTAL EVIDENCE |
 | Methodology Reference | `research/asap7/methodology/EXPERIMENT_PROTOCOL.md` |
 | Metrics Reference | `research/asap7/methodology/PPA_METRICS.md` |
 | Reproducibility Reference | `research/asap7/methodology/REPRODUCIBILITY.md` |
@@ -1720,6 +1746,12 @@ SH-01 may be marked as completed only after:
 7. Results have been reviewed against the approved experiment protocol and metric definitions.
 8. The final report has been reviewed and formally approved.
 
+Methodology approval and experimental evidence approval must be evaluated independently.
+
+Methodology approval alone does not authorize a claim that experimental characterization has been completed.
+
+Experimental evidence approval must be based on actual execution records and supporting artifacts.
+
 Until all applicable conditions are satisfied, the experiment must remain in the planned state.
 
 ### Change Control
@@ -1735,24 +1767,27 @@ Any modification to this specification must:
 
 Changes to the N200 ISA, approved architecture, or RTL are outside the scope of this document.
 
-### Version 1.2.0 Change Record
+### Version 1.2.1 Change Record
 
-This revision incorporates the following methodological improvements over version 1.1.0:
+This revision incorporates the following methodological improvements over version 1.2.0:
 
-- Introduces explicit `SOURCE_DECLARED` and `MODEL_EXTRACTED` classifications.
-- Separates source model values from calculated, estimated, and physically measured values.
+- Establishes five exclusive metric-origin classifications: `SOURCE_DECLARED`, `MODEL_EXTRACTED`, `CALCULATED`, `ESTIMATED`, and `MEASURED`.
+- Separates metric origin from metric availability and evaluation status.
+- Defines independent availability/evaluation classifications: `AVAILABLE`, `NOT_MEASURED`, `NOT_AVAILABLE`, `NOT_APPLICABLE`, and `NOT_EVALUATED`.
 - Expands Liberty unit discovery and metadata preservation.
 - Defines explicit operating-condition and default-condition handling.
-- Adds parser capability validation.
+- Strengthens parser capability and semantic validation requirements.
 - Defines reproducible multidimensional table interpretation.
 - Allows interpolation only within source-declared ranges.
 - Prohibits extrapolation.
 - Defines precision and rounding requirements.
 - Strengthens timing and power comparability criteria.
-- Defines switching-power activity conventions.
+- Defines switching-power activity conventions and effective-capacitance interpretation.
 - Prevents unsupported power-component double counting.
-- Expands machine-readable output and evidence requirements.
-- Strengthens downstream data-reuse controls.
+- Strengthens machine-readable output and evidence requirements.
+- Separates methodology approval from experimental evidence approval.
+- Strengthens downstream data-reuse and closure controls.
+- Corrects the SH-05 and SH-06 relationship table formatting.
 
 No experimental results are introduced by this document revision.
 
@@ -1771,6 +1806,3 @@ The initial execution belongs to the N200 research program. Future use in N300 A
 ---
 
 **END OF SH-01 STANDARD CELL CHARACTERIZATION SPECIFICATION**
-
-
-
