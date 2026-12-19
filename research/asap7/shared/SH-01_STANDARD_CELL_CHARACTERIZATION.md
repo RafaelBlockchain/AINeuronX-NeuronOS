@@ -993,15 +993,154 @@ Internal power must not automatically be added to an independently calculated sw
 
 The report must identify which components are included in each power value.
 
+
 ### 14.3 Switching-Power Convention
 
-When an independent switching-power estimate is produced, the methodology must define the activity convention explicitly.
+Any independently calculated switching-power estimate must use an explicitly documented activity convention.
 
-The commonly used relation is:
+The activity factor, effective capacitance, voltage, and event frequency must be defined consistently. A formula must never be used without identifying what its activity factor counts.
 
-`P_switching = alpha * C_eff * V^2 * f`
+Two equivalent conventions are permitted.
 
-The factor `1/2` must not be inserted or omitted without documenting the chosen activity and energy convention.
+#### 14.3.1 Convention A — Rising-Transition Activity
+
+When the activity factor represents the expected number of low-to-high charging transitions per cycle, use:
+
+\[
+P_{\text{switching}} =
+\alpha_{01} \cdot C_{\text{eff}} \cdot V^2 \cdot f
+\]
+
+Where:
+
+- `alpha_01` represents the expected number of low-to-high charging transitions per cycle.
+- `C_eff` represents the effective capacitance charged by those transitions.
+- `V` represents the applicable voltage.
+- `f` represents the applicable cycle frequency.
+
+Under this convention, the energy drawn from the supply for each complete low-to-high charging event is represented by:
+
+\[
+E_{01} = C_{\text{eff}} \cdot V^2
+\]
+
+The factor `1/2` must not be inserted into the power equation when `alpha_01` counts low-to-high charging events and the energy convention above is used.
+
+#### 14.3.2 Convention B — Total Transition Activity
+
+When the activity factor represents the expected total number of transitions per cycle, including both low-to-high and high-to-low transitions, use:
+
+\[
+P_{\text{switching}} =
+\frac{1}{2} \cdot \alpha_T \cdot C_{\text{eff}} \cdot V^2 \cdot f
+\]
+
+Where:
+
+- `alpha_T` represents the expected total number of logic transitions per cycle.
+- `C_eff` represents the effective capacitance associated with the evaluated transitions.
+- `V` represents the applicable voltage.
+- `f` represents the applicable cycle frequency.
+
+Under this convention, the energy associated with one transition, averaged across charging and discharging transitions under the stated capacitive model, is represented by:
+
+\[
+E_{\text{transition}} =
+\frac{1}{2} \cdot C_{\text{eff}} \cdot V^2
+\]
+
+The factor `1/2` is required because the activity factor counts both transition directions.
+
+#### 14.3.3 Activity-Factor Definition and Conversion
+
+The selected convention must be explicitly identified in every calculation and machine-readable result.
+
+If activity is supplied as a probability of any logic transition per cycle, it must not automatically be interpreted as the number of low-to-high charging events.
+
+For a binary signal under a stationary activity model:
+
+\[
+\alpha_T = P(\text{transition per cycle})
+\]
+
+If rising and falling transitions are equally probable:
+
+\[
+\alpha_{01} = \frac{\alpha_T}{2}
+\]
+
+The two power expressions are then equivalent:
+
+\[
+\alpha_{01} C_{\text{eff}} V^2 f
+=
+\frac{1}{2}\alpha_T C_{\text{eff}} V^2 f
+\]
+
+This equivalence must not be assumed when the transition distribution is not balanced.
+
+For non-stationary activity, asymmetric transition probabilities, or workloads with different rising and falling event rates, the actual transition counts or probabilities must be preserved separately.
+
+For multi-bit or multi-net calculations, the activity and capacitance aggregation method must be documented. A single activity factor must not be applied indiscriminately to unrelated signals.
+
+#### 14.3.4 Frequency and Measurement Window
+
+The frequency `f` must correspond to the cycle or event rate associated with the activity definition.
+
+The report must identify:
+
+- The clock or event source.
+- The frequency value and unit.
+- The activity observation window.
+- The number of observed cycles or events.
+- Whether activity is source-declared, calculated, estimated, or obtained from a simulation trace.
+
+If the activity factor is derived from a simulation trace, the trace source, simulation configuration, measurement window, and calculation method must be preserved.
+
+A clock frequency must not be substituted for an unrelated event rate without an explicit and justified relationship.
+
+#### 14.3.5 Required Calculation Metadata
+
+Every independently calculated switching-power result must preserve:
+
+- Selected activity convention: `RISING_TRANSITION` or `TOTAL_TRANSITIONS`.
+- Activity-factor value.
+- Activity-factor definition and units.
+- Effective capacitance value and units.
+- Voltage value and units.
+- Frequency value and units.
+- Calculation equation.
+- Input provenance.
+- Calculation precision and rounding policy.
+- Result value and units.
+- Any assumptions or limitations.
+
+The calculation must be reproducible from its recorded inputs.
+
+Missing activity, capacitance, voltage, or frequency data must not be silently replaced with zero or an assumed value.
+
+If the required inputs or their definitions are unavailable, the calculation must be classified as `BLOCKED` or `NOT_EVALUATED`, as appropriate.
+
+#### 14.3.6 Relationship with Liberty Internal Power
+
+An independently calculated switching-power estimate must remain distinct from Liberty internal-power data.
+
+Before combining these values, the methodology must determine whether the Liberty model already includes contributions associated with internal charging, discharging, or other modeled switching effects.
+
+No power component may be counted twice.
+
+If the overlap between independently calculated switching power and Liberty internal power cannot be established or ruled out, retain the values separately and classify any combined result as `BLOCKED`.
+
+#### 14.3.7 Reporting Rule
+
+Every switching-power report must state which activity convention was used and why.
+
+Results calculated using different activity conventions must not be compared directly unless their definitions have been normalized to an equivalent basis.
+
+The selected convention, input definitions, and conversion method must remain traceable throughout extraction, calculation, validation, and reporting.
+
+This section defines a model-based calculation methodology. It does not establish measured physical power consumption or complete circuit-level or chip-level power.
+
 
 ### 14.4 Effective Capacitance
 
