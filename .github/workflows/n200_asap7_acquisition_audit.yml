@@ -4,6 +4,12 @@ name: N200-ASAP7 Acquisition Audit
 run-name: ASAP7 v1.7 Acquisition Audit - ${{ github.ref_name }}
 
 on:
+  push:
+    paths:
+      - ".github/workflows/n200_asap7_acquisition_audit.yml"
+      - "N200-ASAP7/pdk/asap7/acquire_and_verify.py"
+      - "N200-ASAP7/pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json"
+
   workflow_dispatch:
 
 permissions:
@@ -111,17 +117,31 @@ jobs:
           from pathlib import Path
 
           root = Path("N200-ASAP7")
+          report_dir = root / "reports/pdk_provenance"
 
-          report_dir = (
-              root / "reports/pdk_provenance"
+          audit_path = (
+              report_dir / "ASAP7_V1_7_ACQUISITION_AUDIT.json"
+          )
+          inventory_path = (
+              report_dir / "ASAP7_V1_7_FILE_INVENTORY.json"
+          )
+          checksums_path = (
+              report_dir / "ASAP7_V1_7_SHA256SUMS.txt"
+          )
+          submodules_path = (
+              report_dir / "ASAP7_V1_7_SUBMODULE_STATUS.txt"
+          )
+          manifest_path = (
+              root / "pdk/manifests/"
+              "ASAP7_V1_7_PROVENANCE_MANIFEST.json"
           )
 
           required_files = [
-              report_dir / "ASAP7_V1_7_ACQUISITION_AUDIT.json",
-              report_dir / "ASAP7_V1_7_FILE_INVENTORY.json",
-              report_dir / "ASAP7_V1_7_SHA256SUMS.txt",
-              report_dir / "ASAP7_V1_7_SUBMODULE_STATUS.txt",
-              root / "pdk/manifests/ASAP7_V1_7_PROVENANCE_MANIFEST.json",
+              audit_path,
+              inventory_path,
+              checksums_path,
+              submodules_path,
+              manifest_path,
           ]
 
           for path in required_files:
@@ -132,11 +152,10 @@ jobs:
               print(f"Verified: {path}")
 
           audit = json.loads(
-              required_files[0].read_text(encoding="utf-8")
+              audit_path.read_text(encoding="utf-8")
           )
-
           manifest = json.loads(
-              required_files[4].read_text(encoding="utf-8")
+              manifest_path.read_text(encoding="utf-8")
           )
 
           assert audit["status"] == "SUCCESS"
@@ -157,6 +176,12 @@ jobs:
           assert (
               manifest["acceptance_criteria"]
               ["ready_for_synthesis"]
+              is False
+          )
+
+          assert (
+              manifest["project_isolation"]
+              ["ics55_v2_modification_allowed"]
               is False
           )
 
