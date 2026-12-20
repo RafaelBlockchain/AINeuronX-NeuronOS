@@ -1,6 +1,6 @@
 N200 TENSOR AND SYSTOLIC SUBSYSTEM AUDIT
 
-Document Version: 1.0.0
+Document Version: 1.0.1
 Project: AINeuronX N200 AI-NATIVE
 Repository: RafaelBlockchain/AINeuronX-NeuronOS
 Branch: main
@@ -79,7 +79,7 @@ File| Blob SHA| Finding
 "RTL/compute/tensor_core/tensor_top.sv"| "342ac2d3cac4bd1cf63ed1d701e6a1e7309a06ba"| Placeholder tensor pipeline.
 "Docs/architecture/N200_TENSOR_DMA_DESCRIPTOR_SPEC.md"| "dba22277699bfbd1619107e8e20fcbb95ef7cd79"| Normative descriptor specification; implementation pending.
 
-3.1 Empty tensor RTL files
+3.1. Empty tensor RTL files
 
 The following files currently have zero-byte contents:
 
@@ -97,17 +97,15 @@ These files must not be classified as implemented hardware.
 
 4. SYSTOLIC PROCESSING ELEMENT AUDIT
 
-File:
+File: "src/core_compute/tensor/systolic_pe.sv"
 
-"src/core_compute/tensor/systolic_pe.sv"
-
-4.1 Existing implementation
+4.1. Existing implementation
 
 Default parameters:
 
-- DATA_WIDTH = 16
-- ACC_WIDTH = 32
-- PRODUCT_WIDTH = 32
+- "DATA_WIDTH = 16"
+- "ACC_WIDTH = 32"
+- "PRODUCT_WIDTH = 32"
 
 The processing element implements:
 
@@ -126,7 +124,7 @@ The arithmetic operation is effectively:
 
 The product is registered before accumulation, creating a simple multiply/accumulate pipeline.
 
-4.2 Reusable capabilities
+4.2. Reusable capabilities
 
 The following logic is reusable:
 
@@ -137,7 +135,7 @@ The following logic is reusable:
 - Accumulator clear control.
 - Systolic operand forwarding.
 
-4.3 Limitations
+4.3. Limitations
 
 The module does not implement:
 
@@ -161,18 +159,16 @@ Classification: REUSABLE INTEGER MAC FOUNDATION — REDESIGN REQUIRED.
 
 5. SYSTOLIC ARRAY AUDIT
 
-File:
+File: "src/core_compute/tensor/systolic_array.sv"
 
-"src/core_compute/tensor/systolic_array.sv"
-
-5.1 Existing structure
+5.1. Existing structure
 
 Default configuration:
 
-- ROWS = 8
-- COLS = 8
-- DATA_WIDTH = 16
-- ACC_WIDTH = 32
+- "ROWS = 8"
+- "COLS = 8"
+- "DATA_WIDTH = 16"
+- "ACC_WIDTH = 32"
 
 The array instantiates one processing element per matrix position.
 
@@ -188,7 +184,7 @@ The resulting accumulator collection contains:
 
 "64 × 32 = 2048 bits"
 
-5.2 Functional capability
+5.2. Functional capability
 
 The architecture provides a real systolic dataflow structure.
 
@@ -196,7 +192,7 @@ The array is capable of performing signed integer matrix multiplication when the
 
 It is not merely a latency counter or a placeholder arithmetic block.
 
-5.3 Limitations
+5.3. Limitations
 
 The array does not establish:
 
@@ -225,11 +221,9 @@ Classification: REUSABLE SYSTOLIC ARRAY — ARCHITECTURAL INTEGRATION REQUIRED.
 
 6. MATRIX INPUT BUFFER AUDIT
 
-File:
+File: "src/core_compute/tensor/systolic_buffer.sv"
 
-"src/core_compute/tensor/systolic_buffer.sv"
-
-6.1 Existing structure
+6.1. Existing structure
 
 The module stores:
 
@@ -242,7 +236,7 @@ The input scheduling introduces row and column offsets to create the systolic wa
 
 This is a useful foundation for matrix multiplication.
 
-6.2 Limitations
+6.2. Limitations
 
 The current implementation:
 
@@ -258,7 +252,7 @@ The module converts the 32-bit cycle counter into a signed 10-bit value.
 
 This creates a parameterization limitation for longer schedules: configurations whose required feed schedule exceeds the representable positive range must be rejected or redesigned.
 
-6.3 Required redesign
+6.3. Required redesign
 
 The new matrix buffer must support:
 
@@ -277,19 +271,17 @@ Classification: REUSABLE SCHEDULING CONCEPT — BUFFER REDESIGN REQUIRED.
 
 7. TENSOR CONTROLLER AUDIT
 
-File:
+File: "src/core_compute/tensor/systolic_ctrl.sv"
 
-"src/core_compute/tensor/systolic_ctrl.sv"
-
-7.1 Existing states
+7.1. Existing states
 
 The controller implements:
 
-- IDLE
-- CLEAR
-- FEED
-- DRAIN
-- FINISH
+- "IDLE"
+- "CLEAR"
+- "FEED"
+- "DRAIN"
+- "FINISH"
 
 It controls:
 
@@ -303,7 +295,7 @@ The feed cycle calculation is parameterized:
 
 "FEED_CYCLES = K_DIM + ROWS + COLS - 2"
 
-7.2 Limitations
+7.2. Limitations
 
 The controller does not implement:
 
@@ -327,11 +319,9 @@ Classification: REUSABLE CONTROL FOUNDATION — REDESIGN REQUIRED.
 
 8. TILE COMPUTE INTEGRATION
 
-File:
+File: "src/core_compute/Tile_Core_Compute.sv"
 
-"src/core_compute/Tile_Core_Compute.sv"
-
-8.1 Existing integration
+8.1. Existing integration
 
 The module integrates:
 
@@ -345,18 +335,18 @@ The tensor datapath is functionally connected internally.
 The default parameters are:
 
 Parameter| Default
-DATA_WIDTH| 16
-ACC_WIDTH| 32
-LANES| 4
-ROWS| 2
-COLS| 2
-K_DIM| 2
+"DATA_WIDTH"| 16
+"ACC_WIDTH"| 32
+"LANES"| 4
+"ROWS"| 2
+"COLS"| 2
+"K_DIM"| 2
 
 The default tensor configuration is therefore 2×2 with a reduction dimension of 2.
 
 The separate 3D compute wrapper overrides this configuration to 8×8×8.
 
-8.2 Integration limitations
+8.2. Integration limitations
 
 The module exposes raw matrix inputs and outputs.
 
@@ -377,11 +367,9 @@ Classification: FUNCTIONAL PROTOTYPE INTEGRATION — REDESIGN REQUIRED.
 
 9. N200 TOP-LEVEL AUDIT
 
-File:
+File: "src/core_compute/N200_Top.sv"
 
-"src/core_compute/N200_Top.sv"
-
-9.1 Existing capability
+9.1. Existing capability
 
 The top-level module exposes a 32-bit memory-mapped bus.
 
@@ -400,7 +388,7 @@ The default configuration uses an 8×8×8 tensor operation.
 
 The 64 accumulators are exposed through the address range "0x80"–"0xBF".
 
-9.2 Limitations
+9.2. Limitations
 
 This is a register-mapped compute interface.
 
@@ -422,30 +410,26 @@ Classification: REUSABLE REGISTER-MAPPED PROTOTYPE — CANONICAL TOP-LEVEL REDES
 
 10. 3D COMPUTE INTEGRATION AUDIT
 
-10.1 Compute tile
+10.1. Compute tile
 
-File:
-
-"src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv"
+File: "src/3d/compute/AINeuronX_N200_3D_COMPUTE_TILE.sv"
 
 The wrapper fixes the following configuration:
 
-- DATA_WIDTH = 16.
-- ACC_WIDTH = 32.
-- VECTOR_LANES = 4.
-- ROWS = 8.
-- COLS = 8.
-- K_DIM = 8.
+- "DATA_WIDTH = 16"
+- "ACC_WIDTH = 32"
+- "VECTOR_LANES = 4"
+- "ROWS = 8"
+- "COLS = 8"
+- "K_DIM = 8"
 
 It explicitly rejects different configurations.
 
 This wrapper is therefore not a general architectural 512-bit compute interface.
 
-10.2 Compute node
+10.2. Compute node
 
-File:
-
-"src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv"
+File: "src/3d/compute/AINeuronX_N200_3D_COMPUTE_NODE.sv"
 
 The tensor interface is preserved but not activated.
 
@@ -460,17 +444,15 @@ The tensor outputs are connected to unused signals.
 
 The network compute node therefore does not execute tensor operations through its current command protocol.
 
-10.3 Router compute tile
+10.3. Router compute tile
 
-File:
-
-"src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv"
+File: "src/3d/compute/AINeuronX_N200_3D_ROUTER_COMPUTE_TILE.sv"
 
 The tensor interface is also disabled.
 
 The module explicitly connects tensor control inputs to zero and routes tensor outputs to unused signals.
 
-10.4 Conclusion
+10.4. Conclusion
 
 The standalone 3D compute tile contains a tensor-capable execution block.
 
@@ -482,9 +464,7 @@ Classification: LOCAL TENSOR PROTOTYPE EXISTS — NETWORK TENSOR INTEGRATION NOT
 
 11. ALTERNATIVE RTL TENSOR TOP
 
-File:
-
-"RTL/compute/tensor_core/tensor_top.sv"
+File: "RTL/compute/tensor_core/tensor_top.sv"
 
 This module has:
 
@@ -514,9 +494,7 @@ Classification: PLACEHOLDER PIPELINE — NOT A FUNCTIONAL TENSOR CORE.
 
 12. TENSOR DESCRIPTOR SPECIFICATION
 
-File:
-
-"Docs/architecture/N200_TENSOR_DMA_DESCRIPTOR_SPEC.md"
+File: "Docs/architecture/N200_TENSOR_DMA_DESCRIPTOR_SPEC.md"
 
 The existing specification defines:
 
@@ -548,11 +526,9 @@ Classification: HISTORICAL NORMATIVE SPECIFICATION — IMPLEMENTATION PENDING; I
 
 13. VERIFICATION AUDIT
 
-13.1 Existing compute testbench
+13.1. Existing compute testbench
 
-File:
-
-"verification/compute/tb_tile_core_compute.sv"
+File: "verification/compute/tb_tile_core_compute.sv"
 
 The testbench verifies:
 
@@ -583,11 +559,9 @@ This test exercises actual accumulation across two reduction elements.
 
 It is useful functional evidence for the small integer systolic configuration.
 
-13.2 3D compute tile testbench
+13.2. 3D compute tile testbench
 
-File:
-
-"verification/3d/compute/tb_n200_3d_compute_tile.sv"
+File: "verification/3d/compute/tb_n200_3d_compute_tile.sv"
 
 The testbench configures:
 
@@ -608,7 +582,7 @@ The testbench's expected total is 76 checks:
 - 12 vector checks.
 - 64 tensor checks.
 
-13.3 GitHub Actions
+13.3. GitHub Actions
 
 The "Golden Check N200" workflow includes the 2×2 compute testbench and a Yosys structural synthesis check.
 
@@ -631,7 +605,7 @@ It does not demonstrate:
 
 The separate "N200 3D Compute Tile" workflow exists and is active. Its existence alone does not establish a successful recent execution.
 
-13.4 Verification gaps
+13.4. Verification gaps
 
 Required additional tests include:
 
@@ -687,129 +661,155 @@ The following architectural elements must be established:
 
 The target subsystem should be organized around the following logical structure:
 
-N200_Tensor_Subsystem
+"N200_Tensor_Subsystem"
 
-- n200_tensor_instruction_frontend
-- n200_tensor_descriptor_engine
-- n200_tensor_validation_unit
-n200_tensor_scheduler
-n200_tensor_format_controller
-n200_tensor_operand_adapter
-n200_tensor_matrix_buffer
-n200_tensor_bank_controller
-n200_tensor_systolic_array
-n200_tensor_processing_element
-n200_tensor_accumulator
-n200_tensor_rounding_unit
-n200_tensor_result_controller
-n200_tensor_writeback_interface
+- "n200_tensor_instruction_frontend"
+- "n200_tensor_descriptor_engine"
+- "n200_tensor_validation_unit"
+- "n200_tensor_scheduler"
+- "n200_tensor_format_controller"
+- "n200_tensor_operand_adapter"
+- "n200_tensor_matrix_buffer"
+- "n200_tensor_bank_controller"
+- "n200_tensor_systolic_array"
+- "n200_tensor_processing_element"
+- "n200_tensor_accumulator"
+- "n200_tensor_rounding_unit"
+- "n200_tensor_result_controller"
+- "n200_tensor_writeback_interface"
+
 This is a proposed architecture.
+
 It does not claim that these modules already exist.
+
 The architecture must support complete 512-bit vector semantics and the tensor operations required by the new N200 AI-NATIVE ISA.
+
 16. NUMERIC REQUIREMENTS
 
 The redesigned subsystem must explicitly define the supported numeric formats.
+
 The design must evaluate:
-INT8.
-INT16.
-FP8 E4M3FN.
-FP8 E5M2.
-FP16.
-BF16.
-FP32 where required by the approved architectural contract.
+
+- INT8.
+- INT16.
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32 where required by the approved architectural contract.
+
 It must define:
-Operand conversion.
-Product precision.
-Accumulator precision.
-Accumulator overflow behavior.
-Rounding.
-Saturation, if supported.
-Numeric exception behavior.
-Deterministic accumulation semantics.
+
+- Operand conversion.
+- Product precision.
+- Accumulator precision.
+- Accumulator overflow behavior.
+- Rounding.
+- Saturation, if supported.
+- Numeric exception behavior.
+- Deterministic accumulation semantics.
+
 No format may be declared supported solely because a descriptor field or RTL filename exists.
 
 17. PERFORMANCE REQUIREMENTS
+
 The tensor subsystem must be evaluated for:
-Sustained MAC throughput.
-Matrix multiplication throughput.
-Tensor operation latency.
-Matrix buffer bandwidth.
-Memory bandwidth.
-Accumulator throughput.
-PE utilization.
-Pipeline stalls.
-Bank conflicts.
-Area.
-Power.
-Energy per operation.
-Timing closure.
+
+- Sustained MAC throughput.
+- Matrix multiplication throughput.
+- Tensor operation latency.
+- Matrix buffer bandwidth.
+- Memory bandwidth.
+- Accumulator throughput.
+- PE utilization.
+- Pipeline stalls.
+- Bank conflicts.
+- Area.
+- Power.
+- Energy per operation.
+- Timing closure.
+
 The N200 target frequency is 300 MHz.
+
 The corresponding nominal clock period is:
-3.333333 ns
+
+"3.333333 ns"
+
 This is a design target, not an achieved frequency.
 
 The tensor subsystem must be evaluated within the complete ASAP7 design methodology.
+
 18. IMPLEMENTATION SEQUENCE
+
 The recommended implementation sequence is:
-Establish the new N200 tensor architectural contract.
-Reconcile tensor descriptors with the new ISA baseline.
-Define numeric format and accumulator semantics.
-Establish the canonical tensor instruction interface.
-Define tensor descriptor fetch and validation.
-Define the memory transaction interface.
-Redesign matrix buffers and bank scheduling.
-Preserve and adapt reusable systolic dataflow.
-Redesign processing elements for approved numeric formats.
-Implement accumulator and rounding behavior.
-Implement tensor completion and writeback.
-Integrate DMA.
-Integrate the canonical N200 top.
-Integrate the 512-bit vector architecture.
-Integrate tensor execution with the 3D compute architecture.
-Build complete tensor verification.
-Evaluate synthesis and timing only after the required authorization.
+
+1. Establish the new N200 tensor architectural contract.
+2. Reconcile tensor descriptors with the new ISA baseline.
+3. Define numeric format and accumulator semantics.
+4. Establish the canonical tensor instruction interface.
+5. Define tensor descriptor fetch and validation.
+6. Define the memory transaction interface.
+7. Redesign matrix buffers and bank scheduling.
+8. Preserve and adapt reusable systolic dataflow.
+9. Redesign processing elements for approved numeric formats.
+10. Implement accumulator and rounding behavior.
+11. Implement tensor completion and writeback.
+12. Integrate DMA.
+13. Integrate the canonical N200 top.
+14. Integrate the 512-bit vector architecture.
+15. Integrate tensor execution with the 3D compute architecture.
+16. Build complete tensor verification.
+17. Evaluate synthesis and timing only after the required authorization.
+
 19. ACCEPTANCE CRITERIA
+
 The N200 tensor subsystem can only be classified as implemented after:
-The canonical tensor instruction contract exists.
-Descriptor execution is functional.
-Descriptor validation is complete.
-Numeric format behavior is verified.
-Accumulator behavior is deterministic.
-Matrix loading is memory-backed.
-DMA transfers are functional.
-Systolic arithmetic is verified.
-General matrix multiplication is verified.
-Backpressure and stalls are handled correctly.
-Completion and writeback are architecturally correct.
-The subsystem integrates with the 512-bit architecture.
-The tensor path integrates with the canonical N200 top.
-End-to-end verification passes reproducibly.
-Timing and physical implementation evidence are available for the approved target.
-20. FINAL AUDIT STATUS
+
+1. The canonical tensor instruction contract exists.
+2. Descriptor execution is functional.
+3. Descriptor validation is complete.
+4. Numeric format behavior is verified.
+5. Accumulator behavior is deterministic.
+6. Matrix loading is memory-backed.
+7. DMA transfers are functional.
+8. Systolic arithmetic is verified.
+9. General matrix multiplication is verified.
+10. Backpressure and stalls are handled correctly.
+11. Completion and writeback are architecturally correct.
+12. The subsystem integrates with the 512-bit architecture.
+13. The tensor path integrates with the canonical N200 top.
+14. End-to-end verification passes reproducibly.
+15. Timing and physical implementation evidence are available for the approved target.
 
 20. FINAL AUDIT STATUS
-Area	Status
-Signed integer systolic PE	FUNCTIONAL PROTOTYPE
-Systolic array	REUSABLE FOUNDATION
-Matrix input buffer	REDESIGN REQUIRED
-Tensor controller	REDESIGN REQUIRED
-Tile compute integration	PARTIAL
-8×8 tensor wrapper	FUNCTIONAL PROTOTYPE
-Tensor instruction execution	NOT DEMONSTRATED
-Tensor descriptor execution	NOT IMPLEMENTED
-FP8 tensor arithmetic	NOT DEMONSTRATED
-FP16 tensor arithmetic	NOT DEMONSTRATED
-BF16 tensor arithmetic	NOT DEMONSTRATED
-FP32 tensor arithmetic	NOT DEMONSTRATED
-512-bit tensor integration	NOT VERIFIED
-DMA-backed tensor loading	NOT IMPLEMENTED
-3D network tensor execution	NOT IMPLEMENTED
-End-to-end tensor conformance	NOT VERIFIED
-300 MHz achievement	NOT CLAIMED
-Synthesis execution	NOT PERFORMED
-Synthesis authorization	NOT APPROVED
+
+Area| Status
+Signed integer systolic PE| FUNCTIONAL PROTOTYPE
+Systolic array| REUSABLE FOUNDATION
+Matrix input buffer| REDESIGN REQUIRED
+Tensor controller| REDESIGN REQUIRED
+Tile compute integration| PARTIAL
+8×8 tensor wrapper| FUNCTIONAL PROTOTYPE
+Tensor instruction execution| NOT DEMONSTRATED
+Tensor descriptor execution| NOT IMPLEMENTED
+FP8 tensor arithmetic| NOT DEMONSTRATED
+FP16 tensor arithmetic| NOT DEMONSTRATED
+BF16 tensor arithmetic| NOT DEMONSTRATED
+FP32 tensor arithmetic| NOT DEMONSTRATED
+512-bit tensor integration| NOT VERIFIED
+DMA-backed tensor loading| NOT IMPLEMENTED
+3D network tensor execution| NOT IMPLEMENTED
+End-to-end tensor conformance| NOT VERIFIED
+300 MHz achievement| NOT CLAIMED
+Synthesis execution| NOT PERFORMED
+Synthesis authorization| NOT APPROVED
+
+---
 
 Document Status: AUDIT COMPLETED — REDESIGN REQUIRED.
+
 No RTL files were modified during this audit.
+
 No synthesis or physical-design execution was performed.
+
 SYNTHESIS AUTHORIZATION: NOT APPROVED.
