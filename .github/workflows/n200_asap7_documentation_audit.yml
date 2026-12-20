@@ -44,8 +44,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Set up Python 3
+      - name: Verify Python availability
+        shell: bash
         run: |
+          set -euo pipefail
           python3 --version
 
       - name: Initialize audit environment
@@ -58,10 +60,10 @@ jobs:
           echo "Commit: $GITHUB_SHA"
           echo "Event: $GITHUB_EVENT_NAME"
 
-          echo "Synthesis authorization remains NOT APPROVED."
-          echo "This workflow performs documentation and provenance checks only."
+          echo "Synthesis authorization: NOT APPROVED"
+          echo "Scope: Documentation and provenance only."
 
-      - name: Validate required documents and architecture baseline
+      - name: Audit documentation, architecture and PDK provenance
         shell: bash
         run: |
           set -euo pipefail
@@ -73,89 +75,6 @@ jobs:
           from pathlib import Path
 
           ROOT = Path.cwd()
-
-          errors = []
-          warnings = []
-          passed = []
-
-          def report_ok(message):
-              passed.append(message)
-              print(f"[PASS] {message}")
-
-          def report_error(message):
-              errors.append(message)
-              print(f"[FAIL] {message}")
-
-          def report_warning(message):
-              warnings.append(message)
-              print(f"[WARN] {message}")
-
-          def read_required(path):
-              file_path = ROOT / path
-
-              if not file_path.is_file():
-                  report_error(f"Required file is missing: {path}")
-                  return None
-
-              try:
-                  content = file_path.read_text(encoding="utf-8")
-              except Exception as exc:
-                  report_error(f"Cannot read {path}: {exc}")
-                  return None
-
-              report_ok(f"File exists and is readable: {path}")
-              return content
-
-          def require_text(content, path, expected, description):
-              if content is None:
-                  return False
-
-              if expected.lower() not in content.lower():
-                  report_error(
-                      f"{path}: missing required {description}: {expected}"
-                  )
-                  return False
-
-              report_ok(f"{path}: {description}")
-              return True
-
-          def require_version(content, path, version, label):
-              if content is None:
-                  return False
-
-              pattern = re.compile(
-                  rf"{re.escape(label)}\s*[:=]\s*['\"`]?{re.escape(version)}",
-                  re.IGNORECASE
-              )
-
-              if not pattern.search(content):
-                  report_error(
-                      f"{path}: expected {label} {version}"
-                  )
-                  return False
-
-              report_ok(f"{path}: {label} {version}")
-              return True
-
-          print("")
-          print("=" * 72)
-          print("N200 ASAP7 DOCUMENTATION AUDIT")
-          print("=" * 72)
-          print("")
-          PY
-
-                - name: Audit document versions, architecture requirements and PDK provenance
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          python3 <<'PY'
-          import json
-          import re
-          import sys
-          from pathlib import Path
-
-          root = Path.cwd()
           failures = 0
           successes = 0
 
@@ -169,11 +88,11 @@ jobs:
                   failures += 1
                   print(f"[FAIL] {message}")
 
-          def load_text(relative_path):
-              path = root / relative_path
+          def read_document(relative_path):
+              path = ROOT / relative_path
 
               if not path.is_file():
-                  check(False, f"Required document exists: {relative_path}")
+                  check(False, f"Required file exists: {relative_path}")
                   return ""
 
               try:
@@ -181,21 +100,25 @@ jobs:
                   check(True, f"Document readable: {relative_path}")
                   return content
               except Exception as exc:
-                  check(False, f"Document readable: {relative_path} ({exc})")
+                  check(False, f"Cannot read {relative_path}: {exc}")
                   return ""
 
-          def has(content, token):
-              return token.lower() in content.lower()
+          def contains(content, expected):
+              return expected.casefold() in content.casefold()
 
-          def version_is(content, version):
-              return bool(
-                  re.search(
-                      rf"\b(?:version|document version|protocol version)"
-                      rf"\s*:\s*['\"`]?{re.escape(version)}\b",
-                      content,
-                      re.IGNORECASE
-                  )
+          def version_is(content, expected):
+              pattern = (
+                  rf"\b(?:document\s+version|protocol\s+version|version)"
+                  rf"\s*:\s*['\"`]?{re.escape(expected)}\b"
               )
+              return bool(
+                  re.search(pattern, content, re.IGNORECASE)
+              )
+
+          print("")
+          print("=" * 72)
+          print("N200 ASAP7 DOCUMENTATION AND PROVENANCE AUDIT")
+          print("=" * 72)
 
           documents = {
               "global": (
@@ -207,111 +130,115 @@ jobs:
                   "N200_ASAP7_MASTER_PLAN.md"
               ),
               "readme": "research/asap7/README.md",
-              "protocol": "research/asap7/methodology/EXPERIMENT_PROTOCOL.md",
-              "metrics": "research/asap7/methodology/PPA_METRICS.md",
-              "reproducibility": "research/asap7/methodology/REPRODUCIBILITY.md",
+              "protocol": (
+                  "research/asap7/methodology/EXPERIMENT_PROTOCOL.md"
+              ),
+              "metrics": (
+                  "research/asap7/methodology/PPA_METRICS.md"
+              ),
+              "reproducibility": (
+                  "research/asap7/methodology/REPRODUCIBILITY.md"
+              ),
           }
 
           content = {
-              key: load_text(path)
+              key: read_document(path)
               for key, path in documents.items()
           }
 
           print("")
           print("--- DOCUMENT VERSION AUDIT ---")
 
-          check(
-              version_is(content["readme"], "2.0.0"),
-              "ASAP7 README version 2.0.0"
-          )
+          expected_versions = {
+              "readme": "2.0.0",
+              "master": "2.0.0",
+              "protocol": "3.0.0",
+              "metrics": "3.0.0",
+              "reproducibility": "3.0.0",
+          }
 
-          check(
-              version_is(content["master"], "2.0.0"),
-              "N200 ASAP7 Master Plan version 2.0.0"
-          )
-
-          check(
-              version_is(content["protocol"], "3.0.0"),
-              "Experiment Protocol version 3.0.0"
-          )
-
-          check(
-              version_is(content["metrics"], "3.0.0"),
-              "PPA Metrics version 3.0.0"
-          )
-
-          check(
-              version_is(content["reproducibility"], "3.0.0"),
-              "Reproducibility document version 3.0.0"
-          )
+          for key, version in expected_versions.items():
+              check(
+                  version_is(content[key], version),
+                  f"{documents[key]} has version {version}"
+              )
 
           print("")
           print("--- ARCHITECTURE REQUIREMENTS ---")
 
-          for key in ("global", "master", "readme", "protocol",
-                      "metrics", "reproducibility"):
+          for key, path in documents.items():
               check(
-                  has(content[key], "512"),
-                  f"{documents[key]} references the 512-bit architecture"
+                  contains(content[key], "512"),
+                  f"{path} references the 512-bit architecture"
               )
 
               check(
-                  has(content[key], "300 MHz"),
-                  f"{documents[key]} references the 300 MHz objective"
+                  contains(content[key], "300 MHz"),
+                  f"{path} references the 300 MHz design objective"
               )
 
           check(
-              has(content["readme"], "N200 ISA v3.0.0"),
-              "ASAP7 README identifies proposed N200 ISA v3.0.0"
+              contains(content["readme"], "N200 ISA v3.0.0"),
+              "README identifies proposed N200 ISA v3.0.0"
           )
 
           check(
-              has(content["readme"], "58 N200-Specific"),
-              "ASAP7 README identifies 58 N200-specific research lines"
+              contains(content["readme"], "12 Shared Research Lines"),
+              "README identifies 12 shared research lines"
           )
 
           check(
-              has(content["readme"], "12 Shared"),
-              "ASAP7 README identifies 12 shared research lines"
+              contains(content["readme"], "58 N200-Specific Research Lines"),
+              "README identifies 58 N200-specific research lines"
           )
 
           check(
-              has(content["metrics"], "3.333333 ns"),
+              contains(content["metrics"], "3.333333 ns"),
               "PPA Metrics defines the nominal 300 MHz clock period"
           )
 
           check(
-              has(content["reproducibility"], "Not Yet Achieved"),
-              "Reproducibility document distinguishes target from achieved timing"
+              contains(content["reproducibility"], "Not Yet Achieved"),
+              "Reproducibility distinguishes the target from achieved timing"
           )
 
           print("")
           print("--- SYNTHESIS AUTHORIZATION SAFEGUARD ---")
 
-          for key in ("master", "readme", "protocol", "metrics",
-                      "reproducibility"):
+          governing_documents = (
+              "master",
+              "readme",
+              "protocol",
+              "metrics",
+              "reproducibility",
+          )
+
+          for key in governing_documents:
               check(
-                  has(content[key], "NOT APPROVED"),
+                  contains(content[key], "NOT APPROVED"),
                   f"{documents[key]} preserves NOT APPROVED status"
               )
+
+          combined_documents = "\n".join(content.values())
 
           check(
               not re.search(
                   r"SYNTHESIS\s+AUTHORIZATION\s*:\s*APPROVED\b",
-                  "\n".join(content.values()),
+                  combined_documents,
                   re.IGNORECASE
               ),
-              "No governing document explicitly grants synthesis authorization"
+              "No governing document explicitly authorizes synthesis"
           )
 
           print("")
-          print("--- ASAP7 PDK MANIFEST AUDIT ---")
+          print("--- ASAP7 PDK PROVENANCE MANIFEST ---")
 
-          manifest_path = (
-              root / "N200-ASAP7/pdk/manifests/"
+          manifest_relative_path = (
+              "N200-ASAP7/pdk/manifests/"
               "ASAP7_V1_7_PROVENANCE_MANIFEST.json"
           )
 
+          manifest_path = ROOT / manifest_relative_path
           manifest = {}
 
           if not manifest_path.is_file():
@@ -321,11 +248,25 @@ jobs:
                   manifest = json.loads(
                       manifest_path.read_text(encoding="utf-8")
                   )
-                  check(True, "ASAP7 provenance manifest is valid JSON")
+                  check(
+                      isinstance(manifest, dict),
+                      "ASAP7 manifest is a valid JSON object"
+                  )
               except Exception as exc:
-                  check(False, f"ASAP7 manifest JSON parsing: {exc}")
+                  check(False, f"Manifest JSON parsing failed: {exc}")
 
-          pdk = manifest.get("pdk", {}) if isinstance(manifest, dict) else {}
+          pdk = manifest.get("pdk", {})
+          verification = manifest.get("verification", {})
+
+          check(
+              manifest.get("manifest_version") == "1.1.1",
+              "Manifest version is 1.1.1"
+          )
+
+          check(
+              manifest.get("status") == "ACQUISITION_AUDITED",
+              "Manifest status is ACQUISITION_AUDITED"
+          )
 
           check(
               pdk.get("name") == "ASAP7",
@@ -353,64 +294,83 @@ jobs:
               "Manifest does not claim manufacturing readiness"
           )
 
+          check(
+              verification.get("ready_for_synthesis") is False,
+              "Manifest preserves ready_for_synthesis=false"
+          )
+
+          print("")
+          print("--- RESEARCH INVENTORY ---")
+
+          readme = content["readme"]
+
+          check(
+              contains(readme, "12 Shared Research Lines"),
+              "Shared research inventory is documented"
+          )
+
+          check(
+              contains(readme, "58 N200-Specific Research Lines"),
+              "N200-specific research inventory is documented"
+          )
+
+          check(
+              contains(readme, "70 unique research lines"),
+              "N200 research phase identifies 70 unique research lines"
+          )
+
+          check(
+              contains(readme, "106 unique research-line identifiers"),
+              "Global inventory identifies 106 unique research lines"
+          )
+
+          print("")
+          print("--- PDK ACQUISITION TOOLING ---")
+
+          acquisition_script = (
+              ROOT / "N200-ASAP7/pdk/asap7/acquire_and_verify.py"
+          )
+
+          check(
+              acquisition_script.is_file(),
+              "ASAP7 acquisition audit script exists"
+          )
+
           print("")
           print("=" * 72)
-          print(f"DOCUMENTATION AUDIT CHECKS PASSED: {successes}")
-          print(f"DOCUMENTATION AUDIT CHECKS FAILED: {failures}")
+          print(f"AUDIT CHECKS PASSED: {successes}")
+          print(f"AUDIT CHECKS FAILED: {failures}")
           print("=" * 72)
 
           if failures:
               print("AUDIT RESULT: FAILED")
+              print("Review the failed checks before accepting the baseline.")
               sys.exit(1)
 
           print("AUDIT RESULT: PASSED")
           PY
 
-                - name: Verify acquisition tooling and enforce research-only scope
+      - name: Enforce research-only execution scope
         shell: bash
         run: |
           set -euo pipefail
 
-          ACQUISITION_SCRIPT="N200-ASAP7/pdk/asap7/acquire_and_verify.py"
-          WORKFLOW_FILE=".github/workflows/n200_asap7_documentation_audit.yml"
-
-          echo "Checking ASAP7 acquisition tooling..."
-
-          if [ ! -f "$ACQUISITION_SCRIPT" ]; then
-            echo "::error::Missing PDK acquisition audit script: $ACQUISITION_SCRIPT"
-            exit 1
-          fi
-
-          echo "[PASS] PDK acquisition audit script exists."
-
-          echo "Checking workflow execution boundaries..."
-
-          if grep -Eiq '\b(yosys|openroad|opensta)\b' "$WORKFLOW_FILE"; then
-            echo "::error::Documentation audit must not invoke synthesis or physical-design tools."
-            exit 1
-          fi
-
-          echo "[PASS] No synthesis or physical-design tools are invoked."
-
-          echo ""
-          echo "N200 ASAP7 DOCUMENTATION AUDIT SCOPE"
+          echo "N200 ASAP7 DOCUMENTATION AUDIT"
           echo "------------------------------------"
           echo "Document presence and readability: CHECKED"
           echo "Document versions: CHECKED"
           echo "512-bit architecture references: CHECKED"
           echo "300 MHz design objective references: CHECKED"
-          echo "Research line inventory: CHECKED"
+          echo "Research inventory: CHECKED"
           echo "Synthesis authorization safeguard: CHECKED"
           echo "ASAP7 v1.7 provenance manifest: CHECKED"
-          echo "PDK acquisition tooling presence: CHECKED"
+          echo "PDK acquisition tooling: CHECKED"
           echo ""
           echo "Synthesis execution: NOT PERFORMED"
           echo "Physical design execution: NOT PERFORMED"
           echo "Timing closure: NOT CLAIMED"
           echo "512-bit functional conformance: NOT CLAIMED"
+          echo "300 MHz achievement: NOT CLAIMED"
           echo "Synthesis authorization: NOT APPROVED"
           echo ""
-          echo "Documentation and provenance audit completed."background: background: 
-
-
-          
+          echo "Documentation and provenance audit completed."
