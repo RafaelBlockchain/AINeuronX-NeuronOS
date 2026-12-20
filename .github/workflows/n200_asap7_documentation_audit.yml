@@ -1,3 +1,4 @@
+
 name: N200 ASAP7 Documentation Audit
 
 on:
@@ -107,12 +108,22 @@ jobs:
               return expected.casefold() in content.casefold()
 
           def version_is(content, expected):
+              # Normalize Markdown emphasis so that both forms work:
+              # Version: 2.0.0
+              # **Document Version:** 3.0.0
+              normalized = re.sub(
+                  r"[*_]{1,3}",
+                  "",
+                  content
+              )
+
               pattern = (
                   rf"\b(?:document\s+version|protocol\s+version|version)"
                   rf"\s*:\s*['\"`]?{re.escape(expected)}\b"
               )
+
               return bool(
-                  re.search(pattern, content, re.IGNORECASE)
+                  re.search(pattern, normalized, re.IGNORECASE)
               )
 
           print("")
@@ -374,3 +385,4 @@ jobs:
           echo "Synthesis authorization: NOT APPROVED"
           echo ""
           echo "Documentation and provenance audit completed."
+          
