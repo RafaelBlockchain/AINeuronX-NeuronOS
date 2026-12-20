@@ -863,3 +863,152 @@ The redesign must follow controlled engineering phases.
 - Define DMA operations.
 - Define synchronization.
 - Define numeric semantics.
+- Generate conformance tests.
+
+### PHASE 3 — N200 MICROARCHITECTURE
+
+- Implement complete 512-bit vector storage.
+- Implement full-width data paths.
+- Implement vector arithmetic.
+- Implement masks and tails.
+- Implement tensor processing.
+- Implement memory architecture.
+- Implement DMA.
+- Implement interconnect.
+- Implement scheduling.
+
+### PHASE 4 — SOFTWARE CO-DESIGN
+
+- Update emulator.
+- Update compiler.
+- Update runtime.
+- Implement architectural test generation.
+- Establish differential testing.
+- Establish software regression.
+
+### PHASE 5 — FUNCTIONAL CLOSURE
+
+- Unit verification.
+- Integration verification.
+- ISA conformance.
+- Numeric conformance.
+- Memory verification.
+- DMA verification.
+- Concurrency verification.
+- System-level verification.
+
+### PHASE 6 — ASAP7 SYNTHESIS
+
+- PDK qualification.
+- Synthesis configuration.
+- Technology mapping.
+- Area characterization.
+- Timing characterization.
+- Power estimation.
+
+### PHASE 7 — PHYSICAL IMPLEMENTATION
+
+- Floorplanning.
+- Placement.
+- Clock-tree synthesis.
+- Routing.
+- Parasitic extraction.
+- Timing closure.
+- Physical verification where qualified tools and decks
+  are available.
+
+### PHASE 8 — PERFORMANCE AND COMPETITIVENESS
+
+- Microbenchmarks.
+- Model benchmarks.
+- Latency evaluation.
+- Energy evaluation.
+- Memory evaluation.
+- Concurrency evaluation.
+- Scalability evaluation.
+- Reproducible reporting.
+
+## 15. ACCEPTANCE AND EVIDENCE POLICY
+
+Every requirement must have:
+
+- Requirement identifier.
+- Architectural owner.
+- Implementation location.
+- Verification method.
+- Acceptance criteria.
+- Evidence location.
+- Current status.
+
+Permitted statuses:
+
+- PROPOSED.
+- APPROVED.
+- NOT_STARTED.
+- IN_PROGRESS.
+- IMPLEMENTED.
+- VERIFIED.
+- BLOCKED.
+- DEPRECATED.
+
+IMPLEMENTED and VERIFIED are distinct statuses.
+
+A requirement may be marked VERIFIED only when its
+acceptance criteria are supported by reproducible evidence.
+
+Performance claims must include measurement conditions.
+
+Frequency claims must include timing evidence.
+
+Power claims must include the estimation or measurement
+methodology.
+
+Area claims must identify the implementation stage.
+
+## 16. GOVERNANCE
+
+This document establishes the global architectural
+requirements baseline.
+
+The N200 detailed architecture, ISA, microarchitecture,
+RTL, software and verification documents must remain
+consistent with this baseline.
+
+The former restriction preventing N200 ISA and architecture
+redesign is superseded by the explicit redesign authorization.
+
+ICS55 V2 is retained as historical reference and evidence.
+
+It is not the active implementation priority.
+
+ASAP7 is the active N200 research direction.
+
+No existing historical evidence may be deleted merely
+because the architecture is being redesigned.
+
+All major architectural changes must be traceable.
+
+## 17. FINAL ENGINEERING OBJECTIVE
+
+AINeuronX must be developed as a competitive AI computing
+platform based on measurable engineering results.
+
+N200 establishes the AI-NATIVE foundation.
+
+N300 introduces true AI-CONCURRENT execution.
+
+N400 evolves toward AI-DOMINANT system architecture.
+
+The project must prioritize architectural correctness,
+performance, efficiency, concurrency, scalability,
+software maturity and reproducibility.
+
+Global leadership is an objective to be demonstrated
+through independently reproducible results.
+
+It is not an assumed property of the architecture.
+
+
+---
+
+END OF DOCUMENT
