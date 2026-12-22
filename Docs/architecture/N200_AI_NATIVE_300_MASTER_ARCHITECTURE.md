@@ -5,7 +5,10 @@ MASTER ARCHITECTURE
 - Document ID: "N200-ARCH-300-MASTER-001"
 - Architecture Version: "3.0.0-PROPOSED"
 - Document Version: "1.0.0"
-- Status: "AUTHORITATIVE REDESIGN BASELINE"
+- Status: "ACTIVE — DETAILED MASTER ARCHITECTURE"
+- Governance Document: "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
+- Governing Requirements: "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+- Document Authority Level: "LEVEL 2 — DETAILED MASTER ARCHITECTURE"
 - Project: "AINeuronX N200 AI-NATIVE"
 - Implementation Target: "ASAP7 v1.7"
 - Target Clock Frequency: "300 MHz"
@@ -17,6 +20,31 @@ MASTER ARCHITECTURE
 - Technology Classification: "Predictive Research Implementation"
 
 ---
+
+DOCUMENT AUTHORITY AND GOVERNANCE
+
+This document is the Level 2 Detailed Master Architecture for AINeuronX N200 AI-NATIVE.
+
+Its authority is subordinate to:
+
+1. "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
+2. "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+
+This document translates the approved high-level architectural requirements into a detailed N200 architecture.
+
+It does not independently override, weaken, or redefine requirements established by the Level 1 governing document.
+
+All Level 3 normative subsystem specifications must remain consistent with this architecture and the Level 1 requirements.
+
+If a conflict is identified, the document hierarchy and conflict-resolution rules defined by the governance document shall apply.
+
+N200 ISA v2.0.0 is retained exclusively as a historical architectural and implementation reference. The redesigned N200 architecture is being developed toward ISA v3.0.0.
+
+The 512-bit vector architecture remains an implementation requirement whose end-to-end conformance must be demonstrated through verification evidence.
+
+The 300 MHz objective remains a design target and must not be represented as achieved without reproducible timing evidence.
+
+Synthesis authorization remains NOT APPROVED.
 
 1. PURPOSE
 
@@ -469,7 +497,7 @@ The redesign must evaluate:
 - Vector arithmetic.
 - Vector conversion.
 - Tensor operations.
-- Memory operations.
+- - Memory operations.
 - DMA operations.
 - Synchronization.
 - Exceptions.
@@ -777,27 +805,42 @@ The new design may reuse, replace or substantially modify previous components af
 
 18. CHANGE CONTROL AND ARCHITECTURAL AUTHORITY
 
-This document establishes the architectural direction for N200 AI-NATIVE 300.
+This document defines the Level 2 detailed architectural organization of N200 AI-NATIVE.
 
-The new ISA specification will define normative instruction behavior.
+It operates under the document hierarchy established by:
 
-Subsystem specifications will define their respective interfaces and implementation contracts.
+"Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
 
-Implementation files must follow the approved architectural specifications.
+The highest-level N200 technical requirements are defined by:
 
-The following changes require explicit review:
+"Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+
+The new ISA v3.0.0 specification will define normative instruction behavior once formally approved.
+
+Level 3 subsystem specifications will define their respective interfaces, architectural behavior and implementation contracts.
+
+Implementation files must follow the approved architectural specifications and their corresponding requirements.
+
+The following changes require explicit architectural review:
 
 - Register width or count.
-Vector lane semantics.
-Data type definitions.
-Numeric precision.
-Instruction encoding.
-Memory behavior.
-Tensor execution semantics.
-Synchronization behavior.
-Clock and timing requirements.
+- Vector lane semantics.
+- Data type definitions.
+- Numeric precision.
+- Instruction encoding.
+- Memory behavior.
+- Tensor execution semantics.
+- Synchronization behavior.
+- Clock and timing requirements.
+
 Experimental implementations must not silently become normative architecture.
-All changes must preserve traceability to the corresponding requirement.
+
+All changes must preserve traceability to the corresponding architectural requirement.
+
+No statement in this document authorizes synthesis or physical implementation execution.
+
+SYNTHESIS AUTHORIZATION: NOT APPROVED.
+
 19. IMPLEMENTATION ROADMAP
 
 The redesign will proceed through controlled phases.
@@ -955,45 +998,44 @@ Architectural changes must be documented and traceable.
 Hardware, runtime, compiler and emulator must agree on architectural behavior
 
 22. INITIAL BASELINE FINDINGS
-The following discrepancies were identified during the initial redesign review.
-Component
-Previous State
-Required Direction
-ISA specification
-v2.0.0
-Develop v3.0.0
-Vector architecture
-512-bit specified
-Preserve and fully implement
-Vector RTL
-Four lanes × 16 bits by default
-Redesign for 512-bit contract
-Runtime configuration
-Four vector lanes
-Replace with architectural-width model
-Runtime compute engine
-Four-lane INT16 operations
-Implement full-width semantics
-Numeric formats
-INT8, INT16, FP8, FP16, FP32
-Formalize and evaluate BF16
-ASAP7 plan
-Protects ICS55 and ISA v2
-Update governance
-Frequency
-Experimental points up to 300 MHz
-300 MHz primary target
-ICS55 V2
-Previous implementation priority
-Historical reference only
-These findings establish the redesign motivation.
-They do not constitute evidence that the new architecture has already been implemented.
+    The following discrepancies were identified during the initial redesign review.
+    Component
+    Previous State
+    Required Direction
+    ISA specification
+    v2.0.0
+    Develop v3.0.0
+    Vector architecture
+    512-bit specified
+    Preserve and fully implement
+    Vector RTL
+    Four lanes × 16 bits by default
+    Redesign for 512-bit contract
+    Runtime configuration
+    Four vector lanes
+    Replace with architectural-width model
+    Runtime compute engine
+    Four-lane INT16 operations
+    Implement full-width semantics
+    Numeric formats
+    INT8, INT16, FP8, FP16, FP32
+    Formalize and evaluate BF16
+    ASAP7 plan
+    Protects ICS55 and ISA v2
+    Update governance
+    Frequency
+    Experimental points up to 300 MHz
+    300 MHz primary target
+    ICS55 V2
+    Previous implementation priority
+    Historical reference only
+    These findings establish the redesign motivation.
+    They do not constitute evidence that the new architecture has already been implemented.
 
 23. FINAL ARCHITECTURAL DIRECTIVE
-AINeuronX N200 AI-NATIVE 300 will be developed as a coherent AI-oriented architecture with complete 512-bit vector semantics and a physical implementation designed for a 300 MHz target using ASAP7.
-The design must be optimized as a complete system.
-The vector engine, tensor engine, numeric architecture, memory subsystem, interconnect, control logic, runtime and compiler must be developed under a unified architectural contract.
-The objective is not merely to increase a parameter from four lanes to a larger number.
-The objective is to build a genuinely complete 512-bit AI compute architecture whose behavior is specified, implemented, verified and physically evaluated.
-N200 AI-NATIVE 300 — ARCHITECTURAL REDESIGN AUTHORIZED.
-
+    AINeuronX N200 AI-NATIVE 300 will be developed as a coherent AI-oriented architecture with complete 512-bit vector semantics and a physical implementation designed for a 300 MHz target using ASAP7.
+    The design must be optimized as a complete system.
+    The vector engine, tensor engine, numeric architecture, memory subsystem, interconnect, control logic, runtime and compiler must be developed under a unified architectural contract.
+    The objective is not merely to increase a parameter from four lanes to a larger number.
+    The objective is to build a genuinely complete 512-bit AI compute architecture whose behavior is specified, implemented, verified and physically evaluated.
+    N200 AI-NATIVE 300 — ARCHITECTURAL REDESIGN AUTHORIZED.
