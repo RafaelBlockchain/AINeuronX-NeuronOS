@@ -1,17 +1,32 @@
 
+ 
 `ifndef AX_ISA_DEFS_SV
 `define AX_ISA_DEFS_SV
 
 package ax_isa_pkg;
 
   // ============================================================
-  // AINeuronX N200 ISA v2.0.0
-  // Canonical source: Docs/architecture/N200_ISA_SPEC.md
-  // Instruction width: 32 bits
-  // Vector architecture: 32 x 512-bit registers
+  // AINeuronX N200 — HISTORICAL ISA v2.0.0 PACKAGE
   //
-  // This package defines architectural encodings and structural
-  // legality. It does not claim that execution units are implemented.
+  // Historical specification reference:
+  // Docs/architecture/N200_ISA_SPEC.md
+  //
+  // This package defines the instruction encodings and
+  // structural legality rules of the historical N200 ISA
+  // v2.0.0 implementation baseline.
+  //
+  // The historical specification is NOT the current normative
+  // authority for the N200 architectural redesign.
+  //
+  // N200 ISA v3.0.0 will establish the new instruction contract
+  // after formal review and approval under document governance.
+  //
+  // Historical instruction width: 32 bits
+  // Historical vector architecture: 32 x 512-bit registers
+  //
+  // This package is preserved as historical RTL evidence.
+  // Its constants and legality rules must not be treated as
+  // approved ISA v3.0.0 definitions.
   // ============================================================
 
   // ------------------------------------------------------------
@@ -141,8 +156,9 @@ package ax_isa_pkg;
   localparam int VECTOR_LANE_CAPACITY_32BIT = 16;
   localparam int VECTOR_LANE_CAPACITY_64BIT = 8;
 
-  // VLEN is architecturally seven bits, range 0 through 64.
-  // No dedicated VLEN instruction encoding is allocated in v2.0.0.
+  // Historical ISA v2.0.0 constraint:
+  // No dedicated VLEN instruction encoding was allocated.
+  // This does not constrain the N200 ISA v3.0.0 redesign.
 
   localparam int VLEN_WIDTH = 7;
   localparam logic [6:0] VLEN_MIN = 7'd0;
@@ -162,8 +178,9 @@ package ax_isa_pkg;
   localparam logic MASK_LANE_DISABLED = 1'b0;
   localparam logic MASK_LANE_ENABLED  = 1'b1;
 
-  // No dedicated mask-control instruction encoding is allocated
-  // in N200 ISA v2.0.0.
+  // Historical ISA v2.0.0 constraint:
+  // No dedicated mask-control instruction encoding was allocated.
+  // This does not constrain the N200 ISA v3.0.0 redesign.
 
   // ------------------------------------------------------------
   // Tensor register architecture
@@ -185,7 +202,7 @@ package ax_isa_pkg;
   localparam int DMA_REGISTER_INDEX_WIDTH = 5;
 
   // ------------------------------------------------------------
-  // Canonical N200 opcode allocation
+  // Historical N200 opcode allocation (ISA v2.0.0)
   // Opcode values are the complete six-bit field [27:22].
   // ------------------------------------------------------------
 
@@ -228,7 +245,7 @@ package ax_isa_pkg;
   } ax_opcode_e;
 
   // ------------------------------------------------------------
-  // Canonical opcode-domain validation constants
+  // Historical opcode-domain validation constants (ISA v2.0.0)
   // ------------------------------------------------------------
 
   localparam logic [5:0] SCALAR_OPCODE_MIN = 6'h00;
@@ -482,7 +499,8 @@ package ax_isa_pkg;
   );
     begin
       get_instruction_format = FORMAT_INVALID;
-
+      
+ 
       case (domain)
 
         DOM_SCALAR:
