@@ -1,10 +1,9 @@
-
 AINeuronX N200 — ISA Instruction Matrix
 
 - Document ID: "N200-ISA-MATRIX-001"
 - Architecture Version: "v2.0.0"
-- Status: "NORMATIVE-MATRIX / IMPLEMENTATION-CLOSURE-IN-PROGRESS"
-- Canonical Specification: "Docs/architecture/N200_ISA_SPEC.md"
+- Status: "HISTORICAL — N200 ISA v2.0.0; NOT CURRENT NORMATIVE AUTHORITY"
+- Historical Canonical Specification (ISA v2.0.0): "Docs/architecture/N200_ISA_SPEC.md"
 - Instruction Width: Fixed 32-bit, Little-Endian
 - Vector Register Width: 512-bit (64 bytes)
 - Vector Register Count: 32 ("V0"–"V31")
@@ -12,6 +11,30 @@ AINeuronX N200 — ISA Instruction Matrix
 - DMA Descriptor Size: 64 bytes
 - Descriptor Alignment: 64 bytes
 - Copyright: Copyright (c) 2026 AINeuronX. All rights reserved.
+
+---
+
+HISTORICAL ARCHIVE NOTICE — N200 ISA v2.0.0
+
+DOCUMENT CLASSIFICATION: HISTORICAL IMPLEMENTATION MATRIX
+
+This document preserves the N200 ISA v2.0.0 instruction matrix, architectural register matrix, implementation tracking records, and associated historical validation requirements.
+
+N200 ISA v2.0.0 is no longer the current normative architecture for the N200 redesign. This matrix is not an active normative specification and MUST NOT be used to constrain, define, or validate N200 ISA v3.0.0.
+
+The active N200 architectural authority is governed by:
+
+- "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
+- "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+- "Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
+
+The redesigned N200 instruction set is being developed as N200 ISA v3.0.0. ISA v3.0.0 will become the normative ISA only after its specification is formally reviewed and approved under the N200 document governance process.
+
+All references below to canonical specifications, authority rules, implementation closure, instruction definitions, register definitions, and conformance tracking apply exclusively to the historical N200 ISA v2.0.0 baseline. References to the v2.0.0 ISA specification and Tensor/DMA descriptor specification identify the historical documents governing that version only.
+
+The matrix is retained for traceability, compatibility analysis, and preservation of prior engineering evidence. Its implementation statuses and validation records are historical evidence; they do not establish conformance of the redesigned architecture.
+
+Current status: HISTORICAL REFERENCE ONLY — NOT THE ACTIVE N200 ISA INSTRUCTION MATRIX.
 
 ---
 
@@ -131,7 +154,7 @@ All instructions use a fixed 32-bit encoding.
 
 3.1 Format R — Compute
 
- 31      28 27      22 21      17 16      12 11       7 6         0
+31      28 27      22 21      17 16      12 11       7 6         0
 +----------+----------+----------+----------+----------+-----------+
 |  Domain  |  Opcode  |   dst    |   src0   |   src1   |   flags   |
 |  4 bits  |  6 bits  |  5 bits  |  5 bits  |  5 bits  |  7 bits   |
@@ -139,7 +162,7 @@ All instructions use a fixed 32-bit encoding.
 
 3.2 Format M — Memory / DMA
 
- 31      28 27      22 21      17 16      12 11                    0
+31      28 27      22 21      17 16      12 11                    0
 +----------+----------+----------+----------+----------------------+
 |  Domain  |  Opcode  |   reg    |   base   |         imm          |
 |  4 bits  |  6 bits  |  5 bits  |  5 bits  |       12 bits        |
@@ -147,7 +170,7 @@ All instructions use a fixed 32-bit encoding.
 
 3.3 Format S — Control / Synchronization
 
- 31      28 27      22 21      17 16      12 11                    0
+31      28 27      22 21      17 16      12 11                    0
 +----------+----------+----------+----------+----------------------+
 |  Domain  |  Opcode  |  scope   |   cond   |      imm / offset    |
 |  4 bits  |  6 bits  |  5 bits  |  5 bits  |       12 bits        |
@@ -474,7 +497,6 @@ Instruction flags:
 8.6 T_ACT
 
 Register interpretation:
-
 - "T[dst]": Output tensor.
 - "T[src0]": Input tensor.
 - "src1" MUST be zero.
@@ -594,7 +616,9 @@ Transfer direction:
 - "DMA_LOAD": remote source, local destination.
 - "DMA_STORE": local source, remote destination.
 - "DMA_SEND": local source, NoC remote destination.
-- "DMA_RECV": NoC remote source, local des
+- "DMA_RECV": NoC remote source, local destination.
+
+---
 
 10. Instruction Matrix — Synchronization Domain
 
