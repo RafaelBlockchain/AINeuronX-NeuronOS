@@ -12,15 +12,28 @@ module isa_decoder (
 );
 
     // ============================================================
-    // AINeuronX N200 ISA v2.0.0
-    // Decoder with complete structural instruction validation.
+    // AINeuronX N200 — HISTORICAL ISA v2.0.0 DECODER
     //
-    // Canonical specification:
+    // This decoder belongs to the historical N200 ISA v2.0.0
+    // implementation baseline.
+    //
+    // Historical specification:
     // Docs/architecture/N200_ISA_SPEC.md
     //
-    // Legality definitions:
+    // IMPORTANT:
+    // The historical specification above is NOT the current
+    // normative authority for the N200 architectural redesign.
+    //
+    // The redesigned N200 ISA v3.0.0 will define the new
+    // architectural instruction contract after formal review
+    // and approval under the N200 document governance process.
+    //
+    // Historical legality definitions:
     // src/isa/ax_isa_defs.sv
     // Package: ax_isa_pkg
+    //
+    // This file is preserved as historical RTL evidence and
+    // must not be treated as the approved ISA v3.0.0 decoder.
     // ============================================================
 
     import ax_isa_pkg::*;
@@ -51,6 +64,10 @@ module isa_decoder (
     //
     // Runtime state and execution semantics remain outside
     // this structural decoder.
+    //
+    // These checks implement the historical ISA v2.0.0
+    // structural contract only. They do not establish
+    // ISA v3.0.0 conformance.
     // ------------------------------------------------------------
 
     always_comb begin
