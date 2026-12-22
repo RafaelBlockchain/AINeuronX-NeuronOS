@@ -617,6 +617,7 @@ Transfer direction:
 - "DMA_STORE": local source, remote destination.
 - "DMA_SEND": local source, NoC remote destination.
 - "DMA_RECV": NoC remote source, local destination.
+- "DMA_RECV": NoC remote source, local destination.
 
 ---
 
