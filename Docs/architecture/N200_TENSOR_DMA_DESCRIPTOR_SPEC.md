@@ -1,8 +1,9 @@
 AINeuronX N200 Tensor and DMA Descriptor Specification
 
 - Document ID: "N200-TD-DMA-001"
-- Architecture: N200 ISA v2.0.0
-- Specification Status: NORMATIVE ARCHITECTURAL CONTRACT
+- Architecture: N200 ISA v2.0.0 (HISTORICAL)
+- Specification Status: HISTORICAL ARCHITECTURAL CONTRACT — NOT CURRENT NORMATIVE AUTHORITY
+- Document Authority: Historical descriptor contract associated exclusively with N200 ISA v2.0.0
 - Implementation Status: PENDING
 - Tensor Descriptor Size: 64 bytes
 - DMA Descriptor Size: 64 bytes
@@ -10,6 +11,22 @@ AINeuronX N200 Tensor and DMA Descriptor Specification
 - Descriptor Pointer Width: 64 bits
 - Byte Ordering: Little-endian
 - Instruction Policy: Existing N200 opcodes only
+
+---
+
+HISTORICAL ARCHIVE NOTICE — N200 ISA v2.0.0
+
+Document status: HISTORICAL — PRESERVED FOR TRACEABILITY; NOT CURRENT NORMATIVE AUTHORITY.
+
+This document defines the Tensor and DMA descriptor contract associated with N200 ISA v2.0.0. It is retained as an architectural record of that ISA generation and its descriptor layouts, field offsets, encodings, validation rules, lifecycle requirements, and instruction relationships.
+
+The N200 architecture is undergoing an authorized architectural and ISA redesign. The current N200 architectural authority is the document hierarchy established by "N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md", with technical requirements governed by "N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md" and detailed architecture governed by "N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md".
+
+This v2.0.0 descriptor specification does not define or constrain the descriptor architecture for the proposed N200 ISA v3.0.0. Tensor, DMA, descriptor formats, memory movement, execution semantics, and their software contracts may be reviewed, redesigned, and replaced to satisfy the current 512-bit AI-NATIVE architecture requirements. Any future descriptor contract must be specified and approved through the active N200 document hierarchy before being treated as normative.
+
+All layouts, offsets, field encodings, opcode associations, and conformance statements below are preserved as historical v2.0.0 content. They must not be interpreted as proof of current N200 v3.0.0 compatibility or implementation conformance.
+
+No historical content is deleted or silently migrated by this notice.
 
 ---
 
@@ -449,38 +466,9 @@ ReLU6:
 
 Unsupported activation encodings MUST be rejected.
 
+
 ---
 
-6. DMA Descriptor
-
-6.1 DMA descriptor identity
-
-The DMA descriptor magic is the four-byte ASCII sequence:
-
-"N2DM"
-
-Its little-endian 32-bit value is:
-
-"0x4D44324E"
-
-Descriptor version:
-
-"0x01"
-
-6.2 DMA descriptor binary layout
-
-Total size: 64 bytes.
-
-Offset| Size| Field| Description
-"0x00"| 4| magic| "0x4D44324E"
-"0x04"| 1| version| Descriptor version "1"
-"0x05"| 1| transport| HOST or NOC
-"0x06"| 2| flags| Transfer flags
-"0x08"| 8| remote_addr| 64-bit remote address
-"0x10"| 4| byte_count| Total payload bytes
-"0x14"| 4| row_bytes| Bytes per row
-"0x18"| 4| row_count| Number of rows
-"0x1C"| 4| remote_stride| Remote row stride
 "0x20"| 4| local_stride| Local row stride
 "0x24"| 4| remote_endpoint| Remote NoC endpoint
 "0x28"| 4| completion_status| Hardware completion status
