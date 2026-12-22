@@ -516,13 +516,15 @@ The document explicitly identifies its implementation status as PENDING.
 
 It is an architectural specification, not proof of implementation.
 
-The specification belongs to N200 ISA v2.0.0.
+The specification was a normative architectural contract exclusively within the historical N200 ISA v2.0.0.
+
+It is not current normative authority for the N200 architecture or the proposed N200 ISA v3.0.0.
 
 Because the N200 ISA redesign is now authorized, this historical descriptor contract must be reviewed and migrated into the new approved ISA architecture.
 
 No descriptor implementation should be assumed to exist until RTL and end-to-end verification demonstrate it.
 
-Classification: HISTORICAL NORMATIVE SPECIFICATION — IMPLEMENTATION PENDING; ISA V3 RECONCILIATION REQUIRED.
+Classification: HISTORICAL NORMATIVE CONTRACT FOR ISA V2.0.0 ONLY — NOT CURRENT NORMATIVE AUTHORITY; IMPLEMENTATION PENDING; ISA V3 RECONCILIATION REQUIRED.
 
 13. VERIFICATION AUDIT
 
@@ -636,37 +638,51 @@ Required additional tests include:
 The current tensor subsystem does not demonstrate the complete path:
 
 Tensor Instruction
-    → Decode
-    → Descriptor Fetch
-    → Validation
-    → Memory/DMA
-    → Matrix Buffer
-    → Systolic Execution
-    → Accumulator
-    → Writeback
-    → Retirement
+→ Decode
+→ Descriptor Fetch
+→ Validation
+→ Memory/DMA
+→ Matrix Buffer
+→ Systolic Execution
+→ Accumulator
+→ Writeback
+→ Retirement
 
 The existing RTL provides only part of this execution path.
 
 The following architectural elements must be established:
 
 1. Canonical tensor instruction interface.
+
 2. Tensor descriptor engine.
+
 3. Descriptor validation.
+
 4. Numeric format selection.
+
 5. Operand conversion.
+
 6. Accumulator precision control.
+
 7. Rounding and overflow behavior.
+
 8. Tensor scheduling.
+
 9. Matrix buffer banking.
+
 10. Memory transaction interface.
+
 11. DMA integration.
+
 12. Systolic array execution.
+
 13. Result validity and completion semantics.
+
 14. Architectural writeback.
+
 15. Exception and retirement behavior.
 
-15. REQUIRED N200 TENSOR ARCHITECTURE
+16. REQUIRED N200 TENSOR ARCHITECTURE
 
 The target subsystem should be organized around the following logical structure:
 
@@ -753,44 +769,74 @@ The tensor subsystem must be evaluated within the complete ASAP7 design methodol
 The recommended implementation sequence is:
 
 1. Establish the new N200 tensor architectural contract.
+
 2. Reconcile tensor descriptors with the new ISA baseline.
+
 3. Define numeric format and accumulator semantics.
+
 4. Establish the canonical tensor instruction interface.
+
 5. Define tensor descriptor fetch and validation.
+
 6. Define the memory transaction interface.
+
 7. Redesign matrix buffers and bank scheduling.
+
 8. Preserve and adapt reusable systolic dataflow.
+
 9. Redesign processing elements for approved numeric formats.
+
 10. Implement accumulator and rounding behavior.
+
 11. Implement tensor completion and writeback.
+
 12. Integrate DMA.
+
 13. Integrate the canonical N200 top.
+
 14. Integrate the 512-bit vector architecture.
+
 15. Integrate tensor execution with the 3D compute architecture.
+
 16. Build complete tensor verification.
+
 17. Evaluate synthesis and timing only after the required authorization.
 
-19. ACCEPTANCE CRITERIA
+18. ACCEPTANCE CRITERIA
 
 The N200 tensor subsystem can only be classified as implemented after:
 
 1. The canonical tensor instruction contract exists.
+
 2. Descriptor execution is functional.
+
 3. Descriptor validation is complete.
+
 4. Numeric format behavior is verified.
+
 5. Accumulator behavior is deterministic.
+
 6. Matrix loading is memory-backed.
+
 7. DMA transfers are functional.
+
 8. Systolic arithmetic is verified.
+
 9. General matrix multiplication is verified.
+
 10. Backpressure and stalls are handled correctly.
+
 11. Completion and writeback are architecturally correct.
+
 12. The subsystem integrates with the 512-bit architecture.
+
 13. The tensor path integrates with the canonical N200 top.
+
 14. End-to-end verification passes reproducibly.
+
 15. Timing and physical implementation evidence are available for the approved target.
 
-20. FINAL AUDIT STATUS
+16. FINAL AUDIT STATUS
 
 Area| Status
 Signed integer systolic PE| FUNCTIONAL PROTOTYPE
