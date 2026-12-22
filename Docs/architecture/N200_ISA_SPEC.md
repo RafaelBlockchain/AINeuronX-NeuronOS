@@ -1,9 +1,8 @@
-
 AINeuronX N200 Instruction Set Architecture (ISA) Specification
 
 - Document ID: "N200-ISA-SPEC-001"
 - Architecture Version: "v2.0.0"
-- Status: "NORMATIVE BASELINE — IMPLEMENTATION CLOSURE IN PROGRESS"
+- Status: "HISTORICAL — N200 ISA v2.0.0; NOT CURRENT NORMATIVE AUTHORITY"
 - Target Implementation: "55 nm CMOS (ICS55)" @ "75 MHz" nominal
 - Instruction Width: Fixed "32-bit" word
 - Byte Ordering: Little-endian
@@ -15,22 +14,53 @@ AINeuronX N200 Instruction Set Architecture (ISA) Specification
 - Descriptor Alignment: "64 bytes"
 - Supersedes: "v1.0.0" and "N200-ISA-MATRIX-001" (Reconciliation Draft)
 
+HISTORICAL ARCHIVE NOTICE — N200 ISA v2.0.0
+
+DOCUMENT CLASSIFICATION: HISTORICAL ARCHITECTURAL RECORD
+
+This document preserves the complete N200 ISA v2.0.0 specification as an immutable historical engineering reference.
+
+N200 ISA v2.0.0 is no longer the current normative architecture for the N200 redesign.
+
+The active N200 architectural authority is governed by:
+
+- "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
+- "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+- "Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
+
+The redesigned N200 instruction set is being developed as N200 ISA v3.0.0. ISA v3.0.0 will become the normative ISA only after its specification is formally reviewed and approved under the N200 document governance process.
+
+All instruction encodings, register definitions, descriptor relationships, implementation-closure statements, and normative language below describe the historical v2.0.0 architecture only. They must not be interpreted as requirements or restrictions on the v3.0.0 redesign.
+
+This archive is retained to preserve historical decisions, compatibility information, implementation evidence, and traceability. It is not deleted, superseded in place, or retroactively rewritten.
+
+Current status: HISTORICAL REFERENCE ONLY — NOT THE ACTIVE N200 ISA SPECIFICATION.
+
 ---
 
 1. Architectural Overview and Governing Rules
 
-1. The AINeuronX N200 ISA is an independent, clean-sheet 32-bit instruction set designed for systolic tensor acceleration, SIMD vector processing, and deterministic DMA orchestration. It is not a derivative of RISC-V, ARM, or CUDA.
-2. This document is the canonical architectural specification for N200 ISA v2.0.0. Any discrepancy between this document, the instruction matrix, compiler, emulator, RTL, and virtual runtime MUST be resolved through the N200 v2.0.0 closure process.
-3. Bits "[31:28]" with values "0x5" through "0xE" are reserved for future N300 extensions. These domains MUST be rejected by N200 implementations.
-4. Domain "0xF" is reserved. No System Trap or Debug instruction is architecturally allocated in N200 ISA v2.0.0.
-5. Every instruction is exactly 32 bits. Instruction addresses advance in four-byte units unless modified by a control-flow instruction.
-6. Register specifiers are five bits wide and address 32 entries per architectural register file, except the eight-entry vector mask file.
-7. The vector register file consists of 32 registers, each exactly 512 bits (64 bytes). This is an architectural requirement independent of any narrower current implementation.
-8. An instruction being specified does not imply that it is implemented in RTL, emulator, compiler, or N200 Virtual Runtime. Implementation conformance MUST be verified independently.
-9. A 512-bit vector register does not imply FP64 or INT64 arithmetic. Only explicitly defined data types are valid for arithmetic instructions.
-10. Tensor and DMA descriptor contracts are defined by this document together with "Docs/architecture/N200_TENSOR_DMA_DESCRIPTOR_SPEC.md". The descriptor document is normative for binary descriptor layouts; this document is normative for instruction encoding and architectural instruction behavior.
+2. The AINeuronX N200 ISA is an independent, clean-sheet 32-bit instruction set designed for systolic tensor acceleration, SIMD vector processing, and deterministic DMA orchestration. It is not a derivative of RISC-V, ARM, or CUDA.
 
-2. Architectural Register Model
+3. This document is the canonical architectural specification for N200 ISA v2.0.0. Any discrepancy between this document, the instruction matrix, compiler, emulator, RTL, and virtual runtime MUST be resolved through the N200 v2.0.0 closure process.
+
+4. Bits "[31:28]" with values "0x5" through "0xE" are reserved for future N300 extensions. These domains MUST be rejected by N200 implementations.
+
+5. Domain "0xF" is reserved. No System Trap or Debug instruction is architecturally allocated in N200 ISA v2.0.0.
+
+6. Every instruction is exactly 32 bits. Instruction addresses advance in four-byte units unless modified by a control-flow instruction.
+
+7. Register specifiers are five bits wide and address 32 entries per architectural register file, except the eight-entry vector mask file.
+
+8. The vector register file consists of 32 registers, each exactly 512 bits (64 bytes). This is an architectural requirement independent of any narrower current implementation.
+
+9. An instruction being specified does not imply that it is implemented in RTL, emulator, compiler, or N200 Virtual Runtime. Implementation conformance MUST be verified independently.
+
+10. A 512-bit vector register does not imply FP64 or INT64 arithmetic. Only explicitly defined data types are valid for arithmetic instructions.
+
+11. Tensor and DMA descriptor contracts are defined by this document together with "Docs/architecture/N200_TENSOR_DMA_DESCRIPTOR_SPEC.md". The descriptor document is normative for binary descriptor layouts; this document is normative for instruction encoding and architectural instruction behavior.
+
+12. Architectural Register Model
 
 Each processing tile ("AINeuronX_TILE_XY") and global controller exposes partitioned, domain-specific register files.
 
@@ -113,7 +143,7 @@ All instructions use a fixed 32-bit word with a 10-bit universal header "[31:22]
 
 3.1 Format R — Compute
 
- 31      28 27      22 21      17 16      12 11       7 6         0
+31      28 27      22 21      17 16      12 11       7 6         0
 +----------+----------+----------+----------+----------+-----------+
 |  Domain  |  Opcode  |   dst    |   src0   |   src1   |   flags   |
 |  (4-bit) |  (6-bit) |  (5-bit) |  (5-bit) |  (5-bit) |  (7-bit)  |
@@ -121,7 +151,7 @@ All instructions use a fixed 32-bit word with a 10-bit universal header "[31:22]
 
 3.2 Format M — Memory / DMA
 
- 31      28 27      22 21      17 16      12 11                    0
+31      28 27      22 21      17 16      12 11                    0
 +----------+----------+----------+----------+----------------------+
 |  Domain  |  Opcode  |   reg    |   base   |         imm          |
 |  (4-bit) |  (6-bit) |  (5-bit) |  (5-bit) |       (12-bit)       |
@@ -129,7 +159,7 @@ All instructions use a fixed 32-bit word with a 10-bit universal header "[31:22]
 
 3.3 Format S — Control / Synchronization
 
- 31      28 27      22 21      17 16      12 11                    0
+31      28 27      22 21      17 16      12 11                    0
 +----------+----------+----------+----------+----------------------+
 |  Domain  |  Opcode  |  scope   |   cond   |      imm / offset    |
 |  (4-bit) |  (6-bit) |  (5-bit) |  (5-bit) |       (12-bit)       |
@@ -347,7 +377,6 @@ Tensor operations MUST complete their architectural effects before retiring. A r
 
 A "SYNC" instruction remains a pipeline ordering fence for covered operations that may still be in flight in an implementation. It does not convert a synchronous Tensor instruction into an asynchronous operation.
 
-
 5.4 DMA Domain
 
 Mnemonic| Opcode| Format| Syntax| Semantics
@@ -393,87 +422,52 @@ The remote address is obtained from the descriptor's 64-bit "remote_addr".
 Address calculations for all rows MUST be checked for overflow.
 
 5.4.4 DMA Completion
-
 Completion status values:
-
-Value| Meaning
-"0x00000000"| IDLE
-"0x00000001"| IN_PROGRESS
-"0x00000002"| COMPLETE
-"0x00000003"| ERROR
-
+Value| Meaning "0x00000000"| IDLE "0x00000001"| IN_PROGRESS "0x00000002"| COMPLETE "0x00000003"| ERROR
 Error codes:
-
-Value| Meaning
-"0x00000000"| No error
-"0x00000001"| Invalid descriptor
-"0x00000002"| Address overflow
-"0x00000003"| Alignment error
-"0x00000004"| Invalid endpoint
-"0x00000005"| Memory or bus error
-"0x00000006"| Transfer timeout
-
+Value| Meaning "0x00000000"| No error "0x00000001"| Invalid descriptor "0x00000002"| Address overflow "0x00000003"| Alignment error "0x00000004"| Invalid endpoint "0x00000005"| Memory or bus error "0x00000006"| Transfer timeout
 Software MUST initialize completion status to IDLE and error code to zero before launching a transfer.
 
 Hardware MUST set IN_PROGRESS after accepting a transfer and MUST report COMPLETE or ERROR when the transfer reaches a terminal state. The error code MUST be written before or together with the transition to ERROR.
-
 A transfer MUST NOT be reported COMPLETE before its writes are visible in the destination memory domain defined by the implementation.
-
 5.4.5 DMA_WAIT
 
 "DMA_WAIT" selects its descriptor using "D[reg]".
-
-- "base" MUST equal zero.
-- "imm" MUST equal zero.
-- It waits until completion status is COMPLETE or ERROR.
-- It returns only after a terminal status is observed.
-- ERROR completion MUST be reported as a DMA execution fault.
-
+"base" MUST equal zero.
+"imm" MUST equal zero.
+It waits until completion status is COMPLETE or ERROR.
+It returns only after a terminal status is observed.
+ERROR completion MUST be reported as a DMA execution fault.
 The encoding restriction applies to the complete Format M payload, not merely to the base field.
-
 5.5 Synchronization Domain
-
-Mnemonic| Opcode| Format| Syntax| Semantics
-"SYNC"| "0x38"| S| "SYNC"| Pipeline fence for covered active Vector and Tensor operations.
-"BARRIER"| "0x39"| S| "BARRIER scope"| Synchronization barrier using the encoded tile-group scope.
-"SYNC_DMA"| "0x3A"| S| "SYNC_DMA"| Architectural visibility fence for covered completed DMA writes.
-
+Mnemonic| Opcode| Format| Syntax| Semantics "SYNC"| "0x38"| S| "SYNC"| Pipeline fence for covered active Vector and Tensor operations. "BARRIER"| "0x39"| S| "BARRIER scope"| Synchronization barrier using the encoded tile-group scope. "SYNC_DMA"| "0x3A"| S| "SYNC_DMA"| Architectural visibility fence for covered completed DMA writes.
 5.5.1 SYNC
 
 "SYNC" waits until all previously issued Vector and Tensor operations covered by its architectural scope have retired or faulted.
-
 "SYNC" does not replace "DMA_WAIT" and does not by itself establish DMA destination-memory visibility.
-
 5.5.2 SYNC_DMA
-
 "SYNC_DMA" establishes the architectural visibility fence for completed DMA writes within its defined visibility scope.
-
 A transfer acceptance event is not a completion event. Implementations MUST NOT expose a DMA transfer as complete before the required destination visibility is established.
-
 5.5.3 BARRIER
-
 "BARRIER" synchronizes the participating tile group identified by its scope field.
 
 Encoding:
-
-- "scope[4:0]" identifies a configured tile-group ID in the range 0–31.
-- "cond[4:0]" MUST be zero.
-- "imm[11:0]" MUST be zero.
-- Any nonzero "cond" or "imm" value MUST raise "illegal_instr".
-
+"scope[4:0]" identifies a configured tile-group ID in the range 0–31.
+"cond[4:0]" MUST be zero.
+"imm[11:0]" MUST be zero.
+Any nonzero "cond" or "imm" value MUST raise "illegal_instr".
 Tile-group configuration:
-
-- The platform MUST define the tile-group configuration before BARRIER execution.
-- Each configured group ID MUST identify at least one participating tile.
-- Group IDs range from 0 through 31. This range does not imply that all IDs are configured.
-- A scope referring to an unconfigured group MUST raise "illegal_instr".
-- Tile-group membership MUST remain stable while a barrier operation for that group is pending.
-- The same tile-group configuration MUST be used by compiler target validation, emulator execution, and RTL execution.
+The platform MUST define the tile-group configuration before BARRIER execution.
+Each configured group ID MUST identify at least one participating tile.
+Group IDs range from 0 through 31. This range does not imply that all IDs are configured.
+A scope referring to an unconfigured group MUST raise "illegal_instr".
+Tile-group membership MUST remain stable while a barrier operation for that group is pending.
+The same tile-group configuration MUST be used by compiler target validation, emulator execution, and RTL execution.
 
 Synchronization behavior:
+Every participating tile MUST reach the matching BARRIER before the group barrier is released.
+A tile MUST NOT pass the barrier until all participating tiles in that configured group have reached the same barrier instance.
 
-- Every participating tile MUST reach the matching BARRIER before the group barrier is released.
-- A tile MUST NOT pass the barrier until all participating tiles in that configured group have reached the same barrier instance.
 - Barrier completion MUST release all participating tiles consistently.
 - Implementations MUST prevent mismatched group membership or configuration changes from causing premature barrier release.
 
@@ -487,19 +481,31 @@ Validation:
 
 6. Illegal Instructions and Architectural Faults
 
-1. A reserved domain MUST raise "illegal_instr".
-2. An unassigned opcode MUST raise "illegal_instr".
-3. A reserved DType MUST raise "illegal_instr".
-4. Unsupported instruction modifiers MUST raise "illegal_instr".
-5. Invalid register specifiers MUST raise "illegal_instr".
-6. Invalid VLEN or lane configurations MUST raise an illegal-operation exception.
-7. Invalid Tensor or DMA descriptors MUST NOT be executed.
-8. A descriptor validation failure MUST NOT silently start a partial Tensor operation or DMA transfer.
-9. A DMA execution error MUST be reported through the descriptor status/error contract and the architectural fault mechanism.
-10. Hardware, emulator, and compiler legality checks MUST agree.
-11. A BARRIER instruction with nonzero "cond" or "imm" fields MUST raise "illegal_instr".
-12. A BARRIER instruction referencing an unconfigured tile-group ID MUST raise "illegal_instr".
-13. A BARRIER instruction MUST NOT execute using an undefined or changing tile-group configuration.
+7. A reserved domain MUST raise "illegal_instr".
+
+8. An unassigned opcode MUST raise "illegal_instr".
+
+9. A reserved DType MUST raise "illegal_instr".
+
+10. Unsupported instruction modifiers MUST raise "illegal_instr".
+
+11. Invalid register specifiers MUST raise "illegal_instr".
+
+12. Invalid VLEN or lane configurations MUST raise an illegal-operation exception.
+
+13. Invalid Tensor or DMA descriptors MUST NOT be executed.
+
+14. A descriptor validation failure MUST NOT silently start a partial Tensor operation or DMA transfer.
+
+15. A DMA execution error MUST be reported through the descriptor status/error contract and the architectural fault mechanism.
+
+16. Hardware, emulator, and compiler legality checks MUST agree.
+
+17. A BARRIER instruction with nonzero "cond" or "imm" fields MUST raise "illegal_instr".
+
+18. A BARRIER instruction referencing an unconfigured tile-group ID MUST raise "illegal_instr".
+
+19. A BARRIER instruction MUST NOT execute using an undefined or changing tile-group configuration.
 
 The exact exception delivery mechanism is implementation-specific. Architectural fault classification MUST remain consistent.
 
