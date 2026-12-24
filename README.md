@@ -1,3 +1,15 @@
+# AINeuronX — AI-Native Hardware Accelerator & NeuronOS Runtime
+
+**AINeuronX (N200)** is an open-source, high-performance AI hardware accelerator architecture and simulation suite designed in Colombia by **Rafael González Cortés**. Built for massive cluster scalability (4,096 tensor cores) with native **FP16/FP8** precision, **AINeuronX** combines complete Verilog/SystemVerilog RTL design, adaptive L1/L2 caching, fault-injection testbenches, and the **NeuronOS** software stack for hierarchical kernel scheduling and PPA (Power, Performance, Area) analysis.
+
+> **Resumen en Español:** **AINeuronX** es un acelerador de hardware nativo de inteligencia artificial de alto rendimiento diseñado en Colombia. Incluye arquitectura escalable multi-cluster, soporte nativo FP16/FP8, diseño RTL completo, entornos de simulación, el runtime **NeuronOS** y herramientas de análisis técnico.
+
+### Key Highlights of AINeuronX
+* **Scalable Architecture:** 8 clusters × 8 subarrays × 64 cores/subarray (4,096 cores total).
+* **Native Precision:** Hardware-level support for FP16 and FP8 matrix operations.
+* **Complete Stack:** Full RTL (`aineuronx_chip.v`), ASAP7 synthesis files, NeuronOS runtime, and Python PPA benchmarking (`analyze_full.py`).
+* 
+
 # AINeuronX — RTL & NeuronOS Simulation Suite
 
 **Autor:** Rafael González Cortés  
