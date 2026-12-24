@@ -10,7 +10,7 @@
 * **Complete Stack:** Full RTL (`aineuronx_chip.v`), ASAP7 synthesis files, NeuronOS runtime, and Python PPA benchmarking (`analyze_full.py`).
 * 
 
-# AINeuronX — RTL & NeuronOS Simulation Suite
+# AINeuronX — RTL & NeuronOS.
 
 **Autor:** Rafael González Cortés  
 **Proyecto:** AINeuronX — AI-native accelerator + NeuronOS  
