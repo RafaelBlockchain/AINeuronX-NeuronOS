@@ -1,10 +1,10 @@
 N200 TENSOR ARCHITECTURE SPECIFICATION
 
 - Document ID: "N200-TENSOR-ARCH-001"
-- Document Version: "0.2.0"
+- Document Version: "0.2.1"
 - Architecture: AINeuronX N200 AI-NATIVE
 - Architecture Target: N200 ISA v3.0.0
-- Status: "PROPOSED — ARCHITECTURAL REVIEW REQUIRED"
+- Status: "PROPOSED — CONSISTENCY REVIEW COMPLETED; NORMATIVE APPROVAL PENDING"
 - Document Authority: LEVEL 3 — NORMATIVE SUBSYSTEM SPECIFICATION (PROPOSED)
 - Parent Requirements: "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
 - Parent Architecture: "Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
@@ -264,14 +264,20 @@ A format appearing in the supported evaluation set does not automatically imply 
 
 6.3 Integer accumulation
 
-The approved architectural integer accumulation model is:
+The tensor proposal retains 64-bit modular integer accumulation as its proposed arithmetic baseline for architectural evaluation.
 
-- Accumulator width: 64 bits.
-- Accumulator arithmetic: modular.
-- Overflow behavior: wrap modulo (2^{64}).
-- Implicit saturation: not permitted.
+This is a tensor-level proposal and is not, by itself, a finalized N200-wide numeric decision.
 
-For an integer accumulation operation:
+The final accumulator width and integer accumulation semantics must be reconciled with the Level 2 numeric architecture requirements and formally established by the future N200 Numeric Architecture and ISA v3.0.0 contracts.
+
+The proposed 64-bit behavior is:
+
+- Candidate accumulator width: 64 bits.
+- Candidate accumulator arithmetic: modular.
+- Candidate overflow behavior: wrap modulo (2^{64}).
+- Implicit saturation: not permitted unless explicitly defined by the approved numeric and ISA contracts.
+
+For the proposed 64-bit modular evaluation model:
 
 [
 ACC_{new} = (ACC_{old} + A \times B) \bmod 2^{64}
@@ -279,31 +285,37 @@ ACC_{new} = (ACC_{old} + A \times B) \bmod 2^{64}
 
 Operand interpretation, signedness, product formation, sign extension and result narrowing must be defined by the numeric and ISA contracts.
 
-The 64-bit modular accumulator rule must be applied consistently by the reference model, emulator, runtime and eventual RTL implementation.
+The 64-bit modular model must not be declared globally normative or implemented as a conformance requirement until its compatibility with the global accumulator architecture has been formally established.
 
 6.4 Floating-point accumulation
 
-The approved architectural floating-point accumulation baseline is FP32.
+FP32 is retained as the proposed floating-point tensor accumulation baseline.
 
-Floating-point tensor operations using lower-precision input formats must use the explicitly selected accumulator format defined by the operation contract.
+Its final normative status must be coordinated with the N200 Numeric Architecture and ISA v3.0.0 specifications.
 
-FP32 accumulation approval does not imply that every input-format combination has already been implemented or verified.
+Floating-point tensor operations using lower-precision input formats must use the explicitly selected accumulator format defined by the approved operation contract.
+
+FP32 accumulation approval within this proposal does not imply that every input-format combination has already been implemented, verified or globally approved.
 
 Exceptional values, subnormal handling, overflow, underflow and invalid operations must have deterministic, documented behavior before conformance can be claimed.
 
 6.5 Fused multiply-add
 
-Floating-point fused multiply-add (FMA) is the approved arithmetic behavior for operations defined as fused multiply-accumulate.
+Floating-point fused multiply-add (FMA) is the proposed arithmetic behavior for tensor operations explicitly defined as fused multiply-accumulate.
 
 A fused operation must compute the product and addition with a single final rounding step, rather than silently rounding the product as an independent intermediate result.
 
 The exact operand formats, accumulator format, result conversion and exception behavior must be specified for each legal operation combination.
 
-Integer modular accumulation remains governed by Section 6.3 and must not be reinterpreted as floating-point FMA.
+The final normative FMA contract must be coordinated with the N200 Numeric Architecture and ISA v3.0.0 specifications.
+
+Integer modular accumulation must not be reinterpreted as floating-point FMA.
 
 6.6 Rounding
 
-Round to nearest, ties to even (RNE) is the approved default rounding mode for numeric conversions and rounded floating-point results.
+Round to nearest, ties to even (RNE) is the proposed default rounding mode for numeric conversions and rounded floating-point results.
+
+The final normative rounding contract must be coordinated with the N200 Numeric Architecture and ISA v3.0.0 specifications.
 
 The numeric contract must identify every point where rounding occurs.
 
@@ -311,9 +323,11 @@ An implementation must not introduce additional intermediate rounding steps that
 
 6.7 Saturation and overflow
 
-Implicit saturation is not permitted.
+Implicit saturation is not permitted as an undocumented implementation behavior.
 
-Integer accumulator overflow follows the 64-bit modular rule in Section 6.3.
+Integer accumulator overflow must follow the final approved integer accumulation contract.
+
+The proposed 64-bit modular behavior in Section 6.3 remains subject to global numeric architecture reconciliation.
 
 Floating-point overflow and exceptional-value behavior must follow the selected floating-point format and the finalized numeric contract.
 
@@ -371,7 +385,7 @@ The selected reference dataflow organization is Output-Stationary.
 
 7.2 Output-Stationary reference organization
 
-Output-Stationary is the approved architectural reference organization for the N200 Tensor systolic execution model.
+Output-Stationary is the proposed architectural reference organization for the N200 Tensor systolic execution model.
 
 Its defining behavior is:
 
@@ -432,7 +446,7 @@ Before any adaptation or integration, the implementation must be reviewed for:
 - Operation ownership.
 - Backpressure compatibility.
 
-The existing implementation is not automatically compliant with the approved 64-bit modular accumulator or the floating-point arithmetic contract.
+The existing implementation is not automatically compliant with the proposed 64-bit modular accumulator or the floating-point arithmetic contract.
 
 7.5 Systolic propagation
 
@@ -577,7 +591,7 @@ This overlap must not compromise:
 - Accumulator correctness.
 - Backpressure behavior.
 
-Double buffering is an approved architectural capability to evaluate, not a fixed physical implementation requirement.
+Double buffering is an architectural capability to evaluate, not a fixed physical implementation requirement.
 
 The number of buffers and their capacities remain open pending resource analysis.
 
@@ -767,11 +781,15 @@ Concurrent operations must not corrupt each other's partial sums.
 
 10.5 Accumulator arithmetic
 
-Integer accumulation must follow the 64-bit modular behavior defined in Section 6.3.
+Integer accumulation must follow the final integer accumulation contract established by the N200 Numeric Architecture and ISA v3.0.0 specifications.
 
-Floating-point accumulation must follow the FP32 baseline and FMA/RNE rules defined in Section 6.
+The proposed 64-bit modular model in Section 6.3 is a tensor evaluation baseline pending global numeric architecture reconciliation.
 
-No implementation may silently substitute a narrower accumulator or different overflow behavior.
+Floating-point accumulation must follow the final approved floating-point accumulator, FMA and rounding contracts.
+
+The proposed FP32, FMA and RNE behavior in Section 6 remains subject to that coordination.
+
+No implementation may silently substitute a narrower accumulator or different overflow behavior from the finally approved contract.
 
 10.6 Result validity
 
@@ -1367,7 +1385,9 @@ Tensor results must be compared against an independent reference model.
 
 The reference model must not reuse the same RTL arithmetic implementation as its only oracle.
 
-The model must implement the approved numeric and accumulation semantics.
+The model must implement the final approved numeric and accumulation semantics.
+
+Until the global numeric contracts are approved, tests of the proposed 64-bit modular, FP32, FMA and RNE behavior must be identified as proposal-level evaluation tests rather than final architectural conformance tests.
 
 18.3 Matrix multiplication
 
@@ -1408,9 +1428,11 @@ Tests must cover:
 - Accumulation.
 - FMA behavior.
 
-Integer tests must verify 64-bit modular accumulation and absence of implicit saturation.
+Integer tests must verify the final approved integer accumulation semantics and absence of implicit saturation.
 
-Floating-point tests must verify FP32 accumulation and the specified fused rounding behavior.
+Until the global accumulator contract is approved, 64-bit modular accumulation tests must be identified as evaluation tests.
+
+Floating-point tests must verify the final approved accumulator precision and fused rounding behavior.
 
 18.5 Accumulator tests
 
@@ -1428,6 +1450,8 @@ Verification must include:
 - Repeated operations.
 - Stalls during accumulation.
 - Operation cancellation.
+
+Tests of proposed numeric behavior must remain distinguished from final conformance evidence until the corresponding global contracts are approved.
 
 18.6 Memory and DMA tests
 
@@ -1498,7 +1522,6 @@ Tests must include:
 - Safe resource release.
 - Reset during execution.
 - Recovery after failure.
-- Prevention of stale response corruption.
 
 18.10 End-to-end tests
 
@@ -1747,16 +1770,16 @@ Reproducible physical-design evidence establishes the achieved results and remai
 
 21. ARCHITECTURAL ACCEPTANCE CRITERIA
 
-The N200 Tensor Subsystem cannot be declared architecturally complete until all applicable requirements are demonstrated.
+The N200 Tensor Subsystem cannot be declared architecturally complete until all applicable requirements are demonstrated and the relevant cross-subsystem contracts have been approved.
 
 ID| Requirement| Acceptance evidence
 TENSOR-001| ISA v3-compatible tensor operation interface| ISA and integration conformance
 TENSOR-002| General matrix multiplication| Independent differential tests
 TENSOR-003| Matrix multiply-accumulate| Arithmetic reference tests
 TENSOR-004| Seven-format evaluation set| Dedicated format verification
-TENSOR-005| 64-bit modular integer accumulation| Bit-exact overflow tests
-TENSOR-006| FP32 floating-point accumulation| Numeric reference tests
-TENSOR-007| FMA and RNE behavior| Bit-exact arithmetic tests
+TENSOR-005| Integer accumulation semantics| Bit-exact tests against the final approved accumulator contract
+TENSOR-006| Floating-point accumulation| Numeric reference tests against the final approved accumulator contract
+TENSOR-007| FMA and rounding behavior| Bit-exact arithmetic tests against the final approved numeric contract
 TENSOR-008| Output-Stationary reference execution| PE and array verification
 TENSOR-009| Correct systolic operand propagation| Wavefront and stall tests
 TENSOR-010| Non-square matrix execution| General matrix tests
@@ -1787,17 +1810,21 @@ A successful 2×2 matrix test is insufficient to claim general matrix multiplica
 
 A declared interface is insufficient to claim functional memory, DMA or writeback behavior.
 
-22. CLOSED ARCHITECTURAL DECISIONS
+Numeric acceptance criteria must use the final approved N200 numeric and ISA contracts. Evaluation against a proposed numeric baseline does not establish final architectural conformance.
 
-The following architectural decisions were reviewed and approved for version 0.2.0.
+22. CLOSED DECISIONS WITHIN THIS PROPOSAL
 
-Decision area| Approved architectural decision
-Numeric format set| INT8, INT16, FP8 E4M3FN, FP8 E5M2, FP16, BF16 and FP32
-Integer accumulation| 64-bit modular arithmetic
-Floating-point accumulation| FP32
-Floating-point fused operation| FMA
-Rounding| RNE
-Implicit saturation| Not permitted
+The following architectural decisions are closed within the scope of the v0.2.1 tensor proposal.
+
+Their closure means that this proposal has selected a coherent reference direction. It does not mean that every decision has received independent Level 1 or Level 2 normative approval.
+
+Decision area| Proposed tensor baseline
+Numeric format set| INT8, INT16, FP8 E4M3FN, FP8 E5M2, FP16, BF16 and FP32 as the architectural evaluation set
+Integer accumulation| 64-bit modular arithmetic proposed for evaluation; pending global numeric architecture reconciliation
+Floating-point accumulation| FP32 proposed baseline; pending global numeric architecture reconciliation
+Floating-point fused operation| FMA proposed behavior; pending global numeric architecture reconciliation
+Rounding| RNE proposed default; pending global numeric architecture reconciliation
+Implicit saturation| Not permitted as an undocumented behavior
 Reference dataflow| Output-Stationary
 PE accumulation| Local accumulation state associated with output ownership
 Operand A propagation| Horizontal
@@ -1821,18 +1848,22 @@ Error handling| Isolated by operation
 Recovery| Safe resource release and diagnostic preservation
 Verification| Independent reference models, general matrices, concurrency, full-load and end-to-end tests
 
-Approval of these decisions is architectural and documentary.
+The decisions in this table establish the internal architectural direction of this proposal.
 
-It does not establish that the corresponding RTL, runtime, DMA or physical implementation already exists.
+They do not establish that the corresponding RTL, runtime, DMA or physical implementation already exists.
+
+They do not override the Level 1 requirements, Level 2 master architecture, ISA v3.0.0 or future global numeric contracts.
+
+Any decision requiring authority outside this Level 3 tensor specification remains conditional on that authority.
 
 23. OPEN PARAMETERS AND CROSS-SUBSYSTEM DEPENDENCIES
 
-The seven architectural decision blocks are closed.
-
-The following implementation parameters and cross-subsystem contracts remain open and must be resolved before the relevant implementation contracts can be finalized.
+The tensor proposal closes its internal reference architecture while leaving the following implementation parameters and cross-subsystem contracts open.
 
 Open item| Required analysis or authority
 Legal numeric format combinations| Numeric architecture and ISA v3
+Final integer accumulator width and overflow semantics| N200 Numeric Architecture and ISA v3
+Final floating-point accumulator semantics| N200 Numeric Architecture and ISA v3
 Exact floating-point exceptional-value behavior| Numeric architecture
 Physical systolic array dimensions| Area, timing, routing and workload analysis
 PE pipeline depth| Microarchitecture and timing analysis
@@ -1854,9 +1885,11 @@ Global reset scope| System architecture
 Partial-write visibility and recovery| Memory and tensor contracts
 Physical implementation limits| ASAP7 qualification and implementation analysis
 
-These open items do not invalidate the approved architectural decisions.
+These open items do not invalidate the proposed tensor reference architecture.
 
-They must not be converted silently into implementation assumptions.
+They must not be converted silently into implementation assumptions or normative global decisions.
+
+The 64-bit modular integer accumulation, FP32 floating-point accumulation, FMA and RNE selections remain proposed tensor baselines until the global numeric architecture and ISA contracts establish their final normative status.
 
 24. GOVERNANCE AND CHANGE CONTROL
 
@@ -1879,6 +1912,8 @@ This document becomes an approved normative baseline only after:
 5. Explicit architectural approval.
 6. Version and status update.
 
+The consistency review recorded in version 0.2.1 does not, by itself, constitute normative architectural approval.
+
 24.2 Cross-subsystem change control
 
 Changes to the ISA instruction contract must be coordinated with the ISA v3.0.0 specification.
@@ -1889,7 +1924,7 @@ Changes to DMA behavior must be coordinated with the N200 DMA Architecture and D
 
 Changes to concurrency and synchronization must be coordinated with the N200 Parallel and Concurrent Execution Specification.
 
-Changes to numeric behavior must be coordinated with the N200 numeric architecture and ISA specifications.
+Changes to numeric behavior must be coordinated with the N200 Numeric Architecture and ISA specifications.
 
 24.3 Implementation governance
 
@@ -1917,13 +1952,15 @@ The N200 Tensor Subsystem will retain the existing integer MAC and systolic prop
 
 The new architecture will not be constrained by the limitations of the historical implementation.
 
-Output-Stationary is the approved reference organization for systolic execution.
+Output-Stationary is the proposed reference organization for systolic execution.
 
 The subsystem must support multiple independent tensor operations with explicit operation identity, dependency tracking, resource ownership, isolated accumulator state and independent completion.
 
 Memory-backed operand acquisition, real DMA data movement, transactional writeback and end-to-end backpressure are mandatory architectural requirements.
 
-Numeric behavior must follow the approved seven-format evaluation set, 64-bit modular integer accumulation, FP32 floating-point accumulation, FMA behavior and RNE rounding rules.
+Numeric behavior must follow the seven-format architectural evaluation set.
+
+The proposed 64-bit modular integer accumulation, FP32 floating-point accumulation, FMA behavior and RNE rounding rules remain tensor-level evaluation baselines pending reconciliation with the global N200 Numeric Architecture and ISA v3.0.0 contracts.
 
 The final subsystem must provide a complete and verifiable execution path from ISA v3 tensor operations to memory-backed operand loading, systolic computation, accumulation, result writeback and architectural completion.
 
@@ -1937,4 +1974,4 @@ Synthesis authorization remains independent and unchanged.
 
 ---
 
-END OF DOCUMENT — N200 TENSOR ARCHITECTURE SPECIFICATION v0.2.0 PROPOSED
+END OF DOCUMENT — N200 TENSOR ARCHITECTURE SPECIFICATION v0.2.1 PROPOSED
