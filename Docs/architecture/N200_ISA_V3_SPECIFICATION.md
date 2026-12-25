@@ -1,0 +1,4123 @@
+
+# N200 ISA V3.0.0 SPECIFICATION
+
+- Document ID: `N200-ISA-V3-SPEC-001`
+- Document Version: `0.1.0`
+- Architecture: AINeuronX N200 AI-NATIVE
+- ISA Version: `3.0.0`
+- Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
+- Architecture Level: LEVEL 3 — NORMATIVE ISA SPECIFICATION (PROPOSED)
+- Parent Governance: `Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md`
+- Parent Requirements: `Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md`
+- Parent Architecture: `Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md`
+- Numeric Authority: `Docs/architecture/N200_NUMERIC_ARCHITECTURE_SPEC.md`
+- Historical ISA: `Docs/architecture/N200_ISA_SPEC.md` — v2.0.0
+- Target Implementation Platform: ASAP7 v1.7
+- Target Frequency: 300 MHz — NOT YET ACHIEVED
+- Synthesis Authorization: NOT APPROVED
+
+---
+
+## 1. PURPOSE
+
+This document establishes the proposed architectural instruction set specification for the AINeuronX N200 AI-NATIVE processor.
+
+N200 ISA v3.0.0 defines the architectural contract between:
+
+- Software and hardware.
+- Compiler and execution architecture.
+- Emulator and RTL implementation.
+- Scalar execution.
+- Vector execution.
+- Tensor execution.
+- Memory and data movement.
+- DMA and NoC subsystems.
+- Parallel and concurrent execution.
+- Synchronization and exception handling.
+
+The ISA shall define what an instruction means independently of the internal microarchitecture used to execute it.
+
+The specification shall establish one authoritative definition for:
+
+- Instruction representation.
+- Instruction formats.
+- Opcode and domain allocation.
+- Architectural registers.
+- Operand interpretation.
+- Execution semantics.
+- Result generation.
+- Memory access semantics.
+- Execution ordering.
+- Synchronization.
+- Exceptions.
+- Completion and retirement.
+- Reserved and illegal instruction behavior.
+
+The objective is to establish a coherent AI-native instruction architecture capable of supporting the complete N200 architectural requirements.
+
+This document is a proposed ISA specification. Its publication does not establish implementation or conformance.
+
+### 1.1 Architectural Objectives
+
+The N200 ISA shall support:
+
+1. General-purpose scalar computation.
+2. Full 512-bit vector processing.
+3. Tensor and matrix operations.
+4. AI-oriented numerical formats.
+5. Explicit memory operations.
+6. Functional DMA operations.
+7. Concurrent execution.
+8. Deterministic synchronization.
+9. Architectural exception handling.
+10. Precise instruction completion and retirement.
+11. Compiler and emulator interoperability.
+12. Future architectural extensibility.
+
+### 1.2 Architectural Independence
+
+Instruction semantics shall not depend on undocumented implementation behavior.
+
+The same legal instruction and architectural input state must produce the same architecturally specified result across conforming implementations.
+
+Microarchitectural differences are permitted only when they preserve the ISA contract.
+
+---
+
+## 2. DOCUMENT AUTHORITY AND GOVERNANCE
+
+### 2.1 Authority Hierarchy
+
+This specification operates under the following authority hierarchy:
+
+1. N200 Architecture Document Hierarchy and Governance.
+2. N200 High-Level AI-NATIVE Architecture Requirements.
+3. N200 AI-NATIVE 300 Master Architecture.
+4. N200 ISA v3.0.0 Specification.
+5. Approved N200 subsystem specifications.
+6. Implementation and verification documents.
+
+The ISA specification shall not contradict Level 1 requirements or Level 2 architectural decisions.
+
+### 2.2 Relationship with Numeric Architecture
+
+The numeric architecture is defined by:
+
+`Docs/architecture/N200_NUMERIC_ARCHITECTURE_SPEC.md`
+
+The ISA shall reference approved numeric operation profiles.
+
+The ISA shall not independently redefine:
+
+- Floating-point encoding.
+- Integer overflow policy.
+- Floating-point rounding.
+- Accumulator precision.
+- NaN behavior.
+- Subnormal handling.
+- Numeric conversion semantics.
+
+Where a numeric decision remains pending, the ISA shall identify the dependency and shall not silently assume an implementation-specific behavior.
+
+### 2.3 Relationship with Subsystem Specifications
+
+The ISA establishes the architectural instruction contract.
+
+Subsystem specifications shall define the detailed architectural behavior of their respective execution domains.
+
+These include:
+
+- Scalar architecture.
+- Vector architecture.
+- Tensor architecture.
+- Memory architecture.
+- DMA architecture.
+- NoC and interconnect.
+- Parallel and concurrent execution.
+- Exception, synchronization and control.
+
+Subsystem documents shall not independently allocate conflicting instruction encodings.
+
+### 2.4 Historical ISA v2.0.0
+
+N200 ISA v2.0.0 is historical.
+
+Its instruction formats, opcode allocations, descriptors and implementation assumptions shall not constrain the redesign.
+
+The following documents remain historical references:
+
+- `Docs/architecture/N200_ISA_SPEC.md`
+- `Docs/architecture/N200_ISA_INSTRUCTION_MATRIX.md`
+
+They shall not be modified to represent ISA v3.0.0.
+
+Compatibility with v2.0.0 shall be evaluated explicitly. It shall never be assumed from matching instruction names or register identifiers.
+
+### 2.5 Normative Language
+
+The following terms apply:
+
+- MUST: mandatory architectural requirement.
+- MUST NOT: prohibited behavior.
+- SHOULD: recommended behavior unless justified otherwise.
+- MAY: permitted optional behavior.
+- PENDING: decision not yet approved.
+- PROPOSED: candidate architectural definition awaiting approval.
+
+A proposed behavior shall not be treated as normative.
+
+---
+
+## 3. ISA ARCHITECTURAL PRINCIPLES
+
+### 3.1 Explicit Semantics
+
+Every instruction shall have a complete architectural definition.
+
+Its specification shall identify:
+
+- Purpose.
+- Instruction format.
+- Opcode and domain.
+- Operand sources.
+- Destination.
+- Operand interpretation.
+- Execution behavior.
+- Result behavior.
+- Architectural state changes.
+- Exceptions.
+- Completion semantics.
+- Verification requirements.
+
+No instruction shall be considered fully specified if any architecturally observable behavior remains ambiguous.
+
+### 3.2 Deterministic Behavior
+
+Every legal instruction shall have deterministic architectural semantics.
+
+Implementations shall not introduce undocumented differences in:
+
+- Operand interpretation.
+- Arithmetic precision.
+- Register updates.
+- Memory effects.
+- Exceptions.
+- Synchronization.
+- Retirement.
+
+### 3.3 AI-Native Execution
+
+The ISA shall treat scalar, vector and tensor processing as first-class architectural capabilities.
+
+Tensor and vector instructions shall not be modeled merely as optional extensions to scalar execution.
+
+The architecture shall permit independent execution where dependencies and resource constraints allow it.
+
+### 3.4 Explicit State Transitions
+
+Every instruction shall define which architectural state elements it reads and writes.
+
+Architectural state changes shall be precise and verifiable.
+
+Instructions shall not modify unspecified architectural state.
+
+### 3.5 Explicit Dependencies
+
+Instruction dependencies shall be defined at the architectural level.
+
+Implementations may use different internal scheduling and execution mechanisms, but shall preserve required ordering and visibility.
+
+### 3.6 Extensibility
+
+The ISA shall reserve a controlled mechanism for future instruction extensions.
+
+Reserved encodings shall have deterministic legality behavior.
+
+Future extensions shall not reinterpret existing approved instructions without an explicit ISA versioning and compatibility process.
+
+---
+
+## 4. ARCHITECTURAL REGISTER MODEL
+
+### 4.1 Register Architecture
+
+The N200 architectural register baseline is:
+
+| Register class | Count | Width | Total storage |
+|---|---:|---:|---:|
+| Scalar registers | 32 | 32 bits | 1,024 bits |
+| Vector registers | 32 | 512 bits | 16,384 bits |
+| Tensor registers | 32 | 64 bits | 2,048 bits |
+| DMA registers | 32 | 64 bits | 2,048 bits |
+| Vector mask registers | 8 | 64 bits | 512 bits |
+
+The table establishes the architectural redesign baseline.
+
+It does not establish that every register class has already been implemented or that every register class must be directly accessible through identical instruction formats.
+
+The access mechanisms and legal instruction operands shall be defined in the relevant ISA sections.
+
+### 4.2 Scalar Register File
+
+The scalar register file (SRF) shall contain:
+
+- 32 architectural registers.
+- 32 bits per register.
+- Register identifiers R0–R31.
+
+The current architectural baseline specifies:
+
+- No permanently reserved zero register.
+- Two source operands and one destination for ordinary binary arithmetic instructions unless an instruction explicitly defines another form.
+- Source operands are read before destination writeback.
+- Source/destination aliasing is permitted unless an instruction explicitly prohibits it.
+- Modular integer arithmetic remains subject to the approved numeric operation profile.
+
+The reset values of scalar registers are undefined unless an explicit architectural reset requirement is approved.
+
+### 4.3 Vector Register File
+
+The vector register file (VRF) shall contain:
+
+- 32 architectural registers.
+- 512 bits per register.
+- Register identifiers V0–V31.
+- 64 bytes per register.
+
+The architectural vector register width is fixed at 512 bits.
+
+The physical implementation may use multiple banks, lanes, segments or internal datapaths, provided that complete architectural 512-bit behavior is preserved.
+
+The following baseline rules apply:
+
+- Lane zero occupies the least significant element position.
+- Elements are packed in little-endian order.
+- Lane organization depends on the active element format.
+- Source/destination aliasing is permitted unless an instruction defines otherwise.
+- Inactive masked lanes preserve their destination elements unless explicitly specified otherwise.
+
+The reset values of vector registers are undefined unless an explicit architectural reset requirement is approved.
+
+### 4.4 Vector Mask Registers
+
+The mask register file (MRF) shall contain:
+
+- Eight architectural mask registers.
+- 64 bits per register.
+- Register identifiers M0–M7.
+
+Each mask bit corresponds to an architectural vector lane position.
+
+Mask interpretation shall be coordinated with the active element format and VLEN.
+
+The exact mapping between mask bits, active lanes, tail elements and each vector instruction shall be defined explicitly.
+
+Masked-off destination elements shall be preserved unless an instruction explicitly defines another behavior.
+
+### 4.5 Tensor Registers
+
+The master architecture establishes a candidate tensor register organization of:
+
+- 32 registers.
+- 64 bits per register.
+
+The final tensor register semantics, operand access rules, descriptor interaction and writeback behavior shall be coordinated with the Tensor Architecture Specification.
+
+This document does not assume that a 64-bit tensor register can directly represent every tensor operand or result.
+
+### 4.6 DMA Registers
+
+The master architecture establishes a candidate DMA register organization of:
+
+- 32 registers.
+- 64 bits per register.
+
+The final DMA register semantics shall be coordinated with the DMA Architecture and Descriptor Specification.
+
+DMA register access shall not be confused with actual data movement.
+
+A DMA instruction shall not be considered architecturally complete merely because a descriptor or command has been written.
+
+---
+
+## 5. VECTOR LENGTH ARCHITECTURAL STATE
+
+### 5.1 VLEN Register
+
+The N200 architectural baseline defines one shared vector-length state element.
+
+Its properties are:
+
+- Width: 7 bits.
+- Architectural range: 0–64.
+- Maximum architectural vector capacity: 64 elements.
+- Scope: shared architectural vector-length state.
+
+The value represents the active vector length in elements, not bytes.
+
+### 5.2 Format-Dependent Capacity
+
+The maximum number of elements depends on the active element width.
+
+| Element format | Width | Maximum lanes |
+|---|---:|---:|
+| INT8 | 8 bits | 64 |
+| FP8 E4M3FN | 8 bits | 64 |
+| FP8 E5M2 | 8 bits | 64 |
+| INT16 | 16 bits | 32 |
+| FP16 | 16 bits | 32 |
+| BF16 | 16 bits | 32 |
+| FP32 | 32 bits | 16 |
+
+An instruction shall not access lanes beyond the capacity of the selected element format.
+
+### 5.3 VLEN Validation
+
+The architectural value of VLEN shall be validated against the active instruction's element width.
+
+A value greater than the permitted capacity for the selected format shall not silently cause out-of-range execution.
+
+The precise exception and state-preservation behavior shall be defined in the corresponding instruction semantics.
+
+### 5.4 VLEN Modification
+
+The current design baseline specifies that VLEN is modified through scalar architectural control.
+
+The exact instruction mechanism, encoding and exception behavior remain to be defined in the instruction encoding and control sections.
+
+### 5.5 Reset Behavior
+
+The initial reset value of VLEN remains undefined in the current architectural baseline.
+
+Software shall explicitly establish a valid VLEN before issuing vector operations that depend on it.
+
+---
+
+## 6. ARCHITECTURAL DATA REPRESENTATION
+
+### 6.1 Vector Element Ordering
+
+For all vector registers:
+
+- Bit zero is the least significant bit.
+- Lane zero occupies the least significant element position.
+- Subsequent lanes increase toward more significant bit positions.
+- Elements use the defined little-endian architectural packing convention.
+
+### 6.2 Register Width and Execution Width
+
+Architectural register width shall not be confused with execution-unit width.
+
+A 512-bit vector operation may be internally executed through multiple segments or cycles.
+
+Such an implementation is conforming only if it preserves the specified architectural result, ordering, masking, exceptions and writeback behavior.
+
+### 6.3 Memory Representation
+
+Memory representation and vector register packing shall be coordinated through the Memory Architecture Specification.
+
+A 512-bit architectural vector transfer shall preserve all 64 bytes and their defined ordering.
+
+The physical memory interface is not required to be 512 bits wide.
+
+### 6.4 Numeric Representation
+
+Numeric operand and result interpretation shall follow:
+
+`Docs/architecture/N200_NUMERIC_ARCHITECTURE_SPEC.md`
+
+An instruction shall identify its numeric operation profile or the architectural mechanism selecting that profile.
+
+The ISA shall not assume that every numeric format supports every operation.
+
+---
+
+## 7. ARCHITECTURAL STATE AND RESET
+
+### 7.1 Architectural State
+
+The complete ISA architectural state shall include, at minimum:
+
+- Scalar register state.
+- Vector register state.
+- Mask register state.
+- VLEN state.
+- Tensor architectural state.
+- DMA architectural state.
+- Program execution state.
+- Exception state.
+- Synchronization state.
+- Memory-visible architectural state.
+
+The precise organization and visibility of each state element shall be defined in its respective section.
+
+### 7.2 Reset Semantics
+
+Reset behavior shall be explicitly defined for every architecturally visible state element.
+
+Undefined reset values shall not be interpreted as zero.
+
+Software and firmware shall initialize state before relying on its contents.
+
+### 7.3 State Preservation
+
+Instructions shall preserve all architectural state not explicitly defined as modified by their semantics.
+
+An implementation shall not introduce unintended register changes, mask changes, VLEN changes or memory side effects.
+
+### 7.4 State Observability
+
+Architecturally visible state shall be observable through defined execution results, register access mechanisms or approved control and debug interfaces.
+
+Implementation-private state shall not be exposed as architectural state unless explicitly specified.
+
+---
+
+
+# N200 ISA V3.0.0 SPECIFICATION
+
+## 8. INSTRUCTION ENCODING ARCHITECTURE
+
+### 8.1 Encoding Objectives
+
+The N200 ISA v3.0.0 instruction encoding architecture shall provide a deterministic and extensible representation for all architectural instructions.
+
+The encoding system shall support:
+
+- Scalar instructions.
+- Vector instructions.
+- Tensor instructions.
+- Memory instructions.
+- DMA instructions.
+- Control instructions.
+- Synchronization instructions.
+- Exception-related instructions.
+- Future architectural extensions.
+
+Every instruction encoding shall identify its architectural instruction class and provide sufficient information to decode its operands and execution semantics.
+
+### 8.2 Encoding Principles
+
+The encoding architecture shall follow these principles:
+
+1. Unambiguous instruction identification.
+2. Explicit instruction-format selection.
+3. Explicit operand identification.
+4. Deterministic decoding.
+5. Defined instruction legality.
+6. Controlled extension mechanisms.
+7. Reserved encoding protection.
+8. Consistent compiler and emulator interpretation.
+9. Consistent RTL decoder interpretation.
+10. Independently verifiable binary representation.
+
+No instruction may rely on undocumented decoder assumptions.
+
+### 8.3 Instruction Width
+
+The final architectural instruction width remains an ISA v3 decision.
+
+The historical ISA v2.0.0 used fixed 32-bit instructions, but that historical decision shall not automatically constrain the redesign.
+
+The ISA v3 encoding review shall evaluate:
+
+- Fixed-width 32-bit encoding.
+- Fixed-width wider encoding.
+- Mixed-width instruction encoding.
+- Extended instruction sequences.
+
+The selected architecture must balance:
+
+- Encoding capacity.
+- Decoder complexity.
+- Instruction-fetch efficiency.
+- Register operand requirements.
+- Vector and tensor operation requirements.
+- Future extensibility.
+- Compiler complexity.
+- Verification complexity.
+
+No instruction width is normatively approved by this section.
+
+### 8.4 Encoding Uniqueness
+
+Every approved instruction encoding shall identify exactly one architectural instruction interpretation.
+
+The decoder shall not assign multiple meanings to the same encoding within the same ISA version and architectural execution context.
+
+Any permitted interpretation dependent on architectural state shall be explicitly specified.
+
+### 8.5 Encoding and Execution Separation
+
+Instruction decoding shall identify the instruction and extract its architectural operands.
+
+The decoder shall not independently redefine the arithmetic, memory, synchronization or exception semantics established by the ISA.
+
+Execution units shall consume a canonical decoded-instruction representation derived from the approved ISA definition.
+
+---
+
+## 9. INSTRUCTION FORMAT ARCHITECTURE
+
+### 9.1 Format Families
+
+The ISA v3 design shall evaluate dedicated instruction formats for the following classes:
+
+| Format family | Architectural purpose |
+|---|---|
+| R-format | Register-to-register operations |
+| I-format | Immediate and scalar control operations |
+| M-format | Memory access operations |
+| V-format | Vector operations |
+| T-format | Tensor operations |
+| D-format | DMA and data movement operations |
+| C-format | Control and synchronization operations |
+| X-format | Extended or future instruction representations |
+
+These names are provisional format identifiers, not approved binary format assignments.
+
+### 9.2 Register-Operation Format
+
+A register-operation format shall support instructions requiring register operands.
+
+Its candidate fields include:
+
+- Instruction class.
+- Operation identifier.
+- Destination register.
+- Source register 1.
+- Source register 2.
+- Optional control fields.
+- Optional extension fields.
+
+The number and width of fields depend on the final instruction-width decision.
+
+### 9.3 Immediate-Operation Format
+
+An immediate-operation format shall support instructions using a literal value encoded in the instruction.
+
+Its candidate fields include:
+
+- Instruction class.
+- Operation identifier.
+- Destination register.
+- Source register.
+- Immediate value.
+- Immediate interpretation or control information where required.
+
+Immediate width and sign-extension behavior shall be defined for each approved format and instruction.
+
+### 9.4 Memory-Operation Format
+
+A memory-operation format shall support architectural memory access.
+
+Its candidate fields may include:
+
+- Memory operation identifier.
+- Base register.
+- Offset or address-generation operand.
+- Data register.
+- Access width.
+- Memory ordering attributes where applicable.
+- Optional vector or tensor transfer information.
+
+Address generation, alignment, access permissions and exception semantics shall be explicitly specified.
+
+### 9.5 Vector-Operation Format
+
+A vector-operation format shall support the 512-bit architectural vector register model.
+
+Its candidate fields may include:
+
+- Vector operation identifier.
+- Destination vector register.
+- Source vector registers.
+- Element format selection.
+- Mask register selection.
+- VLEN interaction.
+- Immediate or control information.
+- Optional scalar operand reference.
+
+The final format must support the required architectural operand combinations without ambiguous field interpretation.
+
+### 9.6 Tensor-Operation Format
+
+A tensor-operation format shall support tensor and matrix execution.
+
+Its candidate fields may include:
+
+- Tensor operation identifier.
+- Source tensor operands.
+- Destination or accumulation target.
+- Numeric profile selection.
+- Shape or dimension information.
+- Execution mode.
+- Accumulation control.
+- Operation or dependency identification where architecturally required.
+
+Large tensor descriptors shall not be forced into insufficient instruction fields.
+
+The final architecture may use descriptor-based operations, register references or extended instruction representations.
+
+### 9.7 DMA-Operation Format
+
+A DMA-operation format shall support architecturally defined data movement commands.
+
+Its candidate fields may include:
+
+- DMA operation identifier.
+- Descriptor or command reference.
+- Source and destination references.
+- Transfer configuration.
+- Completion behavior.
+- Synchronization or dependency information.
+
+An instruction that submits a DMA operation shall have explicit submission and completion semantics.
+
+Descriptor writes alone shall not constitute proof of successful data movement.
+
+### 9.8 Control and Synchronization Format
+
+Control and synchronization instructions shall have explicitly defined behavior.
+
+Their candidate fields may include:
+
+- Control operation identifier.
+- State register reference.
+- Synchronization scope.
+- Dependency identifier.
+- Immediate control information.
+- Exception or execution-control information.
+
+The architectural meaning of each field shall be defined by its instruction specification.
+
+### 9.9 Extended Format
+
+An extended format may provide additional encoding capacity for instructions that cannot be represented safely within a base format.
+
+The extended representation shall define:
+
+- Extension identification.
+- Base-to-extension association.
+- Field interpretation.
+- Instruction boundary detection.
+- Illegal extension behavior.
+- Decoder recovery behavior.
+
+No extension shall silently alter the interpretation of an already approved base instruction.
+
+---
+
+## 10. INSTRUCTION FIELD ARCHITECTURE
+
+### 10.1 Field Definition Requirements
+
+Every instruction format shall define:
+
+- Field name.
+- Bit width.
+- Bit position.
+- Permitted values.
+- Reserved values.
+- Architectural meaning.
+- Validation requirements.
+- Interaction with other fields.
+
+No field shall be considered architecturally defined solely because an RTL decoder extracts it.
+
+### 10.2 Operation Identifier
+
+Each instruction shall contain or derive an operation identifier sufficient to distinguish its architectural operation.
+
+Operation identifiers shall be assigned through the ISA opcode allocation process.
+
+This document does not assign numeric opcode values.
+
+### 10.3 Register Identifiers
+
+Register identifiers shall be interpreted according to the register class associated with the instruction format.
+
+The architectural register counts established in Part 1 are:
+
+- 32 scalar registers.
+- 32 vector registers.
+- 8 mask registers.
+- 32 tensor registers as a master-architecture baseline.
+- 32 DMA registers as a master-architecture baseline.
+
+Register identifier widths shall be sufficient to represent the complete legal register namespace.
+
+For a register class with 32 entries, five bits are required.
+
+For a register class with eight entries, three bits are required.
+
+A decoder shall reject register identifiers that are outside the legal range for the selected register class.
+
+### 10.4 Source and Destination Fields
+
+Every instruction shall define its source and destination register requirements.
+
+An instruction may have:
+
+- No source registers.
+- One source register.
+- Two source registers.
+- Multiple source registers.
+- No destination register.
+- One destination register.
+- Multiple architectural destinations.
+
+The format shall represent all required operands without relying on undocumented field reuse.
+
+### 10.5 Field Reuse
+
+A field may have different interpretations in different instruction formats.
+
+However:
+
+1. The selected format must determine the interpretation unambiguously.
+2. Field reuse must be documented.
+3. Reserved values must have defined behavior.
+4. No field may acquire an implicit meaning from RTL implementation details.
+
+### 10.6 Immediate Fields
+
+Immediate values shall define:
+
+- Width.
+- Signed or unsigned interpretation.
+- Sign-extension or zero-extension behavior.
+- Scaling, if any.
+- Alignment requirements, if any.
+- Legal value range.
+- Reserved values.
+
+An instruction shall not rely on an unspecified immediate interpretation.
+
+### 10.7 Reserved Fields
+
+Reserved fields shall have explicitly defined legal values.
+
+Unless an instruction definition specifies otherwise:
+
+- Reserved bits shall be encoded using the required reserved value.
+- Nonconforming reserved-field values shall cause an illegal-instruction condition.
+- Implementations shall not assign private meanings to reserved values.
+
+The final reserved-bit policy shall be consistent across decoder, emulator and compiler.
+
+---
+
+## 11. INSTRUCTION DOMAINS AND CLASSIFICATION
+
+### 11.1 Domain Architecture
+
+N200 ISA v3 shall organize instructions into identifiable architectural domains.
+
+The proposed domain families are:
+
+| Domain | Architectural responsibility |
+|---|---|
+| Scalar | General-purpose scalar computation |
+| Vector | SIMD and vector computation |
+| Tensor | Matrix and tensor computation |
+| Memory | Architectural memory access |
+| DMA | Autonomous data movement |
+| Control | Execution and architectural control |
+| Synchronization | Ordering and coordination |
+| System | System-visible architectural operations |
+| Extension | Future approved architectural capabilities |
+
+These domain names define conceptual responsibilities only.
+
+They do not establish numeric domain identifiers or opcode allocations.
+
+### 11.2 Domain Identification
+
+Every instruction shall belong to exactly one primary architectural domain.
+
+An instruction may interact with other domains, but its primary classification shall remain unambiguous.
+
+For example:
+
+- A vector load belongs to the memory or vector domain according to the final domain-allocation policy.
+- A tensor operation belongs to the tensor domain even when it uses memory-loaded operands.
+- A DMA submission belongs to the DMA domain.
+- A barrier instruction belongs to the synchronization domain.
+
+The final ownership policy shall be defined before opcode allocation.
+
+### 11.3 Domain Independence
+
+Domains shall have clearly defined responsibilities.
+
+Domain classification shall not imply that the corresponding hardware subsystem must operate independently of all other subsystems.
+
+Execution independence, resource sharing and synchronization requirements shall be defined separately.
+
+### 11.4 Domain Extensions
+
+Future domain extensions shall require:
+
+- Defined architectural purpose.
+- Defined ownership.
+- Defined encoding space.
+- Defined instruction semantics.
+- Defined exception behavior.
+- Compiler and emulator support requirements.
+- Verification requirements.
+- Governance approval.
+
+---
+
+## 12. OPCODE ALLOCATION GOVERNANCE
+
+### 12.1 Opcode Allocation Authority
+
+Opcode allocation shall be centralized in the N200 ISA v3.0.0 specification.
+
+No subsystem specification, RTL module, compiler implementation or emulator implementation may independently establish an opcode allocation.
+
+### 12.2 Allocation Requirements
+
+Before an opcode is approved, its instruction definition shall include:
+
+1. Unique instruction name.
+2. Architectural domain.
+3. Instruction format.
+4. Complete binary encoding.
+5. Operand definitions.
+6. Result definitions.
+7. Numeric semantics where applicable.
+8. Architectural state effects.
+9. Memory effects where applicable.
+10. Exception behavior.
+11. Execution and completion semantics.
+12. Compiler implications.
+13. Emulator implications.
+14. RTL implications.
+15. Verification requirements.
+
+### 12.3 Opcode Uniqueness
+
+Every approved opcode allocation shall be unique within its defined encoding scope.
+
+The specification shall explicitly identify:
+
+- Domain allocation.
+- Opcode width.
+- Opcode value.
+- Format association.
+- Extension behavior.
+- Reserved allocations.
+
+### 12.4 Reserved Opcode Space
+
+Reserved opcode values shall remain unavailable for private implementation use.
+
+Future allocation shall follow formal change control.
+
+### 12.5 No Premature Allocation
+
+This document section does not allocate numeric opcodes.
+
+All domain identifiers, operation identifiers and binary opcode values remain pending until the encoding architecture and instruction inventory have been reviewed together.
+
+---
+
+## 13. INSTRUCTION LEGALITY AND DECODER CONTRACT
+
+### 13.1 Legal Instruction Definition
+
+An instruction is architecturally legal only when:
+
+- Its encoding is allocated.
+- Its format is valid.
+- Its domain is valid.
+- Its opcode is allocated.
+- Its register identifiers are legal.
+- Its reserved fields satisfy the specification.
+- Its operand combination is supported.
+- Its architectural state requirements are satisfied.
+- Its execution conditions are valid.
+
+### 13.2 Illegal Instruction Conditions
+
+An illegal-instruction condition shall be raised for an instruction containing:
+
+- An unallocated opcode.
+- An unallocated domain.
+- An invalid instruction format.
+- An illegal register identifier.
+- An invalid reserved-field value.
+- An unsupported operand combination.
+- An invalid extension representation.
+- An explicitly prohibited architectural state combination.
+
+The exact exception priority and architectural state preservation behavior shall be defined in the exception architecture.
+
+### 13.3 Decoder Responsibilities
+
+The canonical ISA decoder shall:
+
+1. Identify instruction boundaries.
+2. Determine instruction format.
+3. Extract instruction fields.
+4. Identify architectural domain.
+5. Identify allocated operation.
+6. Validate field legality.
+7. Validate register classes and indices.
+8. Validate reserved fields.
+9. Produce a canonical decoded-instruction representation.
+10. Identify illegal instructions.
+11. Provide sufficient information for downstream issue and execution.
+
+### 13.4 Canonical Decoded Instruction
+
+The decoder output shall provide a stable architectural representation.
+
+Its proposed information categories include:
+
+- Instruction validity.
+- Instruction format.
+- Architectural domain.
+- Operation identifier.
+- Source register classes.
+- Source register identifiers.
+- Destination register classes.
+- Destination register identifiers.
+- Immediate value and interpretation.
+- Numeric profile reference where applicable.
+- Mask and VLEN control information where applicable.
+- Memory or DMA attributes where applicable.
+- Exception classification.
+
+The exact interface width and RTL signal names shall be determined after the final binary encoding and instruction inventory are approved.
+
+### 13.5 Decoder and Execution Separation
+
+The decoder shall not execute instructions.
+
+It shall not independently implement arithmetic semantics or memory side effects.
+
+Execution units shall consume validated decoded instructions and implement the corresponding architectural semantics.
+
+### 13.6 Decoder Consistency
+
+The compiler, emulator and RTL decoder shall use the same authoritative ISA definitions.
+
+Independent duplicate opcode tables shall be prohibited unless generated from the canonical ISA source or verified against it.
+
+### 13.7 Decoder Verification
+
+Decoder verification shall include:
+
+- Every allocated instruction encoding.
+- Every legal instruction format.
+- Every legal register boundary.
+- Reserved-field violations.
+- Illegal opcode values.
+- Illegal domain values.
+- Invalid extension combinations.
+- Invalid operand combinations.
+- Instruction-boundary errors.
+- Differential agreement between independent decoder models.
+
+No decoder implementation shall be declared ISA v3 conformant before these requirements are satisfied.
+
+---
+
+## 14. INSTRUCTION WIDTH AND ENCODING DECISION REGISTER
+
+### 14.1 Pending Encoding Decisions
+
+The following decisions remain open:
+
+| ID | Decision | Status |
+|---|---|---|
+| ENC-001 | Final instruction width | Pending |
+| ENC-002 | Fixed-width versus mixed-width architecture | Pending |
+| ENC-003 | Format family definitions and final binary layouts | Proposed |
+| ENC-004 | Domain identifier width and allocation | Pending |
+| ENC-005 | Opcode width and allocation policy | Pending |
+| ENC-006 | Register field widths and placement | Pending |
+| ENC-007 | Immediate field widths and extension rules | Pending |
+| ENC-008 | Extended instruction mechanism | Pending |
+| ENC-009 | Reserved-field encoding policy | Pending |
+| ENC-010 | Instruction-boundary and fetch behavior | Pending |
+| ENC-011 | Canonical decoded-instruction interface | Pending |
+| ENC-012 | Illegal encoding and decoder recovery behavior | Pending |
+| ENC-013 | Domain ownership for cross-domain operations | Pending |
+| ENC-014 | Binary compatibility and migration policy | Pending |
+
+### 14.2 Decision Closure
+
+Each encoding decision shall include:
+
+- Technical alternatives.
+- Architectural consequences.
+- Decoder implications.
+- Compiler implications.
+- Emulator implications.
+- Verification requirements.
+- Compatibility impact.
+- Explicit approval.
+
+### 14.3 No Implementation Assumptions
+
+No RTL implementation shall assume final field widths, opcode values or instruction boundaries from this proposed section.
+
+The historical v2.0.0 encoding shall not be silently reused as the v3.0.0 encoding authority.
+
+---
+
+
+# N200 ISA v3.0.0 Specification
+
+## Part 3 — Scalar and Vector Instruction Set
+
+**Document:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Version:** 0.1.0  
+**ISA Version:** 3.0.0  
+**Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
+
+---
+
+# 15. Scalar Instruction Set Architecture
+
+## 15.1 Purpose
+
+The Scalar Instruction Set defines operations performed on the architectural Scalar Register File (SRF).
+
+The scalar instruction set provides:
+
+- Integer arithmetic.
+- Logical operations.
+- Bit manipulation.
+- Comparison and conditional evaluation.
+- Scalar data movement.
+- Address and index calculation.
+- Architectural state access where permitted.
+- Scalar support for vector, tensor, and memory instruction preparation.
+
+Scalar instructions operate on the architectural scalar state and must have deterministic, explicitly specified behavior.
+
+## 15.2 Scalar Register Model
+
+The scalar register file is defined as:
+
+| Property | Architectural baseline |
+|---|---|
+| Register count | 32 |
+| Register width | 32 bits |
+| Register identifiers | R0–R31 |
+| Reserved zero register | None |
+| Source aliasing | Allowed |
+| Source read timing | Before destination write |
+| Reset value | Undefined |
+
+All scalar instructions must comply with this register model.
+
+An instruction that reads and writes the same architectural register must read its source operands before committing its destination result.
+
+## 15.3 Scalar Arithmetic Operations
+
+The following operations form the proposed scalar arithmetic instruction inventory.
+
+| Operation | Description | Status |
+|---|---|---|
+| ADD | Integer addition | Required |
+| SUB | Integer subtraction | Required |
+| MUL | Integer multiplication | Required |
+| DIV | Integer division | Candidate |
+| REM | Integer remainder | Candidate |
+| MIN | Signed or unsigned minimum | Candidate |
+| MAX | Signed or unsigned maximum | Candidate |
+| NEG | Two's-complement negation | Candidate |
+| ABS | Absolute value | Candidate |
+| MAC | Multiply-accumulate | Candidate |
+
+The final ISA must distinguish signed and unsigned interpretations wherever the operation requires them.
+
+### 15.3.1 ADD
+
+ADD computes the sum of two scalar source operands.
+
+The architectural result is written to the selected destination register.
+
+The baseline integer overflow behavior is modular arithmetic, subject to the applicable numeric profile.
+
+### 15.3.2 SUB
+
+SUB computes the difference between two scalar source operands.
+
+The baseline integer overflow behavior is modular arithmetic, subject to the applicable numeric profile.
+
+### 15.3.3 MUL
+
+MUL computes the product of two scalar source operands.
+
+The final specification must define:
+
+- Operand interpretation.
+- Product width.
+- Destination result width.
+- Truncation behavior.
+- Overflow behavior.
+- Whether an extended-result form is required.
+
+### 15.3.4 DIV and REM
+
+Division and remainder are candidate operations.
+
+Before approval, the specification must resolve:
+
+- Signed and unsigned variants.
+- Division by zero behavior.
+- Minimum signed integer divided by negative one.
+- Quotient rounding convention.
+- Remainder sign convention.
+- Exception reporting.
+
+No implementation may assume unspecified division behavior.
+
+## 15.4 Scalar Logical Operations
+
+The following operations are included in the proposed scalar logical inventory.
+
+| Operation | Description |
+|---|---|
+| AND | Bitwise conjunction |
+| OR | Bitwise disjunction |
+| XOR | Bitwise exclusive OR |
+| NOT | Bitwise inversion |
+| ANDN | AND with inverted second operand |
+| ORN | OR with inverted second operand |
+
+Logical operations operate on the full 32-bit scalar register width unless an instruction explicitly specifies another behavior.
+
+## 15.5 Scalar Shift and Bit Manipulation Operations
+
+The proposed inventory includes:
+
+| Operation | Description | Status |
+|---|---|---|
+| SLL | Logical shift left | Required |
+| SRL | Logical shift right | Required |
+| SRA | Arithmetic shift right | Required |
+| ROL | Rotate left | Candidate |
+| ROR | Rotate right | Candidate |
+| CLZ | Count leading zeros | Candidate |
+| CTZ | Count trailing zeros | Candidate |
+| POPCNT | Population count | Candidate |
+| BEXT | Bit-field extraction | Candidate |
+| BINS | Bit-field insertion | Candidate |
+
+The final specification must define:
+
+- Shift amount interpretation.
+- Shift amounts greater than or equal to operand width.
+- Signedness behavior.
+- Rotation semantics.
+- Bit-field boundary behavior.
+
+No behavior may depend on an implementation-specific shift convention.
+
+## 15.6 Scalar Comparison Operations
+
+The proposed comparison inventory includes:
+
+| Operation | Description |
+|---|---|
+| EQ | Equal |
+| NE | Not equal |
+| LT | Signed or unsigned less than |
+| LE | Signed or unsigned less than or equal |
+| GT | Signed or unsigned greater than |
+| GE | Signed or unsigned greater than or equal |
+
+Comparison results must have a deterministic architectural representation.
+
+The final ISA must define whether comparison operations:
+
+1. Write a scalar destination register.
+2. Update dedicated condition state.
+3. Support both forms through distinct instructions.
+
+No implicit condition-register behavior is assumed.
+
+## 15.7 Scalar Data Movement
+
+The scalar instruction architecture must provide mechanisms for:
+
+- Register-to-register movement.
+- Immediate-value construction.
+- Immediate-value extension.
+- Scalar constant generation.
+- Scalar address preparation.
+- Architectural state transfer where authorized.
+
+Proposed instruction classes:
+
+| Class | Description |
+|---|---|
+| MOV | Scalar register movement |
+| MOVI | Immediate-value construction |
+| LUI | Upper immediate construction |
+| AUIPC | PC-relative upper immediate construction |
+| CMOV | Conditional scalar movement |
+
+These are semantic instruction names, not assigned opcode mnemonics or binary encodings.
+
+The final specification must define immediate widths, sign extension, zero extension, and instruction composition rules.
+
+## 15.8 Scalar Address and Index Operations
+
+The scalar architecture must support address and index calculations needed by:
+
+- Memory operations.
+- Vector memory operations.
+- Tensor operations.
+- DMA descriptor preparation.
+- Control and synchronization operations.
+
+The ISA must not assume that a scalar address is equivalent to a physical memory address.
+
+Address translation, protection, memory regions, and transaction attributes belong to the applicable memory and system architecture specifications.
+
+## 15.9 Scalar Instruction Semantic Contract
+
+Every approved scalar instruction must define:
+
+1. Instruction identity.
+2. Source operand count and types.
+3. Destination operand count and types.
+4. Operand interpretation.
+5. Operation semantics.
+6. Result representation.
+7. Overflow and exceptional behavior.
+8. Architectural state read.
+9. Architectural state written.
+10. Exception conditions.
+11. Execution ordering requirements.
+12. Conformance test requirements.
+
+An instruction without a complete semantic contract is not approved for implementation.
+
+---
+
+# 16. Vector Instruction Set Architecture
+
+## 16.1 Purpose
+
+The Vector Instruction Set defines operations performed on the architectural Vector Register File (VRF).
+
+The N200 vector architecture is designed around full-width 512-bit architectural vector registers.
+
+The ISA must preserve the complete architectural vector width across:
+
+- Register access.
+- Operand selection.
+- Arithmetic execution.
+- Masking.
+- Result generation.
+- Memory transfers.
+- Architectural writeback.
+
+A narrow physical implementation may use internal segmentation only if it preserves the complete architectural semantics.
+
+## 16.2 Vector Register Model
+
+| Property | Architectural baseline |
+|---|---|
+| Register count | 32 |
+| Register width | 512 bits |
+| Register identifiers | V0–V31 |
+| Architectural vector length | Shared VLEN |
+| Mask registers | 8 |
+| Mask register width | 64 bits |
+| Lane numbering | Lane 0 is least significant |
+| Element packing | Little-endian |
+| Masked-off destination elements | Preserved |
+| Reset value | Undefined |
+
+The vector architecture must not silently reduce the architectural register width to 64, 128, or 256 bits.
+
+## 16.3 Vector Length and Lane Capacity
+
+The architectural VLEN state is a shared 7-bit register.
+
+Its baseline range is:
+
+`0 <= VLEN <= 64`
+
+Maximum lane capacities depend on the selected element format.
+
+| Element format | Maximum lanes in 512 bits |
+|---|---:|
+| INT8 | 64 |
+| FP8 E4M3FN | 64 |
+| FP8 E5M2 | 64 |
+| INT16 | 32 |
+| FP16 | 32 |
+| BF16 | 32 |
+| FP32 | 16 |
+
+The active element count must not exceed the capacity supported by the selected format.
+
+The following details remain pending semantic closure:
+
+- VLEN greater-than-capacity exception behavior.
+- VLEN modification instructions.
+- VLEN interaction with masked operations.
+- VLEN interaction with tail elements.
+- VLEN behavior for operations with multiple element formats.
+
+## 16.4 Vector Mask Architecture
+
+The vector architecture provides eight architectural mask registers:
+
+`M0–M7`
+
+Each mask register contains 64 bits.
+
+The mask architecture must support element-level predication.
+
+For each vector instruction, the final specification must define:
+
+- Whether masking is optional or mandatory.
+- How mask bits map to vector elements.
+- Whether mask selection is explicit or implicit.
+- How inactive elements are handled.
+- Whether tail elements are included in masking.
+- Whether mask registers can be used as ordinary data.
+
+The established baseline is that masked-off destination elements are preserved.
+
+The exact relationship between masking and exception generation remains pending.
+
+## 16.5 Vector Arithmetic Operations
+
+The proposed vector arithmetic inventory is:
+
+| Operation | Description | Status |
+|---|---|---|
+| VADD | Element-wise addition | Required |
+| VSUB | Element-wise subtraction | Required |
+| VMUL | Element-wise multiplication | Required |
+| VDIV | Element-wise division | Candidate |
+| VMIN | Element-wise minimum | Candidate |
+| VMAX | Element-wise maximum | Candidate |
+| VNEG | Element-wise negation | Candidate |
+| VABS | Element-wise absolute value | Candidate |
+| VMAC | Multiply-accumulate | Required baseline capability |
+| VFMA | Fused multiply-add | Candidate |
+
+The final ISA must define the supported formats for every operation.
+
+The inclusion of a format in the architectural evaluation set does not automatically establish support for every operation.
+
+## 16.6 Vector Integer Arithmetic Semantics
+
+For integer vector ADD, SUB, and MUL, the established baseline is modular overflow behavior.
+
+The final numeric specification must define the applicable element width and result interpretation.
+
+The ISA must explicitly distinguish:
+
+- Element-wise arithmetic.
+- Widening arithmetic.
+- Narrowing arithmetic.
+- Saturating arithmetic.
+- Extended-result arithmetic.
+- Accumulating arithmetic.
+
+These behaviors must not be inferred from the operation name alone.
+
+## 16.7 Vector Floating-Point Semantics
+
+Vector floating-point operations must reference the approved numeric architecture profiles.
+
+The evaluation formats are:
+
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32.
+
+Every approved floating-point operation must define:
+
+1. Input representation.
+2. Product precision, where applicable.
+3. Intermediate precision.
+4. Accumulator precision, where applicable.
+5. Result representation.
+6. Rounding mode.
+7. Overflow behavior.
+8. Underflow behavior.
+9. NaN handling.
+10. Infinity handling.
+11. Subnormal handling.
+12. Exception behavior.
+
+The ISA must not silently substitute one floating-point format for another.
+
+## 16.8 Vector Comparison Operations
+
+The proposed vector comparison inventory includes:
+
+| Operation | Description |
+|---|---|
+| VCMPEQ | Element-wise equality |
+| VCMPNE | Element-wise inequality |
+| VCMPLT | Element-wise less than |
+| VCMPLE | Element-wise less than or equal |
+| VCMPGT | Element-wise greater than |
+| VCMPGE | Element-wise greater than or equal |
+
+Comparison operations may generate mask results.
+
+The final specification must define:
+
+- Destination mask selection.
+- Source element interpretation.
+- Signed and unsigned comparisons.
+- Floating-point unordered comparisons.
+- NaN comparison behavior.
+- Treatment of inactive and tail elements.
+
+A comparison result must not overwrite a vector register unless an explicitly defined instruction requires it.
+
+## 16.9 Vector Logical and Bitwise Operations
+
+The proposed vector logical inventory includes:
+
+| Operation | Description |
+|---|---|
+| VAND | Element-wise bitwise AND |
+| VOR | Element-wise bitwise OR |
+| VXOR | Element-wise bitwise XOR |
+| VNOT | Element-wise bitwise inversion |
+| VSHL | Vector logical shift left |
+| VSHR | Vector logical shift right |
+| VSAR | Vector arithmetic shift right |
+
+The final specification must define whether these operations are:
+
+- Element-width dependent.
+- Full-register bitwise operations.
+- Both, through separate instruction classes.
+
+No implicit interpretation is permitted.
+
+## 16.10 Vector Permutation and Rearrangement
+
+The architecture requires a mechanism for vector data rearrangement.
+
+Proposed candidate operations:
+
+| Operation | Description |
+|---|---|
+| VSHUFFLE | Element permutation |
+| VPERM | General permutation |
+| VSLIDEUP | Move elements toward higher indices |
+| VSLIDEDOWN | Move elements toward lower indices |
+| VGATHER | Gather elements using indices |
+| VCOMPRESS | Compress selected elements |
+| VEXPAND | Expand selected elements |
+
+These operations require explicit semantics for:
+
+- Source vector selection.
+- Index interpretation.
+- Out-of-range indices.
+- Mask behavior.
+- Tail behavior.
+- Destination preservation.
+- Cross-register data movement.
+
+Their final inclusion is subject to implementation and verification feasibility.
+
+## 16.11 Vector Reduction Operations
+
+The proposed reduction inventory includes:
+
+| Operation | Description |
+|---|---|
+| VREDUCE_ADD | Sum active elements |
+| VREDUCE_MUL | Product of active elements |
+| VREDUCE_MIN | Minimum active element |
+| VREDUCE_MAX | Maximum active element |
+| VREDUCE_AND | Logical reduction AND |
+| VREDUCE_OR | Logical reduction OR |
+| VREDUCE_XOR | Logical reduction XOR |
+
+Reduction operations must define:
+
+- Reduction order.
+- Accumulator precision.
+- Intermediate precision.
+- Mask handling.
+- Empty-vector behavior.
+- Exception propagation.
+- Determinism requirements.
+
+Floating-point reductions must not depend on an undocumented physical execution order.
+
+## 16.12 Vector Widening and Narrowing
+
+The ISA must distinguish element-width transformations from ordinary arithmetic.
+
+Candidate operation classes:
+
+- Widening addition.
+- Widening multiplication.
+- Narrowing conversion.
+- Saturating narrowing.
+- Sign extension.
+- Zero extension.
+- Floating-point conversion.
+- Integer-to-floating-point conversion.
+- Floating-point-to-integer conversion.
+
+Conversion semantics must be defined by the numeric architecture specification.
+
+The ISA must identify the source and destination formats explicitly or through an unambiguous instruction type.
+
+## 16.13 Vector Memory Interaction
+
+The vector ISA must provide a defined architectural interface for vector memory operations.
+
+The proposed operation classes include:
+
+- Vector load.
+- Vector store.
+- Masked vector load.
+- Masked vector store.
+- Strided vector load.
+- Strided vector store.
+- Indexed vector load.
+- Indexed vector store.
+
+The final specification must define:
+
+- Element addressing.
+- Base address interpretation.
+- Stride representation.
+- Index representation.
+- Alignment requirements.
+- Memory ordering.
+- Fault behavior.
+- Partial completion behavior.
+- Mask interaction.
+- Tail interaction.
+
+These operations must use the canonical memory transaction architecture.
+
+The existence of a vector load or store instruction does not establish that the current RTL memory subsystem implements it.
+
+## 16.14 Vector Instruction Semantic Contract
+
+Every approved vector instruction must define:
+
+1. Instruction identity.
+2. Source register count.
+3. Destination register or mask.
+4. Element format.
+5. Element width.
+6. Active lane count.
+7. VLEN interaction.
+8. Mask interaction.
+9. Tail handling.
+10. Arithmetic or logical semantics.
+11. Numeric profile reference.
+12. Result writeback behavior.
+13. Exception behavior.
+14. Memory interaction, where applicable.
+15. Execution and dependency requirements.
+16. Conformance tests.
+
+An instruction without a complete contract is not approved for implementation.
+
+---
+
+# 17. Scalar and Vector Execution Semantics
+
+## 17.1 Architectural Independence
+
+Scalar and vector instructions share the architectural execution environment but maintain distinct register classes and operand semantics.
+
+The ISA must not treat a vector register as an enlarged scalar register.
+
+Likewise, a scalar register must not be assumed to contain a complete vector operand.
+
+## 17.2 Register Aliasing
+
+The scalar and vector register namespaces are independent.
+
+The same numerical register index in SRF and VRF does not identify the same architectural storage.
+
+Within each register class, source/destination aliasing is allowed unless an individual instruction explicitly restricts it.
+
+All source operands must be read according to the instruction's defined read semantics before the destination state is committed.
+
+## 17.3 Dependency and Ordering
+
+The ISA must define architectural dependencies independently of the physical pipeline implementation.
+
+Required dependency categories include:
+
+- Read-after-write.
+- Write-after-read.
+- Write-after-write.
+- Scalar-to-vector dependencies.
+- Vector-to-scalar dependencies.
+- VLEN dependencies.
+- Mask dependencies.
+- Memory-to-vector dependencies.
+- Vector-to-memory dependencies.
+
+The implementation may use scoreboards, queues, scheduling structures, or other mechanisms, provided the architectural ordering contract is preserved.
+
+## 17.4 Exceptions and Precise State
+
+Scalar and vector instructions must participate in the architectural exception model.
+
+The final ISA must define:
+
+- Illegal instruction behavior.
+- Invalid operand behavior.
+- Arithmetic exceptions.
+- Floating-point exceptions.
+- Memory access faults.
+- Alignment faults.
+- Vector configuration faults.
+- Exception priority.
+- Architectural state at exception boundaries.
+- Recovery and restart semantics.
+
+The ISA must not assume that an exception can be safely ignored because an implementation uses multiple execution stages.
+
+## 17.5 Implementation Independence
+
+The architectural behavior of scalar and vector instructions must remain independent of:
+
+- Pipeline depth.
+- Execution unit count.
+- Physical vector segmentation.
+- Internal lane scheduling.
+- Internal register banking.
+- Clock frequency.
+- Physical placement.
+- Backpressure implementation.
+
+An implementation may optimize execution, but it must preserve the ISA-defined results and state transitions.
+
+---
+
+# 18. Scalar and Vector Instruction Decision Register
+
+The following decisions must be closed before the scalar and vector instruction sets can be considered semantically complete.
+
+| ID | Decision | Current status |
+|---|---|---|
+| SV-001 | Final required scalar arithmetic operations | Pending |
+| SV-002 | Scalar DIV and REM semantics | Pending |
+| SV-003 | Scalar comparison result representation | Pending |
+| SV-004 | Scalar shift boundary behavior | Pending |
+| SV-005 | Scalar immediate construction rules | Pending |
+| SV-006 | Extended scalar multiplication result | Pending |
+| SV-007 | Final vector arithmetic operation inventory | Pending |
+| SV-008 | Supported numeric formats per vector operation | Pending |
+| SV-009 | Vector floating-point operation profiles | Pending |
+| SV-010 | Vector mask selection semantics | Pending |
+| SV-011 | VLEN modification mechanism | Pending |
+| SV-012 | VLEN overflow/capacity exception behavior | Pending |
+| SV-013 | Vector tail handling | Pending |
+| SV-014 | Vector comparison and mask-result semantics 
+| SV-015 | Vector permutation operation requirements | Pending |
+| SV-016 | Vector reduction ordering and precision | Pending |
+| SV-017 | Widening, narrowing, and saturation inventory | Pending |
+| SV-018 | Vector memory operation semantics | Pending |
+| SV-019 | Vector exception and partial completion semantics | Pending |
+| SV-020 | Scalar/vector dependency and ordering closure | Pending |
+
+No decision in this register is silently approved by inclusion in this document.
+
+---
+
+# 19. Implementation and Verification Restrictions
+
+## 19.1 No Opcode Allocation
+
+This part defines semantic operation classes only.
+
+It does not allocate:
+
+- Opcode values.
+- Function codes.
+- Register field positions.
+- Immediate field positions.
+- Instruction bit patterns.
+
+Those decisions remain subject to the encoding architecture and its closure process.
+
+## 19.2 No Automatic RTL Authorization
+
+The presence of an instruction in the proposed inventory does not authorize its implementation.
+
+RTL implementation requires:
+
+- Approved instruction semantics.
+- Approved numeric behavior.
+- Defined register and operand interfaces.
+- Defined exception behavior.
+- Defined verification criteria.
+- Compliance with the document governance hierarchy.
+
+## 19.3 Required Verification Categories
+
+The scalar and vector instruction sets must eventually be verified through:
+
+- Directed instruction tests.
+- Boundary-value tests.
+- Register aliasing tests.
+- Overflow and underflow tests.
+- Mask preservation tests.
+- VLEN boundary tests.
+- Numeric format tests.
+- Exception tests.
+- Dependency and ordering tests.
+- Differential reference-model tests.
+- Randomized instruction sequences.
+- Full-width 512-bit datapath tests.
+
+Verification must establish architectural behavior, not merely instruction acceptance or completion signals.
+
+## 19.4 512-Bit Architectural Compliance
+
+A vector implementation is not considered architecturally compliant merely because it exposes a 512-bit interface.
+
+Verification must establish that the full 512-bit value is preserved and processed correctly across the complete architectural path.
+
+This includes:
+
+1. VRF read.
+2. Operand delivery.
+3. Execution.
+4. Mask and tail handling.
+5. Result generation.
+6. VRF writeback.
+7. Memory interaction where applicable.
+
+A partial datapath or lane-limited implementation must not be represented as full 512-bit compliance.
+
+---
+
+# 20. Part 3 Status
+
+**Part:** 3 of 6  
+**Subject:** Scalar and Vector Instruction Set  
+**Document version:** 0.1.0  
+**Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
+
+This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
+
+The final approved instruction inventory and semantic contracts remain subject to architectural review and closure of the decision registers.
+
+**Synthesis authorization:** NOT APPROVED  
+**300 MHz target:** NOT YET ACHIEVED
+
+---
+
+
+# N200 ISA v3.0.0 Specification
+
+## Part 4 — Tensor and Memory Instruction Set
+
+**Document:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Version:** 0.1.0  
+**ISA Version:** 3.0.0  
+**Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
+
+---
+
+# 21. Tensor Instruction Set Architecture
+
+## 21.1 Purpose
+
+The Tensor Instruction Set defines the architectural instructions used to initiate, configure, execute, monitor, and complete tensor operations.
+
+The tensor instruction architecture must support computational workloads that include:
+
+- Matrix multiplication.
+- Matrix accumulation.
+- Multiply-accumulate operations.
+- Tiled matrix operations.
+- Tensor transformations.
+- Multi-operation tensor workloads.
+- Concurrent tensor execution.
+- Tensor operations integrated with vector, memory, and DMA subsystems.
+
+The ISA must provide explicit semantics for tensor operation configuration, execution, dependencies, completion, and result visibility.
+
+The tensor instruction set must not be defined merely as a collection of matrix arithmetic mnemonics. It must describe the complete architectural lifecycle of a tensor operation.
+
+## 21.2 Tensor Architectural Register Model
+
+The current master architecture identifies a candidate tensor register model:
+
+| Property | Baseline |
+|---|---|
+| Register count | 32 |
+| Register width | 64 bits |
+| Register identifiers | TR0–TR31 |
+| Approval status | Candidate |
+| Reset value | Undefined |
+
+This register model is not yet normatively approved.
+
+The final architecture must define:
+
+- Whether tensor registers hold descriptors, configuration, addresses, dimensions, identifiers, or scalar parameters.
+- Whether tensor registers are directly accessible by scalar instructions.
+- Whether tensor register state is context-specific.
+- Whether tensor configuration is committed atomically.
+- Whether register contents may change while an operation is active.
+- Whether tensor operations use explicit or implicit configuration state.
+
+The ISA must not assume that a 64-bit tensor register is sufficient to hold an entire tensor descriptor.
+
+Large descriptors may be constructed through multiple registers, memory-resident structures, or another explicitly specified mechanism.
+
+## 21.3 Tensor Operation Model
+
+A tensor operation is an architecturally identifiable computational task.
+
+Each operation must define:
+
+1. Operation identity.
+2. Operation type.
+3. Input operand references.
+4. Input dimensions.
+5. Input element formats.
+6. Output dimensions.
+7. Output element format.
+8. Accumulator format.
+9. Computation semantics.
+10. Memory access requirements.
+11. Dependencies.
+12. Completion conditions.
+13. Exception conditions.
+14. Result visibility.
+15. Cancellation and recovery behavior.
+
+The architectural model must distinguish between an operation being accepted, dispatched, executing, completed, failed, or cancelled.
+
+An instruction that submits a tensor operation must not be interpreted as proof that the operation has completed.
+
+## 21.4 Tensor Operation Instruction Classes
+
+The following operation classes form the proposed tensor instruction inventory.
+
+| Instruction class | Description | Status |
+|---|---|---|
+| TCFG | Configure tensor operation | Required capability |
+| TLOAD | Load tensor operands or references | Required capability |
+| TMMA | Matrix multiply-accumulate | Required capability |
+| TMUL | Matrix multiplication | Required capability |
+| TACC | Tensor accumulation | Required capability |
+| TTRANS | Tensor transformation | Candidate |
+| TREDUCE | Tensor reduction | Candidate |
+| TSUBMIT | Submit configured tensor operation | Required capability |
+| TWAIT | Wait for tensor operation completion | Required capability |
+| TQUERY | Query operation status | Candidate |
+| TCANCEL | Cancel an eligible operation | Candidate |
+| TREAD | Read tensor operation result or status | Required capability |
+
+These names identify semantic operation classes only. They do not allocate opcodes or prescribe instruction encodings.
+
+The final ISA may combine or split these classes where a complete and unambiguous architectural contract is preserved.
+
+## 21.5 Matrix Multiply-Accumulate Semantics
+
+TMMA is a required architectural capability.
+
+The operation must define:
+
+- Matrix A dimensions.
+- Matrix B dimensions.
+- Output dimensions.
+- A and B element formats.
+- Product precision.
+- Accumulator precision.
+- Output representation.
+- Accumulation initialization.
+- Accumulation update behavior.
+- Rounding behavior.
+- Overflow behavior.
+- Exception behavior.
+
+The operation must explicitly identify whether the result is:
+
+- A new output matrix.
+- An update to an existing accumulator.
+- An extended intermediate result.
+- A separately addressable result object.
+
+The ISA must not infer accumulation precision from the width of the tensor register file or the physical processing elements.
+
+Numeric behavior must reference the approved numeric architecture profiles.
+
+## 21.6 Tensor Numeric Format Support
+
+The numeric evaluation set includes:
+
+- INT8.
+- INT16.
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32.
+
+The inclusion of these formats does not automatically establish that every tensor operation supports all of them.
+
+For each approved tensor operation and format combination, the architecture must define:
+
+1. Operand representation.
+2. Input precision.
+3. Product precision.
+4. Accumulator precision.
+5. Output representation.
+6. Rounding.
+7. Overflow.
+8. Underflow.
+9. Saturation, where applicable.
+10. Exceptional values.
+11. Conversion semantics.
+
+The final ISA must use explicit format identifiers or another unambiguous architectural mechanism.
+
+## 21.7 Tensor Accumulation and Writeback
+
+Tensor accumulation must have deterministic architectural semantics.
+
+The final specification must define:
+
+- Accumulator initialization.
+- Accumulator ownership.
+- Accumulator width.
+- Accumulation ordering.
+- Intermediate precision.
+- Final conversion.
+- Writeback destination.
+- Atomicity requirements.
+- Visibility to dependent operations.
+- Exception and recovery behavior.
+
+Physical accumulation may use systolic processing elements or another execution structure.
+
+However, the ISA must remain independent of the physical implementation.
+
+A physical processing element's accumulator width does not automatically define the architectural accumulation width.
+
+## 21.8 Tensor Operation Dependencies
+
+The tensor architecture must support explicit operation dependencies.
+
+Required dependency categories include:
+
+- Input producer to tensor consumer.
+- Tensor producer to tensor consumer.
+- Tensor operation to memory operation.
+- Memory operation to tensor operation.
+- Tensor operation to vector consumer.
+- Vector producer to tensor consumer.
+- Multiple operations targeting shared output state.
+
+The final architecture must define how dependencies are represented and enforced.
+
+A dependent operation must not consume incomplete or uncommitted results.
+
+## 21.9 Tensor Concurrency and Backpressure
+
+The tensor instruction architecture must support a defined model for multiple outstanding operations.
+
+The final specification must resolve:
+
+- Maximum outstanding operation count.
+- Operation identifier allocation.
+- Identifier reuse rules.
+- Queue-full behavior.
+- Submission backpressure.
+- Completion ordering.
+- Independent operation progress.
+- Dependency blocking.
+- Error propagation.
+- Cancellation eligibility.
+- Resource exhaustion behavior.
+
+The implementation may use internal queues and schedulers.
+
+The architectural contract must not depend on a specific queue depth or scheduler implementation unless that limit is explicitly part of the ISA.
+
+## 21.10 Tensor Completion and Result Visibility
+
+Tensor completion must be architecturally observable.
+
+The final ISA must distinguish:
+
+- Operation accepted.
+- Operation started.
+- Operation completed successfully.
+- Operation completed with an exception.
+- Operation cancelled.
+- Operation rejected.
+
+A successful completion must establish that all architecturally required output effects are visible according to the defined memory and register ordering rules.
+
+An operation completion notification must not be emitted merely because the execution controller accepted a command.
+
+## 21.11 Tensor Cancellation and Recovery
+
+Cancellation is a candidate capability.
+
+If implemented, the ISA must define:
+
+- Which operation states permit cancellation.
+- Whether cancellation is immediate or deferred.
+- Whether partial results are discarded.
+- Whether partial memory writes are possible.
+- How dependent operations are handled.
+- How completion status is reported.
+- Whether operation identifiers remain valid after cancellation.
+
+Recovery semantics must ensure that the architectural state remains well-defined after an operation fails or is cancelled.
+
+---
+
+# 22. Memory Instruction Set Architecture
+
+## 22.1 Purpose
+
+The Memory Instruction Set defines the architectural instructions used to access the N200 memory hierarchy.
+
+The memory ISA must provide a coherent contract for:
+
+- Scalar memory access.
+- Vector memory access.
+- Tensor operand access.
+- DMA-related memory operations.
+- Memory ordering.
+- Synchronization with outstanding transactions.
+- Memory faults and protection.
+
+The memory ISA must be independent of a particular SRAM bank width, physical bus width, or memory-controller pipeline.
+
+## 22.2 Memory Architectural Model
+
+The memory architecture may contain multiple physical levels and interfaces.
+
+The ISA defines the architectural memory access behavior, not the physical organization.
+
+The memory implementation must eventually provide a canonical transaction model that preserves:
+
+- Address.
+- Transfer size.
+- Read or write operation.
+- Data representation.
+- Byte enables.
+- Transaction identity where required.
+- Ordering attributes.
+- Completion status.
+- Error status.
+
+The ISA must not assume that a single architectural memory operation corresponds to one physical bus transaction.
+
+A wide architectural access may be segmented internally if the architectural result and ordering guarantees are preserved.
+
+## 22.3 Scalar Load and Store Instructions
+
+The proposed scalar memory instruction inventory is:
+
+| Instruction | Description | Status |
+|---|---|---|
+| LB | Load signed byte | Required |
+| LBU | Load unsigned byte | Required |
+| LH | Load signed halfword | Required |
+| LHU | Load unsigned halfword | Required |
+| LW | Load 32-bit word | Required |
+| SB | Store byte | Required |
+| SH | Store halfword | Required |
+| SW | Store 32-bit word | Required |
+
+The final ISA must define:
+
+- Address calculation.
+- Alignment requirements.
+- Sign extension.
+- Zero extension.
+- Store byte-enable behavior.
+- Fault behavior.
+- Memory ordering.
+- Access permissions.
+
+Additional load/store widths are subject to architectural review.
+
+## 22.4 Vector Memory Instructions
+
+The vector memory instruction classes are introduced in Part 3 and are governed by this memory architecture.
+
+The required architectural capabilities include:
+
+- Vector load.
+- Vector store.
+- Masked vector load.
+- Masked vector store.
+
+Candidate capabilities include:
+
+- Strided vector load and store.
+- Indexed vector load and store.
+- Gather and scatter memory operations.
+
+Every approved operation must define:
+
+1. Base address.
+2. Element size.
+3. Element count.
+4. Stride or index representation.
+5. Address generation semantics.
+6. Alignment requirements.
+7. Mask behavior.
+8. Tail behavior.
+9. Fault behavior.
+10. Partial completion behavior.
+11. Memory ordering.
+12. Destination or source visibility.
+
+Vector memory operations must preserve the full architectural vector width and all applicable lane semantics.
+
+## 22.5 Tensor Memory Interaction
+
+Tensor operations may access operands and results through the memory architecture.
+
+The ISA must define how tensor operations reference:
+
+- Input matrices.
+- Output matrices.
+- Accumulator storage.
+- Tensor tiles.
+- Strides.
+- Dimensions.
+- Element formats.
+- Layout metadata.
+
+The tensor instruction architecture must not assume that all tensor operands reside in local registers.
+
+Memory-resident tensor operands must use the canonical memory transaction model.
+
+The detailed physical memory layout and bank organization remain the responsibility of the memory architecture specification.
+
+## 22.6 Memory Ordering Model
+
+The ISA must define the ordering relationship between architectural memory operations.
+
+The final memory model must resolve:
+
+- Ordering between scalar loads and stores.
+- Ordering between vector loads and stores.
+- Ordering between tensor memory accesses.
+- Ordering between DMA and processor accesses.
+- Ordering between different address regions.
+- Visibility of completed writes.
+- Synchronization requirements.
+- Fences and barriers.
+
+The architecture must explicitly define whether its default memory model is:
+
+- Strongly ordered.
+- Weakly ordered.
+- Release/acquire based.
+- Another formally specified model.
+
+No default memory ordering is approved by this proposal.
+
+## 22.7 Memory Synchronization Instructions
+
+The proposed synchronization instruction classes include:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| FENCE | Order prior and subsequent memory operations | Required capability |
+| MFENCE | Memory completion or visibility barrier | Candidate |
+| FENCE.T | Tensor-memory synchronization | Candidate |
+| FENCE.D | DMA-memory synchronization | Candidate |
+| PREFETCH | Request data prefetch | Candidate |
+
+The final ISA must define which operations are ordered, which transactions must complete, and what visibility guarantees are provided.
+
+A fence must not be treated as a universal completion mechanism unless its architectural contract explicitly requires that behavior.
+
+## 22.8 Atomic Memory Operations
+
+Atomic operations are a candidate architectural capability.
+
+Potential operation classes include:
+
+- Atomic swap.
+- Atomic addition.
+- Atomic bitwise operations.
+- Compare-and-swap.
+- Load-reserved/store-conditional.
+
+Before approval, the architecture must resolve:
+
+- Supported widths.
+- Alignment.
+- Atomicity domain.
+- Memory region restrictions.
+- Failure reporting.
+- Ordering attributes.
+- Interaction with DMA and tensor operations.
+- Concurrency guarantees.
+
+No atomic operation is approved merely by appearing in this list.
+
+## 22.9 Memory Faults and Protection
+
+Memory instructions must participate in a defined architectural fault model.
+
+The final ISA must define:
+
+- Unmapped address behavior.
+- Permission violations.
+- Read and write protection.
+- Alignment faults.
+- Access-width violations.
+- Transaction errors.
+- Partial transfer faults.
+- Fault reporting.
+- Architectural state at the fault boundary.
+- Recovery and restart semantics.
+
+Memory protection and address translation mechanisms must be defined by the applicable system and memory specifications.
+
+The ISA must expose their architectural effects without prescribing an unapproved implementation.
+
+---
+
+# 23. Tensor and Memory Instruction Interaction
+
+## 23.1 Shared Architectural Contract
+
+Tensor and memory instructions must share a coherent transaction and dependency model.
+
+The architecture must define how a tensor operation requests memory data, how memory operations deliver the data, and how tensor results become visible.
+
+The tensor ISA must not invent a separate incompatible memory transaction protocol.
+
+## 23.2 Operand Availability
+
+A tensor operation may be submitted only when its required configuration and operand references are architecturally valid.
+
+Operand availability must be established by the applicable memory, DMA, and synchronization mechanisms.
+
+The ISA must distinguish between:
+
+- Operand reference validity.
+- Operand transfer initiation.
+- Operand transfer completion.
+- Operand availability to the execution engine.
+
+These are separate architectural events.
+
+## 23.3 Result Visibility
+
+Tensor results written to memory must obey the defined memory ordering and completion rules.
+
+The architecture must define when:
+
+- Tensor output data is committed.
+- Dependent memory operations may read it.
+- Vector operations may consume it.
+- Completion status becomes visible.
+- Errors are reported.
+
+A tensor operation must not be reported as successfully completed while its architecturally required output remains unavailable.
+
+## 23.4 Transaction Identity
+
+The final architecture must define whether tensor and memory operations share a global transaction identifier namespace or use separate identifiers with explicit correlation.
+
+Identifier allocation, lifetime, reuse, and completion association must be deterministic.
+
+The ISA must not assume that a physical memory transaction identifier is equivalent to a tensor operation identifier.
+
+---
+
+# 24. Tensor and Memory Instruction Decision Register
+
+The following decisions remain open.
+
+| ID | Decision | Current status |
+|---|---|---|
+| TM-001 | Final tensor register semantics | Pending |
+| TM-002 | Tensor descriptor representation | Pending |
+| TM-003 | Tensor operation identifier model | Pending |
+| TM-004 | Final tensor instruction inventory | Pending |
+| TM-005 | TMMA operand and output semantics | Pending |
+| TM-006 | Tensor accumulator architecture | Pending |
+| TM-007 | Tensor numeric profile mapping | Pending |
+| TM-008 | Tensor operation dependency model | Pending |
+| TM-009 | Maximum outstanding tensor operations | Pending |
+| TM-010 | Tensor completion and visibility semantics | Pending |
+| TM-011 | Tensor cancellation and recovery | Pending |
+| TM-012 | Scalar load/store alignment semantics | Pending |
+| TM-013 | Vector memory fault and partial completion semantics | Pending |
+| TM-014 | Canonical memory transaction contract | Pending |
+| TM-015 | Architectural memory ordering model | Pending |
+| TM-016 | Fence and barrier semantics | Pending |
+| TM-017 | Atomic memory operation requirements | Pending |
+| TM-018 | Memory protection and fault reporting | Pending |
+| TM-019 | Tensor-memory transaction correlation | Pending |
+| TM-020 | Tensor result commit and visibility rules | Pending |
+
+No decision in this register is implicitly approved.
+
+---
+
+# 25. Implementation and Verification Restrictions
+
+## 25.1 No Opcode Allocation
+
+This part defines semantic operation classes only.
+
+It does not assign:
+
+- Opcode values.
+- Function codes.
+- Register field positions.
+- Immediate field positions.
+- Binary instruction encodings.
+
+Encoding decisions remain governed by the instruction encoding architecture.
+
+## 25.2 No Assumption of Existing Functional Engines
+
+The presence of tensor or memory instructions in this specification does not establish that existing RTL implements them.
+
+In particular:
+
+- A tensor command interface does not prove tensor computation.
+- A DMA request signal does not prove data movement.
+- A memory controller interface does not prove functional memory access.
+- A completion flag does not prove successful data writeback.
+- A 512-bit port does not prove full-width architectural execution.
+
+Implementation qualification requires independent functional evidence.
+
+## 25.3 Required Tensor Verification
+
+Tensor instruction verification must include:
+
+- Matrix multiplication with nontrivial operands.
+- Multiple matrix dimensions.
+- Multiple tile boundaries.
+- Non-square matrices.
+- Multiple supported numeric formats.
+- Accumulator initialization.
+- Accumulator overflow and rounding.
+- Output writeback.
+- Operation dependencies.
+- Multiple outstanding operations.
+- Backpressure.
+- Completion ordering.
+- Error and recovery behavior.
+- Differential comparison against an independent reference model.
+
+Identity-only matrix tests are insufficient to establish general matrix multiplication correctness.
+
+## 25.4 Required Memory Verification
+
+Memory instruction verification must include:
+
+- Scalar load and store.
+- Vector load and store.
+- Byte enables.
+- Alignment boundaries.
+- Full-width vector transfers.
+- Strided and indexed access where approved.
+- Masked transfers.
+- Memory ordering.
+- Fence behavior.
+- Transaction errors.
+- Protection faults.
+- Partial completion.
+- Tensor-memory interaction.
+
+A request acceptance signal alone is insufficient evidence of a successful memory operation.
+
+## 25.5 Required End-to-End Verification
+
+The final verification architecture must demonstrate an end-to-end path:
+
+1. ISA instruction decode.
+2. Architectural operand resolution.
+3. Memory transaction initiation.
+4. Data delivery.
+5. Tensor or vector execution.
+6. Result generation.
+7. Result writeback.
+8. Completion reporting.
+9. Visibility to dependent operations.
+
+Each stage must be independently observable or verifiable.
+
+---
+
+# 26. Part 4 Status
+
+**Subject:** Tensor and Memory Instruction Set  
+**Document version:** 0.1.0  
+**Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
+
+This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
+
+The tensor register model, tensor operation lifecycle, memory ordering model, transaction contract, and operation semantics remain subject to architectural review and closure of their decision registers.
+
+**Synthesis authorization:** NOT APPROVED  
+**300 MHz target:** NOT YET ACHIEVED
+
+---
+
+
+# N200 ISA v3.0.0 Specification
+
+## Part 5 — DMA, Control, Synchronization and Exception Instruction Set
+
+**Document:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Version:** 0.1.0  
+**ISA Version:** 3.0.0  
+**Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
+
+---
+
+# 27. DMA Instruction Set Architecture
+
+## 27.1 Purpose
+
+The DMA Instruction Set defines the architectural instructions used to initiate, configure, coordinate, monitor, and complete direct memory access operations.
+
+DMA provides data movement independently of ordinary scalar, vector, or tensor arithmetic execution.
+
+The DMA architecture must support:
+
+- Memory-to-memory transfers.
+- Memory-to-local-memory transfers.
+- Local-memory-to-memory transfers.
+- Tensor operand transfers.
+- Vector data transfers.
+- Multi-dimensional transfers.
+- Strided transfers.
+- Multiple outstanding transfers.
+- Transfer dependencies.
+- Transfer completion reporting.
+- Transfer error reporting.
+- Synchronization with computational operations.
+
+DMA must represent actual data movement.
+
+An instruction that creates a request, increments a counter, or changes a controller state does not by itself establish successful DMA functionality.
+
+## 27.2 DMA Architectural Register Model
+
+The current master architecture identifies a candidate DMA register model:
+
+| Property | Baseline |
+|---|---|
+| Register count | 32 |
+| Register width | 64 bits |
+| Register identifiers | DR0–DR31 |
+| Approval status | Candidate |
+| Reset value | Undefined |
+
+The final architecture must define whether DMA registers contain:
+
+- Source addresses.
+- Destination addresses.
+- Transfer sizes.
+- Descriptor references.
+- Transfer identifiers.
+- Status information.
+- Control attributes.
+- Completion information.
+
+The register model must not be assumed to hold an entire DMA descriptor in one register.
+
+Descriptor representation may use multiple registers, memory-resident descriptors, or another explicitly defined mechanism.
+
+## 27.3 DMA Transfer Model
+
+A DMA transfer is an architecturally identifiable data movement operation.
+
+Each transfer must define:
+
+1. Transfer identity.
+2. Source address.
+3. Destination address.
+4. Transfer length.
+5. Transfer direction.
+6. Element or byte representation.
+7. Alignment requirements.
+8. Source access permissions.
+9. Destination access permissions.
+10. Transfer attributes.
+11. Dependencies.
+12. Completion conditions.
+13. Error conditions.
+14. Visibility guarantees.
+15. Cancellation and recovery behavior.
+
+The architecture must distinguish between:
+
+- Descriptor construction.
+- Descriptor validation.
+- Transfer submission.
+- Transfer acceptance.
+- Transfer execution.
+- Transfer completion.
+- Transfer failure.
+- Transfer cancellation.
+
+These events must not be treated as equivalent.
+
+## 27.4 DMA Instruction Classes
+
+The proposed DMA instruction inventory is:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| DCFG | Configure DMA transfer | Required capability |
+| DLOAD | Load or reference a DMA descriptor | Required capability |
+| DSUBMIT | Submit a DMA transfer | Required capability |
+| DSTART | Start an eligible configured transfer | Candidate |
+| DWAIT | Wait for transfer completion | Required capability |
+| DQUERY | Query transfer status | Candidate |
+| DCANCEL | Cancel an eligible transfer | Candidate |
+| DREAD | Read transfer result or status | Required capability |
+| DFENCE | Order or synchronize DMA operations | Required capability |
+
+These names identify semantic instruction classes only.
+
+They do not allocate opcode values or establish a final binary encoding.
+
+The final ISA may combine or separate these classes if the resulting architectural contract remains complete and unambiguous.
+
+## 27.5 DMA Descriptor Semantics
+
+The DMA architecture requires a descriptor model capable of representing a complete transfer.
+
+The final descriptor specification must define:
+
+- Descriptor version.
+- Descriptor validity.
+- Source address.
+- Destination address.
+- Transfer length.
+- Transfer dimensions, where applicable.
+- Source stride.
+- Destination stride.
+- Transfer format.
+- Alignment.
+- Access attributes.
+- Completion destination.
+- Dependency references.
+- Error reporting.
+- Descriptor ownership.
+- Descriptor lifetime.
+
+The ISA must define whether descriptors are:
+
+1. Constructed in architectural registers.
+2. Stored in memory and referenced by address.
+3. Constructed through a combination of register and memory state.
+
+The previous DMA descriptor v2.0.0 remains historical.
+
+It must not be treated as the normative descriptor model for ISA v3.
+
+A future descriptor architecture must be independently specified and verified.
+
+## 27.6 DMA Transfer Semantics
+
+A successful DMA transfer must establish that the specified source data has been transferred to the specified destination according to the descriptor and memory architecture.
+
+The architecture must define:
+
+- Byte-level transfer semantics.
+- Data preservation.
+- Partial transfer behavior.
+- Overlapping source and destination regions.
+- Alignment handling.
+- Transfer boundaries.
+- Address arithmetic.
+- Transaction segmentation.
+- Memory ordering.
+- Error detection.
+- Completion reporting.
+
+A transfer must not be reported as successfully completed merely because its descriptor was accepted.
+
+## 27.7 DMA Concurrency
+
+The DMA architecture must support a defined model for multiple outstanding transfers.
+
+The final ISA and DMA specification must resolve:
+
+- Maximum outstanding transfer count.
+- Transfer identifier allocation.
+- Identifier lifetime.
+- Identifier reuse.
+- Queue-full behavior.
+- Submission backpressure.
+- Completion ordering.
+- Independent transfer progress.
+- Dependency blocking.
+- Resource exhaustion.
+- Error propagation.
+
+The architecture must define whether transfers can execute concurrently when their address ranges are independent.
+
+No concurrency guarantee may be inferred solely from the presence of multiple physical channels.
+
+## 27.8 DMA Synchronization with Compute Operations
+
+DMA must integrate with vector and tensor execution.
+
+The architecture must define dependencies for:
+
+- DMA-to-vector.
+- DMA-to-tensor.
+- Vector-to-DMA.
+- Tensor-to-DMA.
+- DMA-to-memory.
+- Memory-to-DMA.
+- DMA-to-DMA.
+
+A vector or tensor operation must not consume incomplete DMA data.
+
+A DMA transfer must not overwrite data that is still architecturally required by an active computation unless the dependency and ordering rules explicitly permit it.
+
+The final architecture must define the required synchronization mechanism for every dependency class.
+
+## 27.9 DMA Completion and Visibility
+
+DMA completion must provide an architectural guarantee.
+
+The final specification must distinguish:
+
+- Transfer accepted.
+- Transfer started.
+- Transfer completed.
+- Destination data committed.
+- Destination data visible to dependent operations.
+- Transfer failed.
+- Transfer cancelled.
+
+A successful completion must establish that the destination data satisfies the architecture's defined visibility and ordering rules.
+
+Completion reporting must be associated with the correct transfer identity.
+
+## 27.10 DMA Errors and Recovery
+
+The DMA architecture must define errors including:
+
+- Invalid descriptor.
+- Invalid source address.
+- Invalid destination address.
+- Permission violation.
+- Alignment violation.
+- Transfer-size violation.
+- Memory transaction failure.
+- Dependency failure.
+- Resource exhaustion.
+- Cancellation.
+- Internal execution failure.
+
+The final architecture must define:
+
+- Error status representation.
+- Fault attribution.
+- Partial transfer reporting.
+- Destination state after failure.
+- Retry eligibility.
+- Cancellation behavior.
+- Recovery requirements.
+
+The ISA must not imply that a failed transfer leaves the destination unchanged unless that atomicity guarantee is explicitly specified.
+
+---
+
+# 28. Control Instruction Set Architecture
+
+## 28.1 Purpose
+
+The Control Instruction Set defines architectural mechanisms for:
+
+- Program flow.
+- Instruction sequencing.
+- Conditional execution.
+- Control-state access.
+- Operation submission and coordination.
+- Execution context management.
+- Architectural state transitions.
+
+Control instructions must provide deterministic architectural behavior independently of the physical processor pipeline.
+
+## 28.2 Control Instruction Classes
+
+The proposed control instruction inventory includes:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| JUMP | Unconditional control transfer | Required |
+| BRANCH | Conditional control transfer | Required |
+| CALL | Procedure or execution-context call | Candidate |
+| RETURN | Return from a call | Candidate |
+| HALT | Stop execution context | Required capability |
+| YIELD | Yield execution resources | Candidate |
+| TRAP | Request architectural trap | Required capability |
+| ECALL | Environment or service call | Candidate |
+| EBREAK | Debug or execution break | Candidate |
+| FENCE.I | Instruction-stream synchronization | Candidate |
+
+The final ISA must define:
+
+- Program counter representation.
+- Branch target calculation.
+- Branch alignment.
+- Branch condition representation.
+- Control-transfer fault behavior.
+- Delay-slot policy.
+- Instruction fetch synchronization.
+- Execution-context ownership.
+
+No branch delay slot is assumed by this proposal.
+
+## 28.3 Control-State Access
+
+The architecture may expose control and status registers for:
+
+- Execution state.
+- Exception status.
+- Interrupt status.
+- Privilege or protection state.
+- Performance and diagnostic state.
+- Vector configuration.
+- Operation status.
+
+The final specification must define which state is:
+
+- Readable.
+- Writable.
+- Privileged.
+- Read-only.
+- Write-one-to-clear.
+- Side-effecting.
+
+The ISA must not permit unrestricted access to internal implementation state.
+
+## 28.4 Execution Contexts
+
+The architecture must define the relationship between instructions and execution contexts.
+
+The final model must resolve:
+
+- Context identity.
+- Context creation.
+- Context termination.
+- Architectural state ownership.
+- Register state isolation.
+- Context switching.
+- Outstanding operation ownership.
+- Exception attribution.
+- Resource sharing.
+
+The ISA must not assume that a physical processing unit is equivalent to an architectural execution context.
+
+---
+
+# 29. Synchronization Instruction Set Architecture
+
+## 29.1 Purpose
+
+The Synchronization Instruction Set defines how independently executing architectural operations coordinate access to shared resources and establish ordering relationships.
+
+Synchronization must cover:
+
+- Scalar execution.
+- Vector execution.
+- Tensor execution.
+- Memory transactions.
+- DMA transfers.
+- Multiple execution contexts.
+- Shared architectural state.
+
+## 29.2 Synchronization Operation Classes
+
+The proposed synchronization inventory includes:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| WAIT | Wait for a specified event or operation | Required capability |
+| BARRIER | Establish a synchronization point | Required capability |
+| FENCE | Establish ordering constraints | Required capability |
+| SIGNAL | Publish a synchronization event | Candidate |
+| SEMWAIT | Wait on a semaphore-like object | Candidate |
+| SEMPOST | Signal a semaphore-like object | Candidate |
+| EVENTSET | Set an architectural event | Candidate |
+| EVENTWAIT | Wait for an architectural event | Candidate |
+
+These names describe operation classes, not final instruction encodings.
+
+The final architecture must avoid unnecessary duplication between WAIT, BARRIER, FENCE, and subsystem-specific synchronization instructions.
+
+## 29.3 Barrier Semantics
+
+A barrier must define:
+
+- Participating execution contexts.
+- Barrier identity.
+- Arrival conditions.
+- Release conditions.
+- Timeout behavior, if supported.
+- Failure behavior.
+- Reuse rules.
+- Memory visibility guarantees.
+
+A barrier must not be assumed to flush every memory or compute subsystem unless its contract explicitly requires that behavior.
+
+## 29.4 Wait Semantics
+
+A WAIT operation must define:
+
+- Target operation or event.
+- Target identity.
+- Completion conditions.
+- Error propagation.
+- Timeout behavior, if supported.
+- Whether the waiting context yields execution resources.
+- Whether the wait is interruptible.
+
+Waiting for a DMA transfer, tensor operation, or memory transaction must use the corresponding architectural completion contract.
+
+## 29.5 Dependency Semantics
+
+The architecture must define a common dependency model for independently executing operations.
+
+A dependency must identify:
+
+- Producer.
+- Consumer.
+- Dependency type.
+- Completion condition.
+- Error propagation behavior.
+- Dependency lifetime.
+
+A consumer must not execute using incomplete producer results when the dependency requires completion first.
+
+The physical implementation may use dependency tables, scoreboards, queues, or other mechanisms.
+
+The architectural contract must remain independent of those choices.
+
+## 29.6 Deadlock and Resource Exhaustion
+
+The architecture must define how synchronization interacts with resource exhaustion.
+
+The final specification must address:
+
+- Queue-full conditions.
+- Circular dependencies.
+- Unreachable completion conditions.
+- Barrier participant failure.
+- Cancelled producer operations.
+- Failed memory dependencies.
+- Resource reclamation.
+- Timeout and recovery behavior.
+
+The ISA must not promise progress where the architecture cannot guarantee it.
+
+---
+
+# 30. Exception and Interrupt Instruction Architecture
+
+## 30.1 Purpose
+
+The Exception and Interrupt Architecture defines how exceptional conditions and asynchronous events become visible to software and architectural execution contexts.
+
+The architecture must provide deterministic behavior for:
+
+- Illegal instructions.
+- Arithmetic faults.
+- Floating-point exceptions.
+- Memory faults.
+- DMA faults.
+- Tensor execution faults.
+- Synchronization faults.
+- External interrupts.
+- Internal subsystem events.
+
+## 30.2 Exception Categories
+
+The proposed exception categories are:
+
+| Category | Examples |
+|---|---|
+| Instruction | Illegal or unsupported instruction |
+| Arithmetic | Division by zero, invalid arithmetic |
+| Numeric | Floating-point exceptional conditions |
+| Memory | Access fault, alignment fault, protection fault |
+| Vector | Invalid VLEN or vector configuration |
+| Tensor | Invalid operation or tensor execution failure |
+| DMA | Invalid descriptor or failed transfer |
+| Synchronization | Invalid barrier or dependency failure |
+| System | Privileged operation or system-state violation |
+
+The final exception architecture must define exact causes, priority, and reporting mechanisms.
+
+## 30.3 Exception State
+
+The architecture must define the state required to report and recover from exceptions.
+
+Potential state includes:
+
+- Exception cause.
+- Faulting instruction address.
+- Faulting operation identity.
+- Faulting memory address.
+- Exception-specific status.
+- Previous execution state.
+- Return or recovery address.
+
+The final specification must identify which fields are mandatory and how they are accessed.
+
+## 30.4 Precise Exception Requirements
+
+The architecture must define whether exceptions are precise for each instruction class.
+
+For scalar instructions, the architectural state must have a defined boundary between committed and uncommitted effects.
+
+For vector instructions, the architecture must define whether an exception affects:
+
+- The entire vector instruction.
+- Only the faulting element.
+- A partially completed vector operation.
+- A restartable operation state.
+
+For tensor and DMA operations, the architecture must define how asynchronous failures are attributed to the original operation.
+
+The ISA must not assume that all long-running operations can be rolled back automatically.
+
+## 30.5 Interrupt Architecture
+
+The final architecture must define:
+
+- Interrupt sources.
+- Interrupt identity.
+- Enable and mask state.
+- Priority.
+- Pending state.
+- Delivery conditions.
+- Acknowledgment.
+- Nesting behavior.
+- Interrupt attribution to execution contexts.
+- Interaction with active tensor and DMA operations.
+
+The interrupt architecture must distinguish synchronous exceptions from asynchronous interrupts.
+
+## 30.6 Exception and Interrupt Control Instructions
+
+The proposed control instruction classes include:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| ERET | Return from exception handling | Required capability |
+| IRET | Return from interrupt handling | Candidate |
+| ECSR | Access exception control and status state | Required capability |
+| ICSR | Access interrupt control and status state | Candidate |
+| IRQMASK | Modify interrupt mask state | Candidate |
+| IRQACK | Acknowledge interrupt | Candidate |
+
+The final ISA may consolidate these classes into a common system-state access mechanism.
+
+The architectural semantics must remain explicit.
+
+## 30.7 Asynchronous Operation Errors
+
+Tensor and DMA operations may fail after their initiating instruction has completed.
+
+The architecture must therefore distinguish:
+
+- Synchronous instruction exceptions.
+- Asynchronous operation failures.
+- Completion-status errors.
+- Interrupt notifications.
+
+An asynchronous failure must remain associated with its originating operation until software or the architecture has handled it according to the defined lifecycle.
+
+An operation status register or completion record must not lose error identity when multiple operations are outstanding.
+
+## 30.8 Recovery Semantics
+
+The final architecture must define recovery behavior for:
+
+- Faulting scalar instructions.
+- Faulting vector instructions.
+- Failed tensor operations.
+- Failed DMA transfers.
+- Cancelled operations.
+- Interrupted execution contexts.
+- Dependency failures.
+
+Recovery must specify whether the operation can be:
+
+- Retried.
+- Restarted.
+- Cancelled.
+- Reconfigured.
+- Abandoned with an explicit error.
+
+No retry or restart guarantee is assumed unless explicitly specified.
+
+---
+
+# 31. System Instruction Architecture
+
+## 31.1 Purpose
+
+System instructions provide access to architectural mechanisms that control execution, configuration, and system-level behavior.
+
+The proposed system instruction classes include:
+
+| Instruction class | Description | Status |
+|---|---|---|
+| SYSRD | Read permitted system state | Required capability |
+| SYSWR | Write permitted system state | Required capability |
+| SYSFENCE | Synchronize system-level state | Candidate |
+| SYSCFG | Configure an architectural subsystem | Candidate |
+| SYSRESET | Request an authorized reset operation | Candidate |
+| SYSINFO | Read architectural identification information | Candidate |
+
+The final architecture must define access restrictions and side effects.
+
+## 31.2 Privilege and Access Control
+
+The ISA must define whether N200 supports multiple privilege or protection levels.
+
+The final model must resolve:
+
+- Execution privilege levels.
+- Instruction access restrictions.
+- Register access restrictions.
+- Memory protection interactions.
+- DMA authorization.
+- Tensor resource authorization.
+- Exception and interrupt handling privileges.
+
+No privilege hierarchy is approved by this proposal.
+
+## 31.3 Architectural Identification
+
+The system architecture should provide a mechanism to identify:
+
+- ISA version.
+- Architectural feature set.
+- Supported numeric profiles.
+- Vector capabilities.
+- Tensor capabilities.
+- Memory model.
+- Optional instruction extensions.
+
+Feature discovery must distinguish between architecturally supported capabilities and implementation-specific performance characteristics.
+
+---
+
+# 32. DMA, Control, Synchronization and Exception Decision Register
+
+The following decisions remain open.
+
+| ID | Decision | Current status |
+|---|---|---|
+| DC-001 | Final DMA register semantics | Pending |
+| DC-002 | DMA descriptor representation | Pending |
+| DC-003 | DMA transfer identifier model | Pending |
+| DC-004 | DMA transfer lifecycle | Pending |
+| DC-005 | DMA partial completion semantics | Pending |
+| DC-006 | DMA ordering and visibility | Pending |
+| DC-007 | Maximum outstanding DMA transfers | Pending |
+| DC-008 | DMA error and recovery model | Pending |
+| DC-009 | DMA synchronization with vector and tensor | Pending |
+| DC-010 | Final control instruction inventory | Pending |
+| DC-011 | Program counter and branch semantics | Pending |
+| DC-012 | Execution context architecture | Pending |
+| DC-013 | Final synchronization instruction model | Pending |
+| DC-014 | Barrier participant and release semantics | Pending |
+| DC-015 | Dependency representation and lifetime | Pending |
+| DC-016 | Deadlock and resource exhaustion behavior | Pending |
+| DC-017 | Exception cause encoding and priority | Pending |
+| DC-018 | Precise vector exception semantics | Pending |
+| DC-019 | Asynchronous tensor and DMA failure handling | Pending |
+| DC-020 | Interrupt sources and priority | Pending |
+| DC-021 | Exception and interrupt return semantics | Pending |
+| DC-022 | Recovery, retry and cancellation rules | Pending |
+| DC-023 | System privilege architecture | Pending |
+| DC-024 | System feature discovery mechanism | Pending |
+
+No decision in this register is implicitly approved.
+
+---
+
+# 33. Implementation and Verification Restrictions
+
+## 33.1 DMA Functional Qualification
+
+DMA implementation qualification must demonstrate actual data movement.
+
+At minimum, verification must establish:
+
+1. Descriptor construction.
+2. Descriptor validation.
+3. Transfer submission.
+4. Source memory read.
+5. Data movement.
+6. Destination memory write.
+7. Transfer completion.
+8. Completion identity.
+9. Data integrity.
+10. Error handling.
+
+A DMA request signal, descriptor counter, latency counter, or completion flag alone is insufficient.
+
+## 33.2 DMA Verification Requirements
+
+DMA verification must include:
+
+- Small transfers.
+- Large transfers.
+- Boundary transfers.
+- Multiple outstanding transfers.
+- Source and destination alignment.
+- Nontrivial source data patterns.
+- Data integrity checks.
+- Backpressure.
+- Memory errors.
+- Invalid descriptors.
+- Permission faults.
+- Partial completion.
+- Cancellation, if approved.
+- Tensor and vector dependency tests.
+
+The testbench must compare destination data against an independent expected result.
+
+## 33.3 Concurrency Verification
+
+The synchronization and concurrency architecture must be tested using:
+
+- Multiple outstanding tensor operations.
+- Multiple outstanding DMA transfers.
+- Mixed vector and tensor workloads.
+- Producer-consumer dependencies.
+- Queue saturation.
+- Backpressure propagation.
+- Completion reordering where permitted.
+- Error propagation.
+- Barrier behavior.
+- Deadlock detection.
+- Resource reclamation.
+
+Tests must establish that independent operations can progress without violating architectural dependencies.
+
+## 33.4 Exception Verification
+
+Exception verification must include:
+
+- Illegal instruction.
+- Invalid register or operand configuration.
+- Arithmetic exception.
+- Floating-point exceptional conditions.
+- Memory access fault.
+- DMA descriptor fault.
+- DMA transfer failure.
+- Tensor execution failure.
+- Invalid synchronization operation.
+- Asynchronous operation failure.
+- Interrupt delivery and acknowledgment.
+- Recovery and restart behavior.
+
+The testbench must verify architectural state, not only exception signals.
+
+## 33.5 No Automatic Implementation or Synthesis Authorization
+
+This part does not authorize RTL implementation, physical design, or synthesis.
+
+Every subsystem must first have:
+
+- Approved architectural semantics.
+- Defined interfaces.
+- Closed transaction behavior.
+- Defined concurrency and error handling.
+- Independent verification criteria.
+- Traceability to the governing requirements.
+
+Synthesis remains prohibited until the separate qualification process is complete and explicit approval is granted.
+
+---
+
+# 34. Part 5 Status
+
+**Part:** 5 of 6  
+**Subject:** DMA, Control, Synchronization and Exception Instruction Set  
+**Document version:** 0.1.0  
+**Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
+
+This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
+
+It explicitly requires real DMA data movement, identifiable operation lifecycles, defined completion and visibility semantics, and verifiable concurrency behavior.
+
+No opcode assignments or implementation claims are made.
+
+**Synthesis authorization:** NOT APPROVED  
+**300 MHz target:** NOT YET ACHIEVED
+
+---
+
+
+# N200 ISA v3.0.0 Specification
+
+## Part 6 — Verification, Conformance, Governance and Specification Closure
+
+**Document:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Version:** 0.1.0  
+**ISA Version:** 3.0.0  
+**Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
+
+---
+
+# 35. Verification Architecture
+
+## 35.1 Purpose
+
+This section establishes the verification requirements for the N200 ISA v3.0.0.
+
+Verification must demonstrate that an implementation executes the architectural instruction set correctly and preserves all defined architectural state transitions.
+
+Verification must cover:
+
+- Instruction decoding.
+- Instruction legality.
+- Register access.
+- Scalar execution.
+- Vector execution.
+- Tensor execution.
+- Memory operations.
+- DMA transfers.
+- Control flow.
+- Synchronization.
+- Exceptions and interrupts.
+- Architectural state transitions.
+- Concurrent execution.
+- End-to-end subsystem interaction.
+
+The objective is architectural correctness, not merely successful RTL compilation or instruction acceptance.
+
+## 35.2 Verification Principles
+
+All ISA verification must follow these principles:
+
+1. Architectural behavior is the reference.
+2. Verification must be independent of implementation details.
+3. Expected results must be generated by an independent reference model or independently derived oracle.
+4. Every approved instruction must have traceable verification coverage.
+5. Boundary conditions must be tested.
+6. Invalid instructions and invalid configurations must be tested.
+7. Concurrency and ordering must be verified.
+8. Exceptions must be checked against architectural state.
+9. Randomized testing must use reproducible seeds.
+10. Passing a test suite must not be interpreted as proof of properties that the suite does not exercise.
+
+## 35.3 Verification Layers
+
+The verification architecture must contain the following layers.
+
+| Layer | Scope | Required evidence |
+|---|---|---|
+| L0 | Specification consistency | Requirements and semantic review |
+| L1 | Instruction encoding | Decoder and encoding tests |
+| L2 | Individual instructions | Directed instruction tests |
+| L3 | Architectural state | Register and state-transition tests |
+| L4 | Subsystem behavior | Vector, tensor, memory and DMA tests |
+| L5 | Concurrency | Dependency, ordering and backpressure tests |
+| L6 | End-to-end execution | Integrated workload verification |
+| L7 | Implementation qualification | Reproducible implementation evidence |
+
+A lower verification layer does not automatically establish compliance at a higher layer.
+
+## 35.4 Directed Instruction Verification
+
+Every approved instruction must have directed tests covering:
+
+- Valid operands.
+- Minimum and maximum values.
+- Zero values where applicable.
+- Positive and negative values where applicable.
+- Register aliasing.
+- Destination selection.
+- Operand interpretation.
+- Result representation.
+- Boundary conditions.
+- Exceptional conditions.
+- Architectural state effects.
+
+Each instruction must have an independently documented expected result.
+
+## 35.5 Randomized Verification
+
+Randomized verification must exercise combinations of:
+
+- Instruction sequences.
+- Register dependencies.
+- Operand values.
+- Numeric formats.
+- Vector lengths.
+- Masks.
+- Memory addresses.
+- Tensor dimensions.
+- DMA descriptors.
+- Concurrent operations.
+
+Randomized tests must record:
+
+- Random seed.
+- Configuration.
+- Test version.
+- Reference model version.
+- Execution result.
+- Failure reproduction information.
+
+A randomized test without reproducibility information is insufficient as formal qualification evidence.
+
+## 35.6 Differential Verification
+
+The implementation must be compared against an independent architectural reference model.
+
+The reference model must implement the approved ISA semantics and must not merely duplicate the RTL implementation.
+
+Differential verification must compare:
+
+- Instruction results.
+- Register state.
+- Memory effects.
+- Vector lane results.
+- Mask state.
+- VLEN state.
+- Tensor results.
+- DMA destination contents.
+- Completion status.
+- Exception state.
+- Observable execution ordering.
+
+Any discrepancy must be classified and investigated.
+
+## 35.7 Formal Verification
+
+Formal verification should be applied where the architectural and implementation models support it.
+
+Candidate formal verification targets include:
+
+- Register write correctness.
+- Source-before-destination semantics.
+- Instruction legality.
+- Mask preservation.
+- VLEN bounds.
+- Arithmetic overflow behavior.
+- Memory transaction integrity.
+- DMA data integrity.
+- Dependency ordering.
+- Completion identity.
+- Exception state consistency.
+- Absence of illegal state transitions.
+
+Formal verification results must identify the properties proved, assumptions used, and proof limitations.
+
+A proof of one module must not be presented as proof of the complete N200 architecture.
+
+---
+
+# 36. ISA Conformance Architecture
+
+## 36.1 Purpose
+
+ISA conformance establishes whether an implementation satisfies the approved architectural requirements of N200 ISA v3.0.0.
+
+Conformance must be based on approved specifications and reproducible verification evidence.
+
+A proposed instruction inventory does not establish conformance.
+
+## 36.2 Conformance Categories
+
+The following conformance categories are proposed.
+
+| Category | Scope |
+|---|---|
+| Scalar Conformance | Approved scalar instruction semantics |
+| Vector Conformance | Approved vector instruction semantics and 512-bit architectural state |
+| Tensor Conformance | Approved tensor operation semantics |
+| Memory Conformance | Approved memory access and ordering semantics |
+| DMA Conformance | Actual data movement and transfer lifecycle |
+| Control Conformance | Program flow and architectural control |
+| Synchronization Conformance | Dependency and synchronization semantics |
+| Exception Conformance | Exception, interrupt and recovery behavior |
+| Integrated Conformance | Interaction across all required subsystems |
+
+An implementation may be qualified for an individual category without claiming complete ISA conformance.
+
+## 36.3 Full ISA Conformance
+
+Full N200 ISA v3.0.0 conformance requires:
+
+1. An approved and closed ISA specification.
+2. A defined instruction encoding.
+3. A compliant decoder.
+4. Correct execution of every mandatory instruction.
+5. Correct architectural state transitions.
+6. Correct numeric behavior.
+7. Full-width vector architectural compliance.
+8. Functional tensor execution.
+9. Functional memory operations.
+10. Verified DMA data movement.
+11. Correct synchronization and dependency behavior.
+12. Correct exception and interrupt handling.
+13. Successful integrated verification.
+14. Reproducible conformance evidence.
+
+Optional extensions must be identified separately.
+
+Unsupported optional operations must not be reported as supported.
+
+## 36.4 Architectural Feature Discovery
+
+An implementation should expose a deterministic mechanism to identify its supported architectural capabilities.
+
+Feature discovery must distinguish:
+
+- Mandatory ISA capabilities.
+- Optional ISA extensions.
+- Supported numeric formats.
+- Supported vector operations.
+- Supported tensor operations.
+- Supported memory capabilities.
+- Supported DMA capabilities.
+- Implementation-specific performance information.
+
+Feature discovery must not redefine architectural behavior.
+
+## 36.5 Conformance Evidence
+
+Every conformance claim must identify:
+
+- ISA version.
+- Specification revision.
+- Implementation revision.
+- Repository commit.
+- Verification environment.
+- Test suite revision.
+- Test results.
+- Known limitations.
+- Unsupported optional capabilities.
+- Reproduction instructions.
+
+Conformance evidence must be traceable to the exact implementation and specification revisions tested.
+
+---
+
+# 37. Architectural Traceability
+
+## 37.1 Purpose
+
+The N200 ISA must maintain explicit traceability between requirements, architectural specifications, instructions, implementation modules, and verification evidence.
+
+No implementation feature may be considered architecturally complete without a traceable requirement and verification result.
+
+## 37.2 Traceability Chain
+
+The required traceability chain is:
+
+1. High-level architectural requirement.
+2. Master architecture requirement.
+3. Applicable subsystem specification.
+4. ISA instruction or architectural state definition.
+5. Instruction semantic contract.
+6. RTL implementation.
+7. Verification test.
+8. Verification result.
+9. Qualification evidence.
+
+Each stage must identify its source and revision.
+
+## 37.3 Governing Documents
+
+The ISA v3.0.0 must remain consistent with the established N200 document hierarchy.
+
+The governing documents include:
+
+| Document | Authority |
+|---|---|
+| `Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md` | Document hierarchy and governance |
+| `Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md` | Architectural requirements |
+| `Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md` | Master architecture |
+| `Docs/architecture/N200_NUMERIC_ARCHITECTURE_SPEC.md` | Numeric architecture |
+| `Docs/architecture/N200_VECTOR_ARCHITECTURE_SPEC.md` | Vector architecture, when approved |
+| `Docs/architecture/N200_TENSOR_ARCHITECTURE_SPEC.md` | Tensor architecture |
+| `Docs/architecture/N200_MEMORY_ARCHITECTURE_SPEC.md` | Memory architecture, when approved |
+| `Docs/architecture/N200_DMA_ARCHITECTURE_AND_DESCRIPTOR_SPEC.md` | DMA architecture, when approved |
+| `Docs/architecture/N200_ISA_V3_SPECIFICATION.md` | ISA v3.0.0 |
+
+The listed future subsystem specifications must not be treated as approved normative documents merely because their paths are identified here.
+
+Their actual publication and approval status must be verified independently.
+
+## 37.4 Historical Documents
+
+Historical specifications and audits may be used as technical evidence and design references.
+
+They do not override the current architectural hierarchy.
+
+In particular:
+
+- ISA v2.0.0 remains historical.
+- Historical opcode assignments do not constrain ISA v3.0.0.
+- DMA descriptor v2.0.0 remains historical.
+- The memory, DMA and NoC audit remains historical and non-normative.
+- Existing RTL behavior does not override the approved ISA semantics.
+
+Any reuse of historical material must be explicitly reviewed against the current requirements.
+
+## 37.5 Traceability Matrix
+
+A normative traceability matrix must eventually contain at least:
+
+| Field | Description |
+|---|---|
+| Requirement ID | Unique governing requirement |
+| Requirement source | Governing document and revision |
+| ISA section | Applicable ISA section |
+| Instruction ID | Unique instruction identity |
+| Semantic status | Proposed, approved or deprecated |
+| Implementation reference | RTL module or implementation location |
+| Verification reference | Test or formal property |
+| Evidence revision | Commit or reproducible artifact |
+| Qualification status | Not tested, failed or passed |
+
+A missing traceability entry must be treated as an unresolved qualification gap.
+
+---
+
+# 38. Architectural Decisions and Closure Register
+
+## 38.1 Purpose
+
+This section consolidates the open architectural decisions identified throughout Parts 1–5.
+
+The purpose is to prevent unresolved design questions from being hidden by the completion of the document.
+
+Each decision must have:
+
+- A unique identifier.
+- A clear technical question.
+- An accountable specification section.
+- A documented decision.
+- A justification.
+- An approval status.
+- A traceable revision.
+
+## 38.2 Encoding Decisions
+
+The following encoding decisions remain open.
+
+| ID range | Subject |
+|---|---|
+| ENC-001 to ENC-014 | Instruction width, format layouts, fields, opcode width, register fields, immediates, extended encoding, fetch boundaries, decoder interface, legality and compatibility |
+
+All encoding decisions identified in Part 2 must be closed before final encoding approval.
+
+No opcode allocation is authorized by this document.
+
+## 38.3 Scalar and Vector Decisions
+
+The following decisions remain open.
+
+| ID range | Subject |
+|---|---|
+| SV-001 to SV-020 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics and dependencies |
+
+The complete register is defined in Section 18.
+
+## 38.4 Tensor and Memory Decisions
+
+The following decisions remain open.
+
+| ID range | Subject |
+|---|---|
+| TM-001 to TM-020 | Tensor registers, descriptors, operation identity, TMMA, accumulation, numeric profiles, dependencies, concurrency, memory ordering, faults and result visibility |
+
+The complete register is defined in Section 24.
+
+## 38.5 DMA, Control and Synchronization Decisions
+
+The following decisions remain open.
+
+| ID range | Subject |
+|---|---|
+| DC-001 to DC-024 | DMA descriptors, transfers, identifiers, completion, concurrency, control flow, contexts, synchronization, exceptions, interrupts, recovery and system privileges |
+
+The complete register is defined in Section 32.
+
+## 38.6 Register Model Closure
+
+The architectural register model must receive explicit closure for:
+
+- Scalar register file: 32 × 32 bits.
+- Vector register file: 32 × 512 bits.
+- Mask register file: 8 × 64 bits.
+- Shared VLEN: 7 bits.
+- Tensor register model: 32 × 64 bits, currently candidate.
+- DMA register model: 32 × 64 bits, currently candidate.
+
+The tensor and DMA register models must not be promoted to normative status without explicit architectural approval.
+
+## 38.7 Numeric Closure
+
+The ISA must remain consistent with the numeric architecture specification.
+
+The evaluation set is:
+
+- INT8.
+- INT16.
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32.
+
+Each approved operation and format combination must have complete numeric semantics.
+
+The final architecture must distinguish:
+
+- Evaluated format.
+- Specified format.
+- Approved format.
+- Implemented format.
+- Verified format.
+
+These states are not interchangeable.
+
+## 38.8 Decision Status Definitions
+
+All decision registers must use the following status definitions.
+
+| Status | Meaning |
+|---|---|
+| OPEN | Technical question not yet resolved |
+| PROPOSED | A candidate solution exists |
+| REVIEWED | Technical review completed |
+| APPROVED | Authorized architectural decision |
+| IMPLEMENTED | Present in the implementation |
+| VERIFIED | Demonstrated by reproducible verification |
+| DEPRECATED | Replaced or no longer valid |
+| REJECTED | Explicitly rejected with recorded justification |
+
+A decision may not advance to IMPLEMENTED without approval.
+
+A decision may not advance to VERIFIED without reproducible evidence.
+
+---
+
+# 39. Normative Specification Approval Process
+
+## 39.1 Purpose
+
+The completion of all six document parts establishes a complete proposed ISA architecture document.
+
+It does not automatically establish normative approval.
+
+Normative approval requires explicit closure of the applicable architectural and technical decisions.
+
+## 39.2 Approval Gates
+
+The ISA v3.0.0 approval process must pass the following gates.
+
+### Gate 0 — Document Integrity
+
+Requirements:
+
+- All six parts integrated into one file.
+- Correct section numbering.
+- No missing sections.
+- No duplicated or contradictory section identifiers.
+- Consistent document version.
+- Correct status declarations.
+- Valid references to governing documents.
+- Complete ending marker.
+
+### Gate 1 — Architectural Consistency
+
+Requirements:
+
+- Consistency with Level 1 requirements.
+- Consistency with Level 2 master architecture.
+- Consistency with numeric architecture.
+- Consistency with vector architecture.
+- Consistency with tensor architecture.
+- Consistency with memory and DMA architecture.
+- No unresolved authority conflicts.
+- No historical specification treated as normative.
+
+### Gate 2 — Encoding Closure
+
+Requirements:
+
+- Instruction width approved.
+- Instruction formats approved.
+- Field layouts approved.
+- Opcode allocation policy approved.
+- Decoder contract approved.
+- Instruction legality rules approved.
+- Fetch and instruction-boundary behavior approved.
+- Reserved encoding behavior approved.
+
+### Gate 3 — Semantic Closure
+
+Requirements:
+
+- All mandatory scalar instruction semantics approved.
+- All mandatory vector instruction semantics approved.
+- Numeric behavior approved.
+- Tensor operation semantics approved.
+- Memory ordering approved.
+- DMA transfer semantics approved.
+- Synchronization semantics approved.
+- Exception and recovery semantics approved.
+
+### Gate 4 — Verification Architecture Approval
+
+Requirements:
+
+- Instruction verification strategy approved.
+- Independent reference model strategy approved.
+- Conformance requirements approved.
+- Test traceability established.
+- Required boundary and exception tests defined.
+- Full-width vector verification defined.
+- Tensor and DMA functional verification defined.
+
+### Gate 5 — Normative Specification Approval
+
+Requirements:
+
+- All mandatory decisions closed.
+- All architectural conflicts resolved.
+- Required subsystem specifications aligned.
+- Approval authority documented.
+- Final specification revision identified.
+- Normative status explicitly authorized.
+
+Passing Gate 5 establishes an approved architectural specification.
+
+It does not automatically authorize synthesis or establish physical implementation success.
+
+## 39.3 Implementation Authorization
+
+RTL implementation must follow the approved ISA and applicable subsystem specifications.
+
+Implementation authorization must identify:
+
+- Approved specification revisions.
+- Authorized implementation scope.
+- Required interfaces.
+- Verification obligations.
+- Acceptance criteria.
+
+A proposed instruction must not be implemented as an architectural requirement without approval.
+
+## 39.4 Synthesis Authorization
+
+Synthesis remains a separate authorization decision.
+
+This ISA document does not authorize:
+
+- RTL synthesis.
+- Physical design.
+- Timing closure claims.
+- Area qualification.
+- Power qualification.
+- Tape-out preparation.
+
+Synthesis may only proceed after the separate qualification process is completed and explicit authorization is granted.
+
+## 39.5 Frequency Target
+
+The N200 architectural design target remains 300 MHz.
+
+This target is not a demonstrated result.
+
+Any claim of achieved frequency must be supported by reproducible implementation and timing evidence under the approved methodology.
+
+---
+
+# 40. Change Control and Versioning
+
+## 40.1 Specification Changes
+
+All changes to the ISA must be controlled and traceable.
+
+A change must identify:
+
+1. Changed section.
+2. Reason for change.
+3. Affected instructions.
+4. Affected architectural state.
+5. Compatibility implications.
+6. Verification impact.
+7. Related subsystem specifications.
+8. Approval status.
+
+Changes that alter architectural behavior must not be treated as editorial modifications.
+
+## 40.2 Versioning Policy
+
+The following versioning policy is proposed:
+
+- Major version: incompatible architectural changes.
+- Minor version: compatible architectural extensions.
+- Patch version: corrections that do not change approved architectural behavior.
+
+The document revision and ISA architectural version must remain separately identifiable.
+
+A document revision does not automatically change the ISA version.
+
+## 40.3 Instruction Lifecycle
+
+Each instruction must have a controlled lifecycle:
+
+1. Proposed.
+2. Reviewed.
+3. Approved.
+4. Assigned an encoding.
+5. Implemented.
+6. Verified.
+7. Released.
+8. Deprecated, if applicable.
+
+An instruction may not skip architectural approval.
+
+An instruction that has been implemented but not verified must not be described as conformant.
+
+## 40.4 Encoding Stability
+
+Once a normative ISA release assigns instruction encodings, those encodings must be treated as part of the architectural compatibility contract.
+
+Changes to an approved encoding require explicit compatibility analysis and version governance.
+
+Historical ISA v2.0.0 encodings do not automatically receive this protection under ISA v3.
+
+---
+
+# 41. Implementation Readiness and Qualification
+
+## 41.1 Readiness Conditions
+
+The N200 ISA may be considered ready for implementation qualification only when:
+
+- Normative approval is complete.
+- Instruction encodings are closed.
+- Mandatory instruction semantics are complete.
+- Numeric profiles are approved.
+- Register interfaces are defined.
+- Memory transaction semantics are defined.
+- DMA descriptor and transfer semantics are defined.
+- Tensor operation contracts are defined.
+- Synchronization and exception models are defined.
+- Verification architecture is approved.
+
+## 41.2 Implementation Evidence
+
+Implementation evidence must include:
+
+- Source revision.
+- Build configuration.
+- Toolchain versions.
+- Reproducible build procedure.
+- Testbench revision.
+- Test execution logs.
+- Reference model revision.
+- Coverage results.
+- Known limitations.
+- Failure records.
+- Qualification report.
+
+Evidence must be sufficient for an independent reviewer to reproduce the claimed result.
+
+## 41.3 No False Completion Claims
+
+The following claims must not be made without supporting evidence:
+
+- Full 512-bit vector compliance.
+- Complete tensor execution.
+- Functional DMA data movement.
+- Complete memory subsystem.
+- Full ISA v3.0.0 support.
+- Verified concurrency.
+- Precise exception handling.
+- 300 MHz achieved.
+- Synthesis qualified.
+
+A declared interface or planned capability is not implementation evidence.
+
+---
+
+# 42. Final Architectural Scope
+
+## 42.1 ISA Domains
+
+The N200 ISA v3.0.0 architecture covers the following conceptual domains:
+
+1. Scalar.
+2. Vector.
+3. Tensor.
+4. Memory.
+5. DMA.
+6. Control.
+7. Synchronization.
+8. Exception and interrupt handling.
+9. System operations.
+10. Future extensions.
+
+These domains describe architectural responsibilities.
+
+They do not determine binary instruction format identifiers or opcode values.
+
+## 42.2 Cross-Domain Architecture
+
+The ISA must provide consistent interaction across all domains.
+
+The architecture must define:
+
+- Shared architectural state.
+- Register access rules.
+- Operand dependencies.
+- Memory access.
+- Transaction identity.
+- Completion and visibility.
+- Error propagation.
+- Execution ordering.
+- Recovery semantics.
+
+No subsystem may introduce an incompatible architectural contract.
+
+## 42.3 AI-Native Execution Objective
+
+The N200 ISA is intended to support AI-native execution through coordinated scalar, vector, tensor, memory, DMA, and synchronization capabilities.
+
+AI-native execution must be grounded in explicit architectural behavior.
+
+It must not depend on undocumented assumptions about a particular runtime, scheduler, or physical implementation.
+
+The ISA provides the architectural foundation upon which the runtime and execution environment may build higher-level AI-native functionality.
+
+---
+
+# 43. Final Document Status
+
+**Document:** N200 ISA v3.0.0 Specification  
+**Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Document version:** 0.1.0  
+**ISA version:** 3.0.0  
+**Parts:** 6 of 6  
+**Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
+
+## 43.1 Scope Completed
+
+The proposed document establishes:
+
+- Architectural principles.
+- Register model.
+- VLEN architecture.
+- Data representation references.
+- Instruction encoding architecture.
+- Scalar instruction inventory.
+- Vector instruction inventory.
+- Tensor instruction inventory.
+- Memory instruction inventory.
+- DMA instruction inventory.
+- Control instruction inventory.
+- Synchronization architecture.
+- Exception and interrupt architecture.
+- Verification requirements.
+- Conformance architecture.
+- Traceability.
+- Decision registers.
+- Normative approval gates.
+- Version and change control.
+- Implementation qualification requirements.
+
+## 43.2 Decisions Still Pending
+
+The document does not claim that all architectural decisions are closed.
+
+The following remain subject to review and approval:
+
+- Instruction width and binary encoding.
+- Opcode allocation.
+- Final instruction inventory.
+- Complete instruction semantics.
+- Numeric format approval.
+- Tensor register semantics.
+- DMA register and descriptor semantics.
+- Memory transaction model.
+- Memory ordering.
+- Vector mask and tail behavior.
+- VLEN modification and exception behavior.
+- Concurrency limits and operation identifiers.
+- Exception and interrupt details.
+- Privilege and execution-context architecture.
+
+## 43.3 Implementation Status
+
+This document does not certify the existing RTL implementation.
+
+It does not establish:
+
+- Complete 512-bit vector execution.
+- Fully functional tensor execution.
+- Functional DMA data movement.
+- Complete memory transaction support.
+- Full ISA v3.0.0 implementation.
+- Full architectural conformance.
+
+These capabilities require separate implementation and verification evidence.
+
+## 43.4 Authorization Status
+
+**Normative approval:** PENDING  
+**RTL implementation qualification:** PENDING  
+**Synthesis authorization:** NOT APPROVED  
+**300 MHz target:** NOT YET ACHIEVED
+
+No synthesis or physical-design authorization is granted by completion of this document.
+
+## 43.5 Final Document Marker
+
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.1.0 — PROPOSED BASELINE**
