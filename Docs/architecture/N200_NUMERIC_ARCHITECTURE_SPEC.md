@@ -1,17 +1,18 @@
-N200 NUMERIC ARCHITECTURE SPECIFICATION
 
-- Document ID: "N200-NUMERIC-ARCH-001"
-- Document Version: "0.1.0"
+# N200 NUMERIC ARCHITECTURE SPECIFICATION
+
+- Document ID: `N200-NUMERIC-ARCH-001`
+- Document Version: `0.1.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - Architecture Target: N200 ISA v3.0.0
-- Status: "PROPOSED — ARCHITECTURAL DEFINITION IN PROGRESS"
+- Status: `PROPOSED — ARCHITECTURAL DEFINITION COMPLETE; NORMATIVE APPROVAL PENDING`
 - Document Authority: LEVEL 3 — NORMATIVE SUBSYSTEM SPECIFICATION (PROPOSED)
 - Parent Governance:
-  "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
+  `Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md`
 - Parent Requirements:
-  "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+  `Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md`
 - Parent Architecture:
-  "Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
+  `Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md`
 - Related Specifications:
   - N200 ISA v3.0.0 Specification
   - N200 Scalar Architecture Specification
@@ -23,7 +24,7 @@ N200 NUMERIC ARCHITECTURE SPECIFICATION
 
 ---
 
-1. PURPOSE
+## 1. PURPOSE
 
 This document establishes the proposed global numeric architecture
 for the AINeuronX N200 AI-NATIVE processor.
@@ -61,24 +62,24 @@ synthesis, physical design or performance claims.
 
 ---
 
-2. ARCHITECTURAL AUTHORITY
+## 2. ARCHITECTURAL AUTHORITY
 
-2.1 Document hierarchy
+### 2.1 Document hierarchy
 
 This specification operates under the N200 architecture hierarchy.
 
 Its authority is subordinate to:
 
-1. "Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
-2. "Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
-3. "Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
+1. `Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md`
+2. `Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md`
+3. `Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md`
 
 The numeric architecture is a Level 3 subsystem specification.
 
 It must remain consistent with the approved Level 1 requirements
 and the Level 2 master architecture.
 
-2.2 Relationship with ISA v3.0.0
+### 2.2 Relationship with ISA v3.0.0
 
 The N200 ISA v3.0.0 specification owns:
 
@@ -98,7 +99,7 @@ that ISA instructions invoke.
 It must not independently allocate opcodes, instruction encodings
 or reserved instruction fields.
 
-2.3 Relationship with subsystem specifications
+### 2.3 Relationship with subsystem specifications
 
 The numeric architecture is shared by:
 
@@ -115,7 +116,7 @@ Subsystem specifications may define local execution requirements.
 They must not redefine the global meaning of an approved numeric
 format or arithmetic primitive.
 
-2.4 Conflict resolution
+### 2.4 Conflict resolution
 
 If a numeric behavior conflicts with a higher-authority document,
 the conflict must be recorded and resolved through the established
@@ -123,7 +124,7 @@ architecture governance process.
 
 No subsystem may silently override a global numeric rule.
 
-2.5 Historical compatibility
+### 2.5 Historical compatibility
 
 N200 ISA v2.0.0 and historical RTL implementations are references
 for analysis only.
@@ -133,17 +134,15 @@ reused as implicit definitions for ISA v3.0.0.
 
 ---
 
-3. ARCHITECTURAL OBJECTIVES
+## 3. ARCHITECTURAL OBJECTIVES
 
-The N200 numeric architecture must provide:
-
-3.1 Unified semantics
+### 3.1 Unified semantics
 
 The same arithmetic operation must have consistent mathematical
 and bit-level meaning across scalar, vector and tensor execution,
 subject to explicitly documented differences in operation semantics.
 
-3.2 Explicit precision
+### 3.2 Explicit precision
 
 The architecture must distinguish:
 
@@ -155,34 +154,34 @@ The architecture must distinguish:
 - Result precision.
 - Conversion precision.
 
-3.3 Deterministic behavior
+### 3.3 Deterministic behavior
 
 Arithmetic results must not depend on undocumented implementation
 choices, synthesis optimizations or execution-unit organization.
 
-3.4 Verifiable arithmetic
+### 3.4 Verifiable arithmetic
 
 Every supported operation must be testable against an independent
 reference model.
 
-3.5 Controlled conversion
+### 3.5 Controlled conversion
 
 Conversions must define rounding, exceptional-value handling,
 overflow and underflow behavior.
 
-3.6 Explicit accumulation
+### 3.6 Explicit accumulation
 
 Integer and floating-point accumulation must have independently
 defined contracts.
 
-3.7 Implementation independence
+### 3.7 Implementation independence
 
 The architectural result must remain identical when the physical
 implementation changes its internal datapath width, pipeline depth,
 resource sharing or execution organization, provided the
 implementation conforms to the specification.
 
-3.8 AI workload suitability
+### 3.8 AI workload suitability
 
 The numeric architecture must support the N200 AI-NATIVE objectives,
 including:
@@ -197,9 +196,9 @@ including:
 
 ---
 
-4. NUMERIC ARCHITECTURE PRINCIPLES
+## 4. NUMERIC ARCHITECTURE PRINCIPLES
 
-4.1 Architectural precision is not physical datapath width
+### 4.1 Architectural precision is not physical datapath width
 
 A 512-bit vector register does not imply that every arithmetic
 operation must use a 512-bit internal arithmetic unit.
@@ -209,7 +208,7 @@ The vector register width defines architectural storage capacity.
 The numeric operation defines the interpretation and precision
 of its elements.
 
-4.2 Storage format and accumulator format are independent
+### 4.2 Storage format and accumulator format are independent
 
 The format used to store operands does not automatically determine
 the precision of intermediate products or accumulation.
@@ -217,7 +216,7 @@ the precision of intermediate products or accumulation.
 Every arithmetic operation must identify its applicable precision
 contract.
 
-4.3 No implicit numeric transformations
+### 4.3 No implicit numeric transformations
 
 An implementation must not silently introduce:
 
@@ -229,12 +228,12 @@ An implementation must not silently introduce:
 - Unspecified signedness changes.
 - Unspecified reinterpretation of floating-point bit patterns.
 
-4.4 No implementation-dependent arithmetic semantics
+### 4.4 No implementation-dependent arithmetic semantics
 
 The architecture must not leave externally observable arithmetic
 behavior to implementation-dependent interpretation.
 
-4.5 Explicit legal combinations
+### 4.5 Explicit legal combinations
 
 The existence of two supported formats does not imply that every
 operation between those formats is legal.
@@ -242,7 +241,7 @@ operation between those formats is legal.
 Legal operand, accumulator and result combinations must be
 explicitly defined.
 
-4.6 Reproducibility
+### 4.6 Reproducibility
 
 The same architectural operation, input bit patterns and defined
 execution state must produce the same specified result and
@@ -252,7 +251,7 @@ Where an operation is intentionally permitted to have multiple
 results, the permitted result set and conditions must be explicitly
 specified.
 
-4.7 Separation of arithmetic and transport
+### 4.7 Separation of arithmetic and transport
 
 Memory, DMA, NoC and register transport must preserve numeric
 bit patterns unless an explicitly defined conversion operation
@@ -263,9 +262,9 @@ reinterpret numeric values.
 
 ---
 
-5. NUMERIC FORMAT ARCHITECTURE
+## 5. NUMERIC FORMAT ARCHITECTURE
 
-5.1 Architectural evaluation set
+### 5.1 Architectural evaluation set
 
 The N200 redesign baseline includes the following seven formats
 for architectural evaluation:
@@ -286,7 +285,7 @@ set inherited from the Level 1 and Level 2 architecture documents.
 Their inclusion does not independently prove implementation,
 verification or release support.
 
-5.2 Format identity
+### 5.2 Format identity
 
 FP8 E4M3FN and FP8 E5M2 are distinct numeric formats.
 
@@ -298,7 +297,7 @@ FP16 and BF16 are also distinct formats.
 Their encodings, precision characteristics, exceptional values
 and conversion semantics must be defined independently.
 
-5.3 Integer format identity
+### 5.3 Integer format identity
 
 INT8 and INT16 are signed integer format candidates.
 
@@ -322,7 +321,7 @@ complement.
 Its normative adoption requires consistency with the ISA v3.0.0
 architectural state and operand interpretation.
 
-5.4 Floating-point format identity
+### 5.4 Floating-point format identity
 
 Each floating-point format must define:
 
@@ -338,7 +337,7 @@ Each floating-point format must define:
 - Exceptional-value behavior.
 - Rounding behavior.
 
-5.5 Format-specific definition requirement
+### 5.5 Format-specific definition requirement
 
 A format must not be declared fully supported until its complete
 encoding and arithmetic behavior have been specified.
@@ -346,7 +345,7 @@ encoding and arithmetic behavior have been specified.
 A format name or element width is insufficient evidence
 of architectural completeness.
 
-5.6 No implicit format equivalence
+### 5.6 No implicit format equivalence
 
 Two formats with the same storage width must not be assumed
 to have equivalent arithmetic behavior.
@@ -355,7 +354,7 @@ Any conversion between formats must be an explicitly defined
 numeric operation or an explicitly defined operation-level
 conversion behavior.
 
-5.7 Format support classification
+### 5.7 Format support classification
 
 The architecture and implementation records must distinguish:
 
@@ -371,9 +370,9 @@ without the required specification and evidence.
 
 ---
 
-6. INTEGER NUMERIC ARCHITECTURE
+## 6. INTEGER NUMERIC ARCHITECTURE
 
-6.1 Integer operand interpretation
+### 6.1 Integer operand interpretation
 
 Integer operations must define operand width and signedness.
 
@@ -383,7 +382,7 @@ two's complement.
 The exact normative interpretation must be coordinated with
 ISA v3.0.0.
 
-6.2 Integer addition and subtraction
+### 6.2 Integer addition and subtraction
 
 Integer addition and subtraction must define:
 
@@ -398,7 +397,7 @@ Integer addition and subtraction must define:
 The architecture must distinguish arithmetic overflow from
 address arithmetic overflow and control-flow exceptions.
 
-6.3 Integer multiplication
+### 6.3 Integer multiplication
 
 Integer multiplication must define:
 
@@ -413,7 +412,7 @@ Integer multiplication must define:
 The mathematical full-width product must be distinguished
 from any architecturally retained truncated result.
 
-6.4 Integer multiply-accumulate
+### 6.4 Integer multiply-accumulate
 
 Integer MAC must define:
 
@@ -430,7 +429,7 @@ Integer MAC must define:
 
 The accumulator width must not be inferred from the operand width.
 
-6.5 Integer overflow
+### 6.5 Integer overflow
 
 The architecture must explicitly select the overflow model
 for every integer operation class.
@@ -447,7 +446,7 @@ These models are not interchangeable.
 No global integer overflow policy is approved merely by listing
 these candidates.
 
-6.6 Proposed modular behavior
+### 6.6 Proposed modular behavior
 
 Modular arithmetic may be selected for specific integer operations.
 
@@ -464,7 +463,7 @@ representation.
 
 The applicable width W must be defined by the operation contract.
 
-6.7 Saturating arithmetic
+### 6.7 Saturating arithmetic
 
 Saturating arithmetic must be explicitly identified as a distinct
 operation or operation mode.
@@ -481,7 +480,7 @@ It must define:
 
 No implicit saturation is permitted.
 
-6.8 Integer accumulation width
+### 6.8 Integer accumulation width
 
 The Level 2 master architecture requires evaluation of:
 
@@ -511,7 +510,6 @@ No subsystem may independently declare a global accumulator
 width before this analysis is completed.
 
 ---
-
 
 ## 7. Cross-Format Numeric Operation Rules
 
