@@ -735,23 +735,14 @@ This document does not assign numeric opcode values.
 
 ### 10.3 Register Identifiers
 
-Register identifiers shall be interpreted according to the register class associated with the instruction format.
 
-The architectural register counts established in Part 1 are:
+Register identifier fields shall be sized according to the selected register class.
 
-- 32 scalar registers.
-- 32 vector registers.
-- 8 mask registers.
-- 32 tensor registers as a master-architecture baseline.
-- 32 DMA registers as a master-architecture baseline.
+When the encoded field width exceeds the minimum number of bits required for the register namespace, all unused identifier values shall be explicitly defined as reserved or illegal.
 
-Register identifier widths shall be sufficient to represent the complete legal register namespace.
+A decoder shall reject any reserved or illegal register identifier.
 
-For a register class with 32 entries, five bits are required.
-
-For a register class with eight entries, three bits are required.
-
-A decoder shall reject register identifiers that are outside the legal range for the selected register class.
+When the field width exactly matches the minimum required width, every binary value represents a valid index within the corresponding register class.
 
 ### 10.4 Source and Destination Fields
 
