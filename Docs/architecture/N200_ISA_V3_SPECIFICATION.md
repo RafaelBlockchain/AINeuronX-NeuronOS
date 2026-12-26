@@ -1186,13 +1186,41 @@ ADD computes the sum of two scalar source operands.
 
 The architectural result is written to the selected destination register.
 
-The baseline integer overflow behavior is modular arithmetic, subject to the applicable numeric profile.
+The integer overflow behavior of ADD is not globally approved.
+
+The applicable numeric operation profile must explicitly define:
+
+- Operand width and signedness.
+- Arithmetic evaluation width.
+- Destination result width.
+- Overflow behavior.
+- Result interpretation.
+- Exception behavior, where applicable.
+
+Modular wraparound is a candidate behavior for ADD, not an approved universal ISA rule.
+
+An implementation shall not assume modular behavior unless the applicable numeric operation profile has been fully specified and formally approved.
 
 ### 15.3.2 SUB
 
 SUB computes the difference between two scalar source operands.
 
-The baseline integer overflow behavior is modular arithmetic, subject to the applicable numeric profile.
+The architectural result is written to the selected destination register.
+
+The integer overflow behavior of SUB is not globally approved.
+
+The applicable numeric operation profile must explicitly define:
+
+- Operand width and signedness.
+- Arithmetic evaluation width.
+- Destination result width.
+- Overflow behavior.
+- Result interpretation.
+- Exception behavior, where applicable.
+
+Modular wraparound is a candidate behavior for SUB, not an approved universal ISA rule.
+
+An implementation shall not assume modular behavior unless the applicable numeric operation profile has been fully specified and formally approved.
 
 ### 15.3.3 MUL
 
@@ -1460,20 +1488,30 @@ The inclusion of a format in the architectural evaluation set does not automatic
 
 ## 16.6 Vector Integer Arithmetic Semantics
 
-For integer vector ADD, SUB, and MUL, the established baseline is modular overflow behavior.
+Integer vector arithmetic operations include ADD, SUB, and MUL, subject to the approved instruction inventory and numeric operation profiles.
 
-The final numeric specification must define the applicable element width and result interpretation.
+No universal modular overflow behavior is currently approved for all integer vector operations.
 
-The ISA must explicitly distinguish:
+Each applicable numeric operation profile must explicitly define:
 
-- Element-wise arithmetic.
-- Widening arithmetic.
-- Narrowing arithmetic.
-- Saturating arithmetic.
-- Extended-result arithmetic.
-- Accumulating arithmetic.
+1. Element operand width.
+2. Operand signedness.
+3. Arithmetic evaluation width.
+4. Product width, where applicable.
+5. Result element width.
+6. Result interpretation.
+7. Overflow behavior.
+8. Saturation behavior, where applicable.
+9. Exception behavior, where applicable.
+10. Destination writeback semantics.
 
-These behaviors must not be inferred from the operation name alone.
+Modular wraparound may be selected for a specific operation profile, but it shall not be inferred from the inclusion of an instruction in the ISA.
+
+The numeric profile must define the exact arithmetic width and modulus whenever modular behavior is selected.
+
+The final numeric specification must define the applicable element width and result interpretation for every approved operation.
+
+An implementation shall not assume modular overflow behavior for an integer vector operation unless its applicable numeric operation profile has been fully specified and formally approved.
 
 ## 16.7 Vector Floating-Point Semantics
 
