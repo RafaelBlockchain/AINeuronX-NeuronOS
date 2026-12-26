@@ -86,7 +86,7 @@ Microarchitectural differences are permitted only when they preserve the ISA con
 
 ## 2. DOCUMENT AUTHORITY AND GOVERNANCE
 
-2.1 Authority Hierarchy
+### 2.1 Authority Hierarchy
 
 This specification shall follow the authority hierarchy established by:
 
