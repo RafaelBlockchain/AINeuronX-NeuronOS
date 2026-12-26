@@ -3380,7 +3380,7 @@ The following decisions remain open.
 | DC-016 | Deadlock and resource exhaustion behavior | PENDING |
 | DC-017 | Exception cause encoding and priority | PENDING |
 | DC-018 | Precise vector exception semantics | PENDING |
-| DC-019 | Asynchronous tensor and DMA failure handling | Pending |
+| DC-019 | Asynchronous tensor and DMA failure handling | PENDING |
 | DC-020 | Interrupt sources and priority | PENDING |
 | DC-021 | Exception and interrupt return semantics | PENDING |
 | DC-022 | Recovery, retry and cancellation rules | PENDING |
