@@ -203,18 +203,36 @@ They shall not be modified to represent ISA v3.0.0.
 
 Compatibility with v2.0.0 shall be evaluated explicitly. It shall never be assumed from matching instruction names or register identifiers.
 
-### 2.5 Normative Language
+### 2.5 Normative Language and Architectural Classification
 
-The following terms apply:
+The following normative terms apply:
 
 - MUST: mandatory architectural requirement.
-- MUST NOT: prohibited behavior.
-- SHOULD: recommended behavior unless justified otherwise.
+- MUST NOT: prohibited architectural behavior.
+- SHOULD: recommended behavior unless a justified exception is documented.
 - MAY: permitted optional behavior.
-- PENDING: decision not yet approved.
-- PROPOSED: candidate architectural definition awaiting approval.
 
-A proposed behavior shall not be treated as normative.
+The following architectural classification terms apply:
+
+- REQUIRED: a capability or behavior mandated by an applicable governing requirement or an explicitly approved architectural decision.
+- REQUIRED CAPABILITY: an architectural capability that the subsystem must provide. Its instruction forms, interfaces, implementation and verification may remain pending.
+- CANDIDATE: a design option under evaluation. Candidate status does not establish a requirement or architectural approval.
+- PROPOSED: a documented solution or architectural definition awaiting review and explicit approval.
+- PENDING: a decision or technical question that has not received explicit architectural approval.
+
+These classifications are not interchangeable.
+
+A REQUIRED CAPABILITY does not mean that its instruction encoding or detailed semantics have been approved.
+
+A CANDIDATE does not become a requirement merely by appearing in an instruction inventory.
+
+A PROPOSED definition does not become normative until explicitly approved.
+
+A PENDING decision must not be interpreted as resolved, approved, implemented or verified.
+
+Only an explicitly authorized APPROVED decision establishes an approved architectural decision.
+
+Implementation and verification status must be recorded separately from architectural approval.
 
 ---
 
@@ -3919,22 +3937,43 @@ These states are not interchangeable.
 
 ## 38.8 Decision Status Definitions
 
-All decision registers must use the following status definitions.
+All architectural decision registers shall use the following standardized status values.
 
 | Status | Meaning |
 |---|---|
-| OPEN | Technical question not yet resolved |
-| PROPOSED | A candidate solution exists |
-| REVIEWED | Technical review completed |
-| APPROVED | Authorized architectural decision |
-| IMPLEMENTED | Present in the implementation |
-| VERIFIED | Demonstrated by reproducible verification |
-| DEPRECATED | Replaced or no longer valid |
-| REJECTED | Explicitly rejected with recorded justification |
+| PENDING | The technical question remains unresolved or has not received explicit architectural approval. |
+| PROPOSED | A documented candidate solution exists and awaits explicit approval. |
+| REVIEWED | Technical review has been completed. Review does not imply approval. |
+| APPROVED | The decision has received explicit authorization from the applicable architectural authority. |
+| IMPLEMENTED | The approved decision is present in an identified implementation revision. |
+| VERIFIED | The implementation has passed reproducible verification against the approved decision and identified specification revision. |
+| DEPRECATED | The decision has been superseded or is no longer valid. |
+| REJECTED | The decision has been explicitly rejected with a documented justification. |
 
-A decision may not advance to IMPLEMENTED without approval.
+### 38.8.1 Status Separation
 
-A decision may not advance to VERIFIED without reproducible evidence.
+Architectural approval, implementation and verification are separate states.
+
+The following rules are mandatory:
+
+1. A PENDING decision is not approved.
+2. A PROPOSED decision is not approved.
+3. REVIEWED does not imply APPROVED.
+4. IMPLEMENTED requires prior architectural approval.
+5. VERIFIED requires an approved decision, an identified implementation revision and reproducible passing evidence.
+6. IMPLEMENTED does not imply VERIFIED.
+7. VERIFIED does not independently grant architectural approval.
+8. DEPRECATED and REJECTED decisions must retain their traceable history.
+
+### 38.8.2 Required Status Usage
+
+All decision registers in this specification shall use the exact uppercase status values defined in this section.
+
+The status column records decision maturity only.
+
+Terms such as REQUIRED, REQUIRED CAPABILITY and CANDIDATE describe architectural obligation or classification. They must not be used as substitutes for decision status.
+
+No decision may be considered closed solely because it appears in an instruction inventory, capability list, proposed specification or implementation.
 
 ---
 
