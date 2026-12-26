@@ -1094,20 +1094,20 @@ The following decisions remain open:
 
 | ID | Decision | Status |
 |---|---|---|
-| ENC-001 | Final instruction width | Pending |
-| ENC-002 | Fixed-width versus mixed-width architecture | Pending |
+| ENC-001 | Final instruction width | PENDING |
+| ENC-002 | Fixed-width versus mixed-width architecture | PENDING |
 | ENC-003 | Format family definitions and final binary layouts | Proposed |
-| ENC-004 | Domain identifier width and allocation | Pending |
-| ENC-005 | Opcode width and allocation policy | Pending |
-| ENC-006 | Register field widths and placement | Pending |
-| ENC-007 | Immediate field widths and extension rules | Pending |
-| ENC-008 | Extended instruction mechanism | Pending |
-| ENC-009 | Reserved-field encoding policy | Pending |
-| ENC-010 | Instruction-boundary and fetch behavior | Pending |
-| ENC-011 | Canonical decoded-instruction interface | Pending |
-| ENC-012 | Illegal encoding and decoder recovery behavior | Pending |
-| ENC-013 | Domain ownership for cross-domain operations | Pending |
-| ENC-014 | Binary compatibility and migration policy | Pending |
+| ENC-004 | Domain identifier width and allocation | PENDING |
+| ENC-005 | Opcode width and allocation policy | PENDING |
+| ENC-006 | Register field widths and placement | PENDING |
+| ENC-007 | Immediate field widths and extension rules | PENDING |
+| ENC-008 | Extended instruction mechanism | PENDING |
+| ENC-009 | Reserved-field encoding policy | PENDING |
+| ENC-010 | Instruction-boundary and fetch behavior | PENDING |
+| ENC-011 | Canonical decoded-instruction interface | PENDING |
+| ENC-012 | Illegal encoding and decoder recovery behavior | PENDING |
+| ENC-013 | Domain ownership for cross-domain operations | PENDING |
+| ENC-014 | Binary compatibility and migration policy | PENDING |
 
 ### 14.2 Decision Closure
 
@@ -1930,29 +1930,29 @@ The following decisions must be closed before the scalar and vector instruction 
 
 | ID | Decision | Current status |
 |---|---|---|
-| SV-001 | Final required scalar arithmetic operations | Pending |
-| SV-002 | Scalar DIV and REM semantics | Pending |
-| SV-003 | Scalar comparison result representation | Pending |
-| SV-004 | Scalar shift boundary behavior | Pending |
-| SV-005 | Scalar immediate construction rules | Pending |
-| SV-006 | Extended scalar multiplication result | Pending |
-| SV-007 | Final vector arithmetic operation inventory | Pending |
-| SV-008 | Supported numeric formats per vector operation | Pending |
-| SV-009 | Vector floating-point operation profiles | Pending |
-| SV-010 | Vector mask selection semantics | Pending |
-| SV-011 | VLEN modification mechanism | Pending |
-| SV-012 | VLEN overflow/capacity exception behavior | Pending |
-| SV-013 | Vector tail handling | Pending |
-| SV-014 | Vector comparison and mask-result semantics | Pending |
-| SV-015 | Vector permutation operation requirements | Pending |
-| SV-016 | Vector reduction ordering and precision | Pending |
-| SV-017 | Widening, narrowing, and saturation inventory | Pending |
-| SV-018 | Vector memory operation semantics | Pending |
-| SV-019 | Vector exception and partial completion semantics | Pending |
-| SV-020 | Scalar/vector dependency and ordering closure | Pending |
-| SV-021 | Vector selection instruction semantics and selector mechanisms | Pending |
-| SV-022 | Vector activation function inventory and numerical semantics | Pending |
-| SV-023 | Architectural mask manipulation instruction semantics | Pending |
+| SV-001 | Final required scalar arithmetic operations | PENDING |
+| SV-002 | Scalar DIV and REM semantics | PENDING |
+| SV-003 | Scalar comparison result representation | PENDING |
+| SV-004 | Scalar shift boundary behavior | PENDING |
+| SV-005 | Scalar immediate construction rules | PENDING |
+| SV-006 | Extended scalar multiplication result | PENDING |
+| SV-007 | Final vector arithmetic operation inventory | PENDING |
+| SV-008 | Supported numeric formats per vector operation | PENDING |
+| SV-009 | Vector floating-point operation profiles | PENDING |
+| SV-010 | Vector mask selection semantics | PENDING |
+| SV-011 | VLEN modification mechanism | PENDING |
+| SV-012 | VLEN overflow/capacity exception behavior | PENDING |
+| SV-013 | Vector tail handling | PENDING |
+| SV-014 | Vector comparison and mask-result semantics | PENDING |
+| SV-015 | Vector permutation operation requirements | PENDING |
+| SV-016 | Vector reduction ordering and precision | PENDING |
+| SV-017 | Widening, narrowing, and saturation inventory | PENDING |
+| SV-018 | Vector memory operation semantics | PENDING |
+| SV-019 | Vector exception and partial completion semantics | PENDING |
+| SV-020 | Scalar/vector dependency and ordering closure | PENDING |
+| SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
+| SV-022 | Vector activation function inventory and numerical semantics | PENDING |
+| SV-023 | Architectural mask manipulation instruction semantics | PENDING |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -2575,26 +2575,26 @@ The following decisions remain open.
 
 | ID | Decision | Current status |
 |---|---|---|
-| TM-001 | Final tensor register semantics | Pending |
-| TM-002 | Tensor descriptor representation | Pending |
-| TM-003 | Tensor operation identifier model | Pending |
-| TM-004 | Final tensor instruction inventory | Pending |
-| TM-005 | TMMA operand and output semantics | Pending |
-| TM-006 | Tensor accumulator architecture | Pending |
-| TM-007 | Tensor numeric profile mapping | Pending |
-| TM-008 | Tensor operation dependency model | Pending |
-| TM-009 | Maximum outstanding tensor operations | Pending |
-| TM-010 | Tensor completion and visibility semantics | Pending |
-| TM-011 | Tensor cancellation and recovery | Pending |
-| TM-012 | Scalar load/store alignment semantics | Pending |
-| TM-013 | Vector memory fault and partial completion semantics | Pending |
-| TM-014 | Canonical memory transaction contract | Pending |
-| TM-015 | Architectural memory ordering model | Pending |
-| TM-016 | Fence and barrier semantics | Pending |
-| TM-017 | Atomic memory operation requirements | Pending |
-| TM-018 | Memory protection and fault reporting | Pending |
-| TM-019 | Tensor-memory transaction correlation | Pending |
-| TM-020 | Tensor result commit and visibility rules | Pending |
+| TM-001 | Final tensor register semantics | PENDING |
+| TM-002 | Tensor descriptor representation | PENDING |
+| TM-003 | Tensor operation identifier model | PENDING |
+| TM-004 | Final tensor instruction inventory | PENDING |
+| TM-005 | TMMA operand and output semantics | PENDING |
+| TM-006 | Tensor accumulator architecture | PENDING |
+| TM-007 | Tensor numeric profile mapping | PENDING |
+| TM-008 | Tensor operation dependency model | PENDING |
+| TM-009 | Maximum outstanding tensor operations | PENDING |
+| TM-010 | Tensor completion and visibility semantics | PENDING |
+| TM-011 | Tensor cancellation and recovery | PENDING |
+| TM-012 | Scalar load/store alignment semantics | PENDING |
+| TM-013 | Vector memory fault and partial completion semantics | PENDING |
+| TM-014 | Canonical memory transaction contract | PENDING |
+| TM-015 | Architectural memory ordering model | PENDING |
+| TM-016 | Fence and barrier semantics | PENDING |
+| TM-017 | Atomic memory operation requirements | PENDING |
+| TM-018 | Memory protection and fault reporting | PENDING |
+| TM-019 | Tensor-memory transaction correlation | PENDING |
+| TM-020 | Tensor result commit and visibility rules | PENDING |
 
 No decision in this register is implicitly approved.
 
@@ -3362,30 +3362,30 @@ The following decisions remain open.
 
 | ID | Decision | Current status |
 |---|---|---|
-| DC-001 | Final DMA register semantics | Pending |
-| DC-002 | DMA descriptor representation | Pending |
-| DC-003 | DMA transfer identifier model | Pending |
-| DC-004 | DMA transfer lifecycle | Pending |
-| DC-005 | DMA partial completion semantics | Pending |
-| DC-006 | DMA ordering and visibility | Pending |
-| DC-007 | Maximum outstanding DMA transfers | Pending |
-| DC-008 | DMA error and recovery model | Pending |
-| DC-009 | DMA synchronization with vector and tensor | Pending |
-| DC-010 | Final control instruction inventory | Pending |
-| DC-011 | Program counter and branch semantics | Pending |
-| DC-012 | Execution context architecture | Pending |
-| DC-013 | Final synchronization instruction model | Pending |
-| DC-014 | Barrier participant and release semantics | Pending |
-| DC-015 | Dependency representation and lifetime | Pending |
-| DC-016 | Deadlock and resource exhaustion behavior | Pending |
-| DC-017 | Exception cause encoding and priority | Pending |
-| DC-018 | Precise vector exception semantics | Pending |
+| DC-001 | Final DMA register semantics | PENDING |
+| DC-002 | DMA descriptor representation | PENDING |
+| DC-003 | DMA transfer identifier model | PENDING |
+| DC-004 | DMA transfer lifecycle | PENDING |
+| DC-005 | DMA partial completion semantics | PENDING |
+| DC-006 | DMA ordering and visibility | PENDING |
+| DC-007 | Maximum outstanding DMA transfers | PENDING |
+| DC-008 | DMA error and recovery model | PENDING |
+| DC-009 | DMA synchronization with vector and tensor | PENDING |
+| DC-010 | Final control instruction inventory | PENDING |
+| DC-011 | Program counter and branch semantics | PENDING |
+| DC-012 | Execution context architecture | PENDING |
+| DC-013 | Final synchronization instruction model | PENDING |
+| DC-014 | Barrier participant and release semantics | PENDING |
+| DC-015 | Dependency representation and lifetime | PENDING |
+| DC-016 | Deadlock and resource exhaustion behavior | PENDING |
+| DC-017 | Exception cause encoding and priority | PENDING |
+| DC-018 | Precise vector exception semantics | PENDING |
 | DC-019 | Asynchronous tensor and DMA failure handling | Pending |
-| DC-020 | Interrupt sources and priority | Pending |
-| DC-021 | Exception and interrupt return semantics | Pending |
-| DC-022 | Recovery, retry and cancellation rules | Pending |
-| DC-023 | System privilege architecture | Pending |
-| DC-024 | System feature discovery mechanism | Pending |
+| DC-020 | Interrupt sources and priority | PENDING |
+| DC-021 | Exception and interrupt return semantics | PENDING |
+| DC-022 | Recovery, retry and cancellation rules | PENDING |
+| DC-023 | System privilege architecture | PENDING |
+| DC-024 | System feature discovery mechanism | PENDING |
 
 No decision in this register is implicitly approved.
 
