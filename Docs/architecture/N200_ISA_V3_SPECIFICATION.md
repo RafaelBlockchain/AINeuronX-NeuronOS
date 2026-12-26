@@ -1096,7 +1096,7 @@ The following decisions remain open:
 |---|---|---|
 | ENC-001 | Final instruction width | PENDING |
 | ENC-002 | Fixed-width versus mixed-width architecture | PENDING |
-| ENC-003 | Format family definitions and final binary layouts | Proposed |
+| ENC-003 | Format family definitions and final binary layouts | PROPOSED |
 | ENC-004 | Domain identifier width and allocation | PENDING |
 | ENC-005 | Opcode width and allocation policy | PENDING |
 | ENC-006 | Register field widths and placement | PENDING |
