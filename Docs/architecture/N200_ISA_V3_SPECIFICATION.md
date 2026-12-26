@@ -1719,6 +1719,117 @@ Every approved vector instruction must define:
 
 An instruction without a complete contract is not approved for implementation.
 
+## 16.15 Vector Selection Operations
+
+Vector selection is a required architectural capability of the N200 vector subsystem.
+
+The ISA shall provide a defined mechanism to select between vector source elements and write the selected values to a destination vector register.
+
+The architectural selection model shall support:
+
+1. Two vector source operands.
+2. An explicit selector source.
+3. Element-level selection.
+4. Destination vector writeback.
+5. Defined interaction with the active element format.
+6. Defined interaction with VLEN.
+7. Defined interaction with vector register aliasing.
+8. Defined exception and execution behavior.
+
+A mask register is a candidate selector source.
+
+When mask-based selection is used, the specification must define which source element is selected by each mask-bit value.
+
+Vector selection must be distinguished from masked execution:
+
+- Masked execution determines whether an element operation modifies its destination.
+- Vector selection determines which source value is written to the destination for each selected element.
+
+The two capabilities shall not be treated as interchangeable.
+
+The final instruction inventory must identify the required selection operation and its supported selector mechanisms.
+
+No opcode or binary encoding is established by this section.
+
+## 16.16 Vector Activation Functions
+
+Vector activation functions are a required architectural capability of the N200 AI-NATIVE vector subsystem.
+
+The ISA shall define an extensible operation inventory for element-wise activation functions.
+
+The following activation functions are candidates for the initial operation inventory:
+
+- Rectified Linear Unit (ReLU).
+- Clipped ReLU and bounded activation.
+- Sigmoid.
+- Hyperbolic tangent (Tanh).
+- Gaussian Error Linear Unit (GELU).
+
+The inclusion of a candidate function does not automatically approve its implementation or establish its numerical semantics.
+
+Every approved activation operation must define:
+
+1. Input element format.
+2. Output element format.
+3. Numeric operation profile.
+4. Mathematical function or explicitly defined approximation.
+5. Approximation accuracy and permitted error.
+6. Rounding behavior.
+7. Overflow and underflow behavior.
+8. NaN and infinity handling.
+9. Subnormal handling, where applicable.
+10. Mask and VLEN interaction.
+11. Exception behavior.
+12. Destination writeback semantics.
+13. Reproducibility requirements.
+14. Conformance tests against an independent reference model.
+
+Approximation methods must be architecturally reproducible and must not depend on undocumented implementation-specific behavior.
+
+The final operation inventory may distinguish exact operations from approximation-based operations.
+
+No opcode or binary encoding is established by this section.
+
+## 16.17 Vector Mask Manipulation Operations
+
+Architectural mask manipulation is a required capability of the N200 vector subsystem.
+
+The ISA shall provide explicit operations to manipulate the eight architectural mask registers M0–M7.
+
+Mask manipulation must be distinguished from vector comparison and masked execution.
+
+The required architectural capability shall cover the following operation classes:
+
+1. Mask logical AND.
+2. Mask logical OR.
+3. Mask logical XOR.
+4. Mask logical inversion.
+5. Mask copy or transfer.
+6. Defined mask-result writeback.
+
+These operation classes constitute the required capability inventory. Their final instruction forms and complete semantics remain subject to architectural closure.
+
+The final specification must define:
+
+- Source mask register selection.
+- Destination mask register selection.
+- Bitwise operation semantics.
+- Mask register aliasing.
+- Mask bit ordering.
+- Interaction with the active element format.
+- Interaction with VLEN.
+- Treatment of bits outside the active vector length.
+- Preservation of unaffected architectural state.
+- Exception behavior, where applicable.
+
+Mask manipulation instructions must operate on architectural mask state and must not implicitly modify vector registers.
+
+Comparison-generated masks and masks produced by logical manipulation must use the same defined architectural mask representation.
+
+The final implementation must preserve all 64 bits of each architectural mask register.
+
+No opcode or binary encoding is established by this section.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
