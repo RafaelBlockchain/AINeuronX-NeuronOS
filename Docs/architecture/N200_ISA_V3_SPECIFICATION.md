@@ -86,18 +86,68 @@ Microarchitectural differences are permitted only when they preserve the ISA con
 
 ## 2. DOCUMENT AUTHORITY AND GOVERNANCE
 
-### 2.1 Authority Hierarchy
+2.1 Authority Hierarchy
 
-This specification operates under the following authority hierarchy:
+This specification shall follow the authority hierarchy established by:
 
-1. N200 Architecture Document Hierarchy and Governance.
-2. N200 High-Level AI-NATIVE Architecture Requirements.
-3. N200 AI-NATIVE 300 Master Architecture.
-4. N200 ISA v3.0.0 Specification.
-5. Approved N200 subsystem specifications.
-6. Implementation and verification documents.
+"Docs/architecture/N200_ARCHITECTURE_DOCUMENT_HIERARCHY_AND_GOVERNANCE.md"
 
-The ISA specification shall not contradict Level 1 requirements or Level 2 architectural decisions.
+The N200 architectural document hierarchy is organized as follows:
+
+Level 1 — Architectural Requirements
+
+"Docs/architecture/N200_HIGH_LEVEL_AI_NATIVE_ARCHITECTURE_REQUIREMENTS.md"
+
+Defines the mandatory architectural requirements, capabilities, constraints, and acceptance objectives for N200.
+
+Level 2 — Master Architecture
+
+"Docs/architecture/N200_AI_NATIVE_300_MASTER_ARCHITECTURE.md"
+
+Defines the approved high-level architectural organization, subsystem responsibilities, architectural boundaries, and system-level design intent.
+
+Level 3 — Normative Architectural Specifications
+
+Level 3 contains complementary specifications with distinct areas of authority:
+
+- Numeric Architecture Specification: defines numeric formats, arithmetic behavior, precision, rounding, overflow, exceptional values, and numeric operation profiles.
+- ISA v3 Specification: defines architectural instruction behavior, instruction encoding, architectural state, instruction semantics, and software-visible execution contracts.
+- Subsystem Architecture Specifications: define the normative architectural contracts for their respective subsystems, including vector processing, tensor processing, memory, DMA, NoC, and parallel and concurrent execution.
+
+These Level 3 specifications are peers within the document hierarchy. Their authority is determined by their respective architectural scope. None may silently override another specification outside its defined scope.
+
+Where two or more Level 3 specifications share an architectural boundary, their interfaces and shared behavior must be explicitly coordinated and mutually consistent.
+
+Level 4 — Implementation
+
+Contains RTL, runtime, firmware, compiler, emulator, and other implementation artifacts.
+
+Implementations shall conform to the applicable approved Level 1, Level 2, and Level 3 architectural requirements and specifications.
+
+An implementation does not establish or modify normative architectural behavior merely by implementing it.
+
+Level 5 — Technology and Physical Design
+
+Contains technology-specific implementation, synthesis, timing, physical-design, and PPA activities, subject to the applicable qualification and authorization gates.
+
+Level 6 — Verification and Evidence
+
+Contains verification plans, testbenches, conformance results, qualification reports, reproducibility records, and evidence supporting architectural and implementation claims.
+
+Verification evidence demonstrates compliance; it does not independently redefine architectural requirements.
+
+Historical audits, legacy specifications, superseded documents, and exploratory research are informative unless explicitly promoted through the governance process. They shall not be treated as current normative authority merely because they remain in the repository.
+
+The ISA specification shall:
+
+1. Conform to Level 1 architectural requirements.
+2. Conform to Level 2 master architecture decisions.
+3. Coordinate with the Numeric Architecture Specification and all applicable Level 3 subsystem specifications.
+4. Define instruction-level contracts without silently inventing or overriding subsystem behavior.
+5. Identify unresolved cross-specification dependencies explicitly.
+6. Avoid treating proposed, pending, or unverified behavior as approved normative behavior.
+
+If a conflict is identified, it shall be recorded and resolved through the document governance process. No implementation, historical document, or lower-level artifact may silently override an applicable higher-level architectural requirement or an approved specification within its authority scope.
 
 ### 2.2 Relationship with Numeric Architecture
 
