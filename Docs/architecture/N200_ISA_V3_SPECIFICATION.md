@@ -1932,6 +1932,9 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-018 | Vector memory operation semantics | Pending |
 | SV-019 | Vector exception and partial completion semantics | Pending |
 | SV-020 | Scalar/vector dependency and ordering closure | Pending |
+| SV-021 | Vector selection instruction semantics and selector mechanisms | Pending |
+| SV-022 | Vector activation function inventory and numerical semantics | Pending |
+| SV-023 | Architectural mask manipulation instruction semantics | Pending |
 
 No decision in this register is silently approved by inclusion in this document.
 
