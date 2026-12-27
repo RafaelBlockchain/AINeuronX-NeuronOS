@@ -2041,7 +2041,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-010 | Vector mask selection semantics | PENDING |
 | SV-011 | VLEN modification mechanism | PENDING |
 | SV-012 | VLEN overflow/capacity exception behavior | PENDING |
-| SV-013 | Vector tail handling | PENDING |
+| SV-013 | Vector tail handling | APPROVED |
 | SV-014 | Vector comparison and mask-result semantics | PENDING |
 | SV-015 | Vector permutation operation requirements | PENDING |
 | SV-016 | Vector reduction ordering and precision | PENDING |
