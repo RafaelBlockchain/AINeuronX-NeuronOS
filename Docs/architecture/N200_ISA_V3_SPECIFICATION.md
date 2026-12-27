@@ -1959,33 +1959,313 @@ The final specification must define whether these operations are:
 
 No implicit interpretation is permitted.
 
+
 ## 16.10 Vector Permutation and Rearrangement
 
-The architecture requires a mechanism for vector data rearrangement.
+The N200 vector architecture provides vector permutation and
+rearrangement capabilities for changing the arrangement of vector
+elements without implicitly accessing memory.
 
-Proposed candidate operations:
+These capabilities are architecturally distinct from:
 
-| Operation | Description |
-|---|---|
-| VSHUFFLE | Element permutation |
-| VPERM | General permutation |
-| VSLIDEUP | Move elements toward higher indices |
-| VSLIDEDOWN | Move elements toward lower indices |
-| VGATHER | Gather elements using indices |
-| VCOMPRESS | Compress selected elements |
-| VEXPAND | Expand selected elements |
+- Masked execution, which determines whether an active lane executes.
+- Vector selection, which selects between vector source values
+  according to Section 16.15.
+- Vector memory operations, which access architectural memory.
 
-These operations require explicit semantics for:
+The initial permutation and rearrangement operation classes are:
 
-- Source vector selection.
-- Index interpretation.
-- Out-of-range indices.
-- Mask behavior.
-- Tail behavior.
-- Destination preservation.
-- Cross-register data movement.
+| Operation | Description | Initial architectural status |
+|---|---|---|
+| VPERM | General indexed permutation | Required capability |
+| VGATHER | Indexed collection from one vector source | Required capability |
+| VSLIDEUP | Move source elements toward higher lane indices | Required capability |
+| VSLIDEDOWN | Move source elements toward lower lane indices | Required capability |
+| VCOMPRESS | Compact selected source elements in lane order | Required capability |
+| VEXPAND | Expand compacted source elements into selected lanes | Required capability |
+| VSHUFFLE | Pattern-based element rearrangement | Candidate; additional semantic closure required |
 
-Their final inclusion is subject to implementation and verification feasibility.
+The operation inventory does not allocate opcodes or establish
+binary instruction encodings.
+
+### 16.10.1 Common Architectural Constraints
+
+All approved permutation and rearrangement operations must obey:
+
+1. The active vector length defined by the architectural VLEN.
+2. The element capacity of the selected numeric format.
+3. The approved TAIL UNDISTURBED policy.
+4. The approved mask-selection rules in Section 16.4.
+5. Architectural source-before-destination writeback behavior.
+6. Architectural register aliasing rules.
+7. Precise exception requirements.
+8. Preservation of unrelated architectural state.
+
+An operation must not access inactive lanes or tail elements as
+implicit source or destination elements.
+
+If VLEN exceeds the capacity of the selected element format,
+the operation must follow SV-012.
+
+No operation may silently truncate VLEN or reinterpret an invalid
+vector configuration.
+
+### 16.10.2 Source Register and Aliasing Model
+
+The initial VPERM and VGATHER operations use exactly one
+architectural data vector source register.
+
+They must not implicitly read additional vector registers.
+
+Their index or selector operand is separate from the data vector
+source and does not constitute an additional data vector source.
+
+The initial operation model does not support multi-register
+data-source permutation or gathering.
+
+Any future extension to multiple data vector sources requires
+explicit architectural review and approval.
+
+For all permutation and rearrangement operations:
+
+- Source operands must be read using their pre-instruction values.
+- Destination writeback must not alter values still required from
+  source operands.
+- Source and destination register aliasing is permitted where the
+  operation semantics allow it.
+- Implementations must preserve identical architectural results
+  whether or not source and destination registers alias.
+
+Physical crossbars, lane networks, pipeline stages and internal
+register structures are implementation choices and do not alter
+the architectural contract.
+
+### 16.10.3 VPERM — General Indexed Permutation
+
+VPERM performs an indexed rearrangement of elements from one
+architectural vector source register.
+
+Each evaluated destination lane obtains its value from the
+source lane identified by its corresponding index operand.
+
+The source index is interpreted as an unsigned lane index.
+
+A valid source index must identify an active source lane in the
+range:
+
+`0 <= index < VLEN`
+
+VPERM must not implicitly obtain elements from another vector
+register, memory, or a tail lane.
+
+If an evaluated index is outside the valid active source range,
+the instruction must generate a precise vector index exception.
+
+The exception must be detected before any destination vector
+write or other operation side effect occurs.
+
+The exact exception encoding and priority remain governed by
+the exception architecture and SV-019.
+
+### 16.10.4 VGATHER — Indexed Vector Collection
+
+VGATHER collects elements from one architectural vector source
+register using an explicit vector index operand.
+
+Each evaluated destination lane obtains the source element
+identified by its corresponding unsigned index value.
+
+A valid index must satisfy:
+
+`0 <= index < VLEN`
+
+VGATHER is an intra-vector operation in its initial architectural
+form.
+
+It does not perform memory gathering and does not issue implicit
+memory reads.
+
+It does not access additional vector source registers.
+
+An evaluated out-of-range index must generate a precise vector
+index exception before destination writeback or other operation
+side effects.
+
+The instruction must not silently wrap, clamp, substitute zero,
+or use an implementation-defined value for an invalid index.
+
+### 16.10.5 VSLIDEUP and VSLIDEDOWN
+
+VSLIDEUP and VSLIDEDOWN move elements within the active vector
+range according to an explicit non-negative displacement.
+
+For VSLIDEUP, an active destination lane `i` receives the
+pre-instruction source element at:
+
+`i - displacement`
+
+when `i >= displacement`.
+
+Destination lanes for which no valid source lane exists preserve
+their previous destination values.
+
+For VSLIDEDOWN, an active destination lane `i` receives the
+pre-instruction source element at:
+
+`i + displacement`
+
+when that source index is less than VLEN.
+
+Destination lanes for which no valid source lane exists preserve
+their previous destination values.
+
+The displacement does not authorize access to tail lanes,
+inactive lanes, or additional vector registers.
+
+No zero-fill, wraparound, or implementation-defined substitution
+is implied for destination positions without a valid source.
+
+Source-before-destination semantics apply when source and
+destination registers alias.
+
+### 16.10.6 VCOMPRESS — Ordered Vector Compaction
+
+VCOMPRESS compacts selected active elements from one vector
+source into consecutive destination lanes.
+
+The instruction uses an explicitly selected architectural mask
+register as its selection operand.
+
+The selection mask is interpreted according to the approved
+mask-to-lane mapping:
+
+- A mask bit equal to 1 selects the corresponding active source lane.
+- A mask bit equal to 0 excludes the corresponding active source lane.
+
+Selected source elements must be written in ascending source
+lane order.
+
+The first selected element is written to destination lane 0.
+Each subsequent selected element is written to the next
+consecutive destination lane.
+
+The destination lanes not written by the compacted result must
+preserve their previous values.
+
+Tail lanes must preserve their previous values under
+TAIL UNDISTURBED.
+
+The selection mask is an explicit operation operand. Its use
+does not modify the mask register.
+
+VCOMPRESS selection semantics are distinct from optional
+instruction predication under SV-010.
+
+### 16.10.7 VEXPAND — Ordered Vector Expansion
+
+VEXPAND distributes compacted elements from one vector source
+into destination positions selected by an explicitly selected
+architectural mask register.
+
+The instruction scans active destination lanes in ascending
+lane order.
+
+For each selected destination lane, it consumes the next
+consecutive source element, beginning with source lane 0.
+
+Selected destination lanes receive source elements in that
+same ascending order.
+
+Destination lanes not selected by the mask preserve their
+previous values.
+
+Tail lanes preserve their previous values under
+TAIL UNDISTURBED.
+
+The selection mask is an explicit operation operand and is not
+modified by the operation.
+
+VEXPAND selection semantics are distinct from optional
+instruction predication under SV-010.
+
+### 16.10.8 Mask, VLEN and Tail Interaction
+
+Permutation and rearrangement operations must respect the
+approved mask and tail rules.
+
+The following requirements apply:
+
+- Only active lanes within the valid VLEN range may be evaluated.
+- Mask-disabled active destination lanes must preserve their
+  previous values when the operation supports predication.
+- Tail destination lanes must preserve their previous values.
+- Tail lanes must not be read as implicit source elements.
+- Tail lanes must not be written as destination elements.
+- Mask bits outside the active vector range must not extend
+  the active vector range.
+- Selection masks used by VCOMPRESS and VEXPAND do not
+  implicitly authorize tail access.
+
+The exact predication support classification of each final
+instruction form must be stated explicitly in its instruction
+definition.
+
+### 16.10.9 Invalid Indices and Precise Failure
+
+For index-based permutation operations, an evaluated index
+outside the valid active source range must cause a precise
+vector index exception.
+
+The instruction must not partially update its destination.
+
+Before reporting the exception, the implementation must not
+perform:
+
+- Partial destination vector writes.
+- Mask register modifications.
+- Memory reads or writes.
+- Other externally visible operation side effects.
+
+Exception state required to report the fault may be updated
+according to the applicable exception architecture.
+
+Index values belonging exclusively to masked-disabled active
+lanes or tail lanes must not be evaluated as source indices.
+
+The exact exception cause encoding, priority, and reporting
+mechanism remain subject to SV-019 and the exception
+architecture.
+
+### 16.10.10 Encoding and Implementation Restrictions
+
+This section establishes architectural operation requirements.
+
+It does not establish:
+
+- Opcode values.
+- Function codes.
+- Instruction bit layouts.
+- Index operand field positions.
+- Register field positions.
+- Immediate encoding.
+- Physical crossbar topology.
+- Lane routing architecture.
+- Pipeline organization.
+- Internal execution width.
+
+The exact index operand format, displacement operand encoding,
+and instruction-specific encoding details remain subject to
+ISA encoding closure.
+
+The VSHUFFLE candidate requires additional semantic closure
+before it can be included in the approved initial operation
+inventory.
+
+No operation described in this section is automatically
+authorized for RTL implementation.
+
+Implementation requires explicit qualification and approval
+under the architecture governance process.
 
 ## 16.11 Vector Reduction Operations
 
@@ -2295,7 +2575,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-012 | VLEN overflow/capacity exception behavior | APPROVED |
 | SV-013 | Vector tail handling | APPROVED |
 | SV-014 | Vector comparison and mask-result semantics | APPROVED |
-| SV-015 | Vector permutation operation requirements | PENDING |
+| SV-015 | Vector permutation operation requirements | APPROVED |
 | SV-016 | Vector reduction ordering and precision | PENDING |
 | SV-017 | Widening, narrowing, and saturation inventory | PENDING |
 | SV-018 | Vector memory operation semantics | PENDING |
@@ -4682,8 +4962,17 @@ The following vector decisions have received explicit approval:
 - SV-012: VLEN overflow and capacity exception behavior.
 - SV-013: Vector tail handling.
 - SV-014: Vector comparison and mask-result semantics.
+- SV-015: Vector permutation and rearrangement operation requirements.
 
 Their approval does not imply implementation or verification.
+
+SV-015 approval establishes the initial architectural requirements
+for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
+
+VSHUFFLE remains a candidate requiring additional semantic closure.
+
+SV-015 approval does not establish opcode allocation, binary
+encoding, RTL implementation, or implementation verification.
 
 ## 43.3 Implementation Status
 
