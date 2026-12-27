@@ -2269,29 +2269,192 @@ under the architecture governance process.
 
 ## 16.11 Vector Reduction Operations
 
-The proposed reduction inventory includes:
+### 16.11.1 Operation Inventory
+
+The initial vector reduction operation inventory is:
 
 | Operation | Description |
 |---|---|
-| VREDUCE_ADD | Sum active elements |
-| VREDUCE_MUL | Product of active elements |
-| VREDUCE_MIN | Minimum active element |
-| VREDUCE_MAX | Maximum active element |
-| VREDUCE_AND | Logical reduction AND |
-| VREDUCE_OR | Logical reduction OR |
-| VREDUCE_XOR | Logical reduction XOR |
+| VREDUCE_ADD | Sum participating elements |
+| VREDUCE_MUL | Product of participating elements |
+| VREDUCE_MIN | Minimum participating element |
+| VREDUCE_MAX | Maximum participating element |
+| VREDUCE_AND | Bitwise AND reduction |
+| VREDUCE_OR | Bitwise OR reduction |
+| VREDUCE_XOR | Bitwise XOR reduction |
 
-Reduction operations must define:
+These operations initially consume one architectural vector source register.
 
-- Reduction order.
+Multi-source reduction operations are outside the scope of this decision and require separate architectural review and approval.
+
+### 16.11.2 Architectural Reduction Order
+
+A reduction shall evaluate participating elements in ascending architectural lane order:
+
+`lane 0, lane 1, ..., lane (VLEN - 1)`
+
+Only lanes within the active VLEN range and enabled by the explicitly selected instruction mask participate.
+
+For floating-point reductions, the architectural result shall be equivalent to a sequential left-to-right reduction in ascending lane order, using the precision and rounding points defined by the applicable numeric operation profile.
+
+An implementation MAY use parallel execution, reduction trees, pipelining, multiple execution units or other physical optimizations.
+
+Such implementation techniques MUST preserve the exact architectural result defined by the sequential lane-order contract and the applicable numeric operation profile.
+
+An implementation MUST NOT change the architectural result by freely reassociating or reordering floating-point reduction operations.
+
+### 16.11.3 Numeric Precision and Operation Profiles
+
+The applicable numeric operation profile is authoritative for:
+
+- Operand representation and precision.
+- Intermediate operation precision.
 - Accumulator precision.
-- Intermediate precision.
-- Mask handling.
-- Empty-vector behavior.
-- Exception propagation.
-- Determinism requirements.
+- Result representation and precision.
+- Rounding mode.
+- Rounding points.
+- Overflow and underflow behavior.
+- NaN and infinity behavior.
+- Subnormal handling.
+- Numeric exception behavior.
 
-Floating-point reductions must not depend on an undocumented physical execution order.
+No universal accumulator precision or global rounding rule is established by this section.
+
+No universal modular integer overflow behavior is established by this section.
+
+Each supported operation and numeric format combination MUST reference an applicable numeric operation profile before its numeric behavior can be considered fully specified.
+
+The ISA MUST NOT silently substitute implementation-defined precision, rounding or exceptional-value behavior.
+
+### 16.11.4 Destination and Architectural State
+
+A reduction instruction shall identify an explicit scalar architectural destination register.
+
+The instruction produces one architectural scalar result.
+
+The result representation and numeric interpretation shall be defined by the applicable operation and numeric profile.
+
+The instruction MUST preserve:
+
+- Its source vector register.
+- All vector mask registers.
+- The architectural VLEN state.
+- All unrelated scalar and vector registers.
+- Unrelated architectural state.
+
+The scalar destination MUST be updated only after successful completion of the reduction.
+
+If the instruction raises an exception, the previous destination value MUST remain unchanged.
+
+### 16.11.5 VLEN, Mask and Tail Interaction
+
+Reduction participation is restricted to architectural lanes in the interval:
+
+`[0, VLEN - 1]`
+
+A lane participates only when its corresponding bit in the explicitly selected mask register is enabled.
+
+The following rules apply:
+
+- Mask-disabled lanes do not participate.
+- Lanes outside VLEN do not participate.
+- Tail elements do not participate.
+- The selected mask register is read but not modified.
+- VLEN is read but not modified.
+- Source vector elements are not modified.
+
+These rules preserve the approved architectural behavior established by SV-010, SV-012 and SV-013.
+
+If VLEN is invalid for the selected element format, the instruction shall follow the Vector Configuration Exception behavior established by SV-012.
+
+### 16.11.6 Empty Reduction Behavior
+
+An empty reduction occurs when no lane participates.
+
+This includes:
+
+- VLEN equal to zero.
+- All lanes within VLEN disabled by the selected mask.
+
+The following identity behavior is established:
+
+| Operation | Empty reduction result |
+|---|---|
+| VREDUCE_ADD | Additive identity, positive zero for floating-point profiles |
+| VREDUCE_MUL | Multiplicative identity, one |
+| VREDUCE_AND | All bits set to one across the operation element width |
+| VREDUCE_OR | All bits set to zero |
+| VREDUCE_XOR | All bits set to zero |
+| VREDUCE_MIN | Empty Reduction Exception |
+| VREDUCE_MAX | Empty Reduction Exception |
+
+Identity values MUST be represented according to the operation's applicable numeric format and profile.
+
+For VREDUCE_MIN and VREDUCE_MAX, an empty reduction MUST raise an Empty Reduction Exception.
+
+For an empty-reduction exception:
+
+- The scalar destination MUST remain unchanged.
+- No partial result may become architecturally visible.
+- The source vector and mask registers MUST remain unchanged.
+- VLEN MUST remain unchanged.
+- Unrelated architectural state MUST remain unchanged, except for the exception state required to report the fault.
+
+Exception encoding, priority and reporting fields remain subject to the applicable exception architecture specification.
+
+### 16.11.7 Floating-Point Exceptional Values
+
+Floating-point reductions shall follow the applicable numeric operation profile for:
+
+- NaN values.
+- Signaling NaNs.
+- Positive and negative infinity.
+- Positive and negative zero.
+- Subnormal values.
+- Overflow and underflow.
+- Floating-point exception conditions.
+
+This section does not independently define universal MIN/MAX NaN behavior or override numeric exception rules.
+
+The prescribed ascending architectural lane order remains mandatory even when the implementation executes the operation using physically parallel resources.
+
+### 16.11.8 Bitwise Reduction Domain
+
+VREDUCE_AND, VREDUCE_OR and VREDUCE_XOR operate bitwise on integer elements.
+
+These operations MUST NOT be applied to floating-point element formats under this initial architectural definition.
+
+Their element width and result interpretation shall be determined by the instruction's declared numeric format and applicable operation definition.
+
+### 16.11.9 Precise Completion and Exceptions
+
+A reduction instruction shall have precise architectural completion behavior.
+
+If an exception occurs:
+
+- No partial reduction result may be committed.
+- The scalar destination MUST retain its previous value.
+- The source vector MUST remain unchanged.
+- Mask registers MUST remain unchanged.
+- VLEN MUST remain unchanged.
+- Unrelated architectural state MUST remain unchanged, except for the exception state required to report the fault.
+
+Exception classification, encoding, priority and reporting are delegated to the applicable exception architecture specification.
+
+### 16.11.10 Architectural Decision Status
+
+The requirements defined in Sections 16.11.1 through 16.11.9 are approved under decision SV-016.
+
+Approval establishes architectural semantics only.
+
+It does not establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- RTL implementation.
+- Implementation verification.
+- Performance qualification.
+- Synthesis authorization.
 
 ## 16.12 Vector Widening and Narrowing
 
@@ -4963,7 +5126,7 @@ The following vector decisions have received explicit approval:
 - SV-013: Vector tail handling.
 - SV-014: Vector comparison and mask-result semantics.
 - SV-015: Vector permutation and rearrangement operation requirements.
-- SV-016: Vector Instruction Set Architecture.
+- SV-016: Vector reduction ordering and precision.
 
 Their approval does not imply implementation or verification.
 
