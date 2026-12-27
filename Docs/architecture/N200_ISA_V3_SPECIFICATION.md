@@ -2890,35 +2890,426 @@ These activities remain subject to their respective architectural governance and
 
 ## 16.13 Vector Memory Interaction
 
-The vector ISA must provide a defined architectural interface for vector memory operations.
+The N200 vector instruction set defines a unified architectural memory interaction model for vector memory operations.
 
-The proposed operation classes include:
+This section establishes the semantic contract for contiguous, strided, indexed, gather, and scatter memory operations. It defines address calculation, element boundaries, lane behavior, validation, transaction identity, fault reporting, and architectural completion requirements.
 
-- Vector load.
-- Vector store.
-- Masked vector load.
-- Masked vector store.
-- Strided vector load.
-- Strided vector store.
-- Indexed vector load.
-- Indexed vector store.
+The rules in this section apply independently of the physical memory implementation, transaction width, cache organization, memory controller, DMA architecture, or execution scheduling.
 
-The final specification must define:
+The existence of these architectural definitions does not establish that the current RTL memory subsystem implements them.
 
-- Element addressing.
-- Base address interpretation.
-- Stride representation.
-- Index representation.
-- Alignment requirements.
-- Memory ordering.
-- Fault behavior.
-- Partial completion behavior.
-- Mask interaction.
-- Tail interaction.
+### 16.13.1 Supported Vector Memory Operation Classes
 
-These operations must use the canonical memory transaction architecture.
+The architectural vector memory operation classes are:
 
-The existence of a vector load or store instruction does not establish that the current RTL memory subsystem implements it.
+1. Contiguous vector loads.
+2. Contiguous vector stores.
+3. Masked vector loads.
+4. Masked vector stores.
+5. Strided vector loads.
+6. Strided vector stores.
+7. Indexed vector loads.
+8. Indexed vector stores.
+9. Gather operations.
+10. Scatter operations.
+
+The following semantic equivalences apply:
+
+- Indexed vector loads and gather operations use the same indexed-addressing semantics.
+- Indexed vector stores and scatter operations use the same indexed-addressing semantics and collision rules.
+- Masked execution applies to the corresponding operation without changing its addressing model.
+
+No opcode or binary encoding is established by this section.
+
+### 16.13.2 Unified Addressing Model
+
+All vector memory operations shall use the following unified architectural addressing model:
+
+\[
+A(i) = B + D(i)
+\]
+
+Where:
+
+- `A(i)` is the starting byte address of logical lane `i`.
+- `B` is the base byte address.
+- `D(i)` is the operation-specific byte displacement.
+- `i` is the logical lane index.
+
+The displacement function is defined as follows:
+
+| Operation | Displacement |
+|---|---|
+| Contiguous | `D(i) = i * ElementSize` |
+| Strided | `D(i) = i * Stride` |
+| Indexed / Gather | `D(i) = Index(i)` |
+| Indexed Store / Scatter | `D(i) = Index(i)` |
+
+For indexed operations, index values represent byte offsets relative to the base address.
+
+All calculations shall use exact mathematical semantics for architectural validation.
+
+An implementation may use any internal arithmetic representation provided that it preserves the defined architectural results and detects invalid address calculations.
+
+### 16.13.3 Element Width and Operation Capacity
+
+The architectural vector memory element widths are:
+
+- 8 bits.
+- 16 bits.
+- 32 bits.
+- 64 bits.
+
+The maximum architectural data capacity of a single vector memory operation is 512 bits, equivalent to 64 bytes.
+
+For a selected element width:
+
+\[
+C_{data} = \frac{512}{ElementWidth}
+\]
+
+The active vector length shall satisfy:
+
+\[
+0 \leq VLEN \leq C_{data}
+\]
+
+This capacity rule applies to contiguous, strided, indexed, gather, and scatter operations.
+
+For indexed, gather, and scatter operations, index capacity must also be validated:
+
+\[
+C_{index} = \frac{512}{IndexWidth}
+\]
+
+Where `IndexWidth` is either 32 or 64 bits.
+
+The maximum number of index elements in one 512-bit index register is therefore:
+
+- 16 indices for 32-bit index elements.
+- 8 indices for 64-bit index elements.
+
+For indexed, gather, and scatter operations:
+
+\[
+VLEN \leq \min(C_{data}, C_{index})
+\]
+
+The capacity constraints must be validated before any memory request is issued.
+
+A violation shall generate a Vector Configuration Exception before architectural memory effects occur.
+
+### 16.13.4 Logical Lane and Element Ordering
+
+Vector memory operations shall use ascending logical lane order.
+
+Logical lane 0 corresponds to the first architectural element of the operation.
+
+Physical execution may be parallel, segmented, reordered internally, or distributed across multiple memory channels, provided that the architectural behavior remains equivalent to the defined logical ordering.
+
+Physical execution order must never change the architectural result.
+
+Disabled lanes and lanes outside the active VLEN range shall not generate memory accesses.
+
+### 16.13.5 Contiguous Addressing
+
+Contiguous vector memory operations shall calculate element addresses according to:
+
+\[
+A(i) = B + (i \times ElementSize)
+\]
+
+Where:
+
+- `B` is the base byte address.
+- `i` is the logical lane index.
+- `ElementSize` is the selected element size in bytes.
+
+Each active lane accesses exactly one complete element.
+
+The implementation may combine, split, or optimize physical transactions as long as the architectural element boundaries and results are preserved.
+
+### 16.13.6 Strided Addressing
+
+Strided vector memory operations shall calculate element addresses according to:
+
+\[
+A(i) = B + (i \times Stride)
+\]
+
+Stride is expressed in bytes.
+
+The architecture shall support positive, zero, and negative stride values when the selected stride representation permits them.
+
+Negative strides require an explicitly signed stride representation.
+
+Strided loads may access overlapping memory ranges.
+
+Overlapping strided loads are permitted. Each active logical lane must receive its complete element value.
+
+The implementation may reuse physical reads or memory transactions when doing so preserves the independent architectural result of every lane.
+
+Strided stores are subject to the complete-range collision rules defined in Section 16.13.10.
+
+### 16.13.7 Indexed Addressing, Gather, and Scatter
+
+Indexed operations shall use an explicit vector source register as the index source.
+
+The index source shall be selected from the architectural vector register file VRF, registers V0–V31.
+
+The instruction shall explicitly select an index width of either:
+
+- 32 bits.
+- 64 bits.
+
+Index values represent byte offsets relative to the base address.
+
+The address calculation is:
+
+\[
+A(i) = B + Index(i)
+\]
+
+Index extension shall follow the selected signedness:
+
+- Signed indices shall use sign extension.
+- Unsigned indices shall use zero extension.
+
+Index signedness must be explicitly defined by the instruction semantics.
+
+Index capacity and data capacity shall both be validated before memory requests are issued.
+
+Gather operations permit multiple active lanes to reference identical addresses or overlapping byte ranges. Each lane must receive its complete element value.
+
+Scatter operations use the same indexed-addressing representation but are subject to the store collision rules defined in Section 16.13.10.
+
+### 16.13.8 Address Arithmetic and Range Validation
+
+Address calculations shall not silently wrap around.
+
+The architectural address width is represented by the parameter `W`, whose concrete value remains subject to the N200 Memory Architecture Specification.
+
+Every active lane shall undergo complete address-range validation.
+
+For an element of size `ElementSize` bytes, the following conditions must both hold:
+
+\[
+0 \leq A(i) \leq 2^W - 1
+\]
+
+\[
+A(i) + ElementSize - 1 \leq 2^W - 1
+\]
+
+Validation shall cover the entire byte range of each element, not merely its starting address.
+
+The implementation must detect:
+
+- Arithmetic overflow during address calculation.
+- Negative resulting addresses.
+- Element ranges extending beyond the architectural address space.
+- Invalid memory ranges.
+- Invalid permissions.
+
+An invalid address calculation shall not be converted into a valid address through silent wraparound.
+
+The complete address width, physical address mapping, and memory-region definitions remain subject to the Memory Architecture Specification.
+
+### 16.13.9 Alignment and Memory Element Boundaries
+
+Vector memory accesses may be unaligned.
+
+Misalignment alone shall not generate an architectural exception.
+
+Each logical element remains the complete architectural unit of access.
+
+The implementation may internally split an unaligned access into multiple physical transactions, provided that:
+
+1. The complete element value is preserved.
+2. No architecturally partial element is exposed.
+3. The defined fault and completion semantics are respected.
+4. Memory permissions and address boundaries are validated.
+
+Physical transaction splitting must not change the architectural meaning of an element access.
+
+### 16.13.10 Store Collision and Overlapping Ranges
+
+Vector stores shall validate the complete byte ranges of all active lanes before beginning architectural writes.
+
+Two active store lanes collide if their complete byte ranges overlap.
+
+For lanes `i` and `j`, their ranges overlap when:
+
+\[
+[A(i), A(i)+ElementSize-1]
+\cap
+[A(j), A(j)+ElementSize-1]
+\neq \varnothing
+\]
+
+Any overlap between active store lanes shall generate a Memory Collision Exception before any store write is initiated.
+
+This rule applies to:
+
+- Contiguous stores.
+- Strided stores.
+- Indexed stores.
+- Scatter stores.
+
+No lane receives priority over another lane.
+
+The architecture does not permit the final memory value to depend on physical execution order when store ranges collide.
+
+Masked-off lanes and lanes outside VLEN are excluded from collision detection because they do not generate memory accesses.
+
+### 16.13.11 Mask and Tail Interaction
+
+Vector memory operations shall respect the architectural mask state and VLEN.
+
+The following rules apply:
+
+1. Only lanes within the active VLEN range may generate memory accesses.
+2. A lane disabled by the applicable mask shall not generate a memory access.
+3. Disabled lanes shall not participate in store collision detection.
+4. Disabled lanes shall not participate in memory fault selection.
+5. Tail lanes outside VLEN shall not generate memory accesses.
+6. Masked-off destination elements shall preserve their architectural values where the operation's destination semantics require preservation.
+7. Memory requests must not be issued speculatively for disabled or tail lanes in a way that creates architectural memory effects.
+
+Mask and tail validation must occur before memory requests are generated.
+
+### 16.13.12 Fault Detection, Prevalidation, and Priority
+
+Before initiating vector store writes, the architecture shall validate the relevant active-lane addresses, complete element ranges, memory permissions, and store collision conditions.
+
+If prevalidation fails, no store write shall be initiated.
+
+If a fault occurs after writing has begun, the architecture does not guarantee rollback of writes that have already been confirmed.
+
+The architecture shall report the fault associated with the lowest logical lane index when multiple active lanes independently produce reportable lane faults.
+
+This priority rule is based on logical lane index and must not depend on physical execution order.
+
+The detailed recovery, restart, and partial-completion contract remains subject to SV-019.
+
+### 16.13.13 Transaction Identity, Retry, and Completion
+
+Every outstanding logical memory access shall retain a stable transaction identity throughout its lifetime.
+
+The following rules apply:
+
+1. A retry shall preserve the identity of the original logical request.
+2. A delayed response shall remain associated with its original request.
+3. Duplicate responses shall not cause duplicate architectural writes or duplicate completion.
+4. An access with an uncertain result shall not be treated as safely completed.
+5. An instruction shall not complete while required logical memory accesses remain outstanding.
+6. A transaction response must be interpreted according to its original logical request.
+7. Physical transaction splitting or aggregation must preserve the logical identity and architectural result of each element.
+
+The implementation may use any physical transaction identifier, queue, retry mechanism, or deduplication structure, provided that these architectural requirements are preserved.
+
+The detailed physical transaction protocol and canonical transaction descriptor remain subject to the Memory Architecture Specification and TM-014.
+
+### 16.13.14 Element Atomicity and Architectural Visibility
+
+Each vector memory element shall be treated as one complete logical access unit.
+
+A store element must not become architecturally observable as a partially written or torn element.
+
+A load element must not be committed to its architectural destination as a partial value.
+
+The architecture does not guarantee global atomicity for an entire vector memory instruction.
+
+Consequently:
+
+- Individual elements must preserve complete-element atomicity.
+- Different elements of one vector operation may have independently observable completion.
+- The complete vector operation is not automatically one globally atomic memory transaction.
+- Physical coherence and arbitration mechanisms must preserve the defined element-level requirements.
+
+An acknowledgment of a memory transaction does not, by itself, establish global memory visibility.
+
+The global memory consistency model, inter-agent visibility, synchronization operations, and ordering guarantees remain pending architectural definition.
+
+### 16.13.15 Load Destination Commit
+
+A vector load shall update its architectural destination only after all required logical reads for that instruction have completed successfully.
+
+The implementation may perform physical reads in parallel or in any internal order, provided that:
+
+1. Every required active lane receives its complete element value.
+2. Disabled lanes and tail lanes do not generate memory accesses.
+3. The destination is not architecturally committed as a partially completed vector result.
+4. Fault behavior follows the rules defined in this section and the eventual SV-019 contract.
+
+The physical implementation may use temporary buffers or internal staging registers to preserve the architectural commit requirement.
+
+### 16.13.16 Architectural Independence
+
+The behavior defined in this section shall remain independent of:
+
+- Physical memory bus width.
+- Cache-line width.
+- Memory controller organization.
+- Number of memory channels.
+- Number of physical vector lanes.
+- Internal vector segmentation.
+- Transaction aggregation.
+- Transaction splitting.
+- Physical request scheduling.
+- Backpressure implementation.
+- Retry implementation.
+
+Any compliant implementation must preserve the same architectural results and fault behavior.
+
+### 16.13.17 Verification Requirements
+
+The following verification categories are required before implementation compliance can be claimed:
+
+1. Contiguous load and store address calculations.
+2. Positive, zero, and negative stride behavior.
+3. Signed and unsigned indexed addressing.
+4. 32-bit and 64-bit index representation.
+5. Data and index capacity validation.
+6. VLEN boundary validation.
+7. Masked and tail-lane suppression.
+8. Unaligned element accesses.
+9. Address arithmetic overflow detection.
+10. Complete element-range boundary validation.
+11. Gather with identical and overlapping addresses.
+12. Scatter collision detection.
+13. Strided store collision detection.
+14. Lowest-logical-lane fault priority.
+15. Prevalidation before store writes.
+16. Element-level atomicity.
+17. Stable transaction identity across retries.
+18. Delayed and duplicate response handling.
+19. Load destination commit after successful completion.
+20. Backpressure and outstanding transaction behavior.
+21. Full 512-bit architectural data-path preservation.
+
+Verification must demonstrate architectural behavior, not merely request acceptance, bus activity, or completion signaling.
+
+### 16.13.18 Scope Boundaries and Pending Decisions
+
+This section establishes the approved SV-018 vector memory operation semantics.
+
+It does not close the following architectural subjects:
+
+- SV-019: vector exception, recovery, and partial-completion semantics.
+- TM-013: memory fault recovery and partial completion.
+- TM-014: canonical memory transaction contract.
+- Global memory ordering and consistency.
+- Global visibility and synchronization.
+- Physical coherence and arbitration mechanisms.
+- Concrete architectural address width `W`.
+- Physical memory transaction formats and identifiers.
+
+These subjects shall remain pending until their respective architectural decisions and specifications are completed.
+
+Approval of SV-018 does not authorize RTL implementation or synthesis.
+
+**Synthesis authorization:** NOT APPROVED.
 
 ## 16.14 Vector Instruction Semantic Contract
 
