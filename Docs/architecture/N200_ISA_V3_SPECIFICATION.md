@@ -3152,7 +3152,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-014 | Vector comparison and mask-result semantics | APPROVED |
 | SV-015 | Vector permutation operation requirements | APPROVED |
 | SV-016 | Vector reduction ordering and precision | APPROVED |
-| SV-017 | Widening, narrowing, and saturation inventory | PENDING |
+| SV-017 | Vector widening and narrowing conversion semantics | APPROVED |
 | SV-018 | Vector memory operation semantics | PENDING |
 | SV-019 | Vector exception and partial completion semantics | PENDING |
 | SV-020 | Scalar/vector dependency and ordering closure | PENDING |
@@ -5539,6 +5539,7 @@ The following vector decisions have received explicit approval:
 - SV-014: Vector comparison and mask-result semantics.
 - SV-015: Vector permutation and rearrangement operation requirements.
 - SV-016: Vector reduction ordering and precision.
+- SV-017: Vector widening and narrowing conversion semantics.
 
 Their approval does not imply implementation or verification.
 
@@ -5548,6 +5549,19 @@ for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
 VSHUFFLE remains a candidate requiring additional semantic closure.
 
 SV-015 approval does not establish opcode allocation, binary
+encoding, RTL implementation, or implementation verification.
+
+SV-017 establishes explicit 2× and 4× conversion ratios,
+segment selection, integer widening and narrowing modes,
+floating-point conversion authority, mask and VLEN behavior,
+atomic destination updates, and precise exception requirements.
+
+SV-017 does not approve every possible source/destination format
+combination. Each conversion combination requires an explicitly
+approved Numeric Operation Profile.
+
+SV-017 does not establish widening arithmetic semantics,
+multi-register conversion results, opcode allocation, binary
 encoding, RTL implementation, or implementation verification.
 
 ## 43.3 Implementation Status
