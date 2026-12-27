@@ -2,7 +2,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.1.0`
+- Document Version: `0.1.1`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -2576,7 +2576,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-013 | Vector tail handling | APPROVED |
 | SV-014 | Vector comparison and mask-result semantics | APPROVED |
 | SV-015 | Vector permutation operation requirements | APPROVED |
-| SV-016 | Vector reduction ordering and precision | PENDING |
+| SV-016 | Vector reduction ordering and precision | APPROVED |
 | SV-017 | Widening, narrowing, and saturation inventory | PENDING |
 | SV-018 | Vector memory operation semantics | PENDING |
 | SV-019 | Vector exception and partial completion semantics | PENDING |
@@ -4963,6 +4963,7 @@ The following vector decisions have received explicit approval:
 - SV-013: Vector tail handling.
 - SV-014: Vector comparison and mask-result semantics.
 - SV-015: Vector permutation and rearrangement operation requirements.
+- SV-016: Vector Instruction Set Architecture.
 
 Their approval does not imply implementation or verification.
 
@@ -5000,4 +5001,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.1.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.1.1 — PROPOSED BASELINE**
