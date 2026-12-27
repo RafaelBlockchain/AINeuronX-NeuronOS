@@ -1457,7 +1457,6 @@ The following details remain pending semantic closure:
 - VLEN greater-than-capacity exception behavior.
 - VLEN modification instructions.
 - VLEN interaction with masked operations.
-- VLEN interaction with tail elements.
 - VLEN behavior for operations with multiple element formats.
 
 ## 16.4 Vector Mask Architecture
