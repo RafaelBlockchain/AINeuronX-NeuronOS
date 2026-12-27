@@ -3544,7 +3544,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-015 | Vector permutation operation requirements | APPROVED |
 | SV-016 | Vector reduction ordering and precision | APPROVED |
 | SV-017 | Vector widening and narrowing conversion semantics | APPROVED |
-| SV-018 | Vector memory operation semantics | PENDING |
+| SV-018 | Vector memory operation semantics | APPROVED |
 | SV-019 | Vector exception and partial completion semantics | PENDING |
 | SV-020 | Scalar/vector dependency and ordering closure | PENDING |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
@@ -5931,7 +5931,8 @@ The following vector decisions have received explicit approval:
 - SV-015: Vector permutation and rearrangement operation requirements.
 - SV-016: Vector reduction ordering and precision.
 - SV-017: Vector widening and narrowing conversion semantics.
-
+- SV-018:
+- 
 Their approval does not imply implementation or verification.
 
 SV-015 approval establishes the initial architectural requirements
