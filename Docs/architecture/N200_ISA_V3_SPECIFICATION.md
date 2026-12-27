@@ -1648,7 +1648,11 @@ Vector arithmetic and vector memory instructions must not modify mask registers 
 
 Mask manipulation instructions must operate according to their own defined semantics.
 
-The complete behavior of comparison-generated mask results remains subject to SV-014.
+Vector comparison instructions may modify only their explicitly selected destination mask register according to Section 16.8.
+
+Comparison-generated mask results must preserve inactive, tail, and out-of-capacity destination bits as defined by Section 16.8.
+
+Mask manipulation instructions remain subject to their own architectural semantics.
 
 The exact relationship between masking and exception generation remains subject to the applicable vector exception semantics.
 
@@ -1816,7 +1820,7 @@ The ISA must not silently substitute one floating-point format for another.
 
 ## 16.8 Vector Comparison Operations
 
-The proposed vector comparison inventory includes:
+The vector comparison operation inventory includes:
 
 | Operation | Description |
 |---|---|
@@ -1827,18 +1831,111 @@ The proposed vector comparison inventory includes:
 | VCMPGT | Element-wise greater than |
 | VCMPGE | Element-wise greater than or equal |
 
-Comparison operations may generate mask results.
+### 16.8.1 Comparison Result Destination
 
-The final specification must define:
+Vector comparison instructions write their results to an explicitly selected architectural mask register M0–M7.
 
-- Destination mask selection.
-- Source element interpretation.
-- Signed and unsigned comparisons.
-- Floating-point unordered comparisons.
-- NaN comparison behavior.
-- Treatment of inactive and tail elements.
+The destination mask register must be identified explicitly by each comparison instruction.
 
-A comparison result must not overwrite a vector register unless an explicitly defined instruction requires it.
+For each evaluated element:
+
+- A true comparison result writes 1 to the corresponding destination mask bit.
+- A false comparison result writes 0 to the corresponding destination mask bit.
+
+The mapping follows the architectural mask bit-to-lane mapping defined in Section 16.4.1.
+
+Comparison results must not be written to vector registers.
+
+### 16.8.2 Integer Comparison Interpretation
+
+Integer comparison instructions must explicitly define the interpretation of their source elements.
+
+For ordered comparisons:
+
+- Signed comparison interprets operands as signed integers of the selected element width.
+- Unsigned comparison interprets operands as unsigned integers of the selected element width.
+
+No implicit signedness interpretation is permitted.
+
+Equality and inequality compare the element bit-value representations according to the selected numeric operation semantics.
+
+### 16.8.3 Floating-Point Comparison Semantics
+
+Floating-point comparisons must use the selected floating-point format and its applicable numeric architecture profile.
+
+The comparison behavior for NaN operands is:
+
+| Operation | Result when either operand is NaN |
+|---|---:|
+| VCMPEQ | 0 |
+| VCMPNE | 1 |
+| VCMPLT | 0 |
+| VCMPLE | 0 |
+| VCMPGT | 0 |
+| VCMPGE | 0 |
+
+These comparison results define unordered comparison behavior.
+
+Signaling-NaN exception generation and other floating-point exception effects remain subject to the applicable numeric and vector exception specifications.
+
+The ISA must not silently substitute one floating-point format or comparison interpretation for another.
+
+### 16.8.4 Predication and Source Mask
+
+Comparison instructions must declare predication support according to SV-010.
+
+When predication is used:
+
+- The source mask register must be explicitly selected.
+- A source mask bit equal to 1 enables evaluation of its corresponding active lane.
+- A source mask bit equal to 0 disables evaluation of its corresponding active lane.
+- Disabled active lanes must preserve the corresponding destination mask bit.
+
+When predication is not used, all active lanes within the valid VLEN range are evaluated.
+
+The source mask register and destination mask register serve independent architectural roles.
+
+The same physical mask register may be selected as both source and destination.
+
+When source and destination mask registers are identical, the source mask operand must be observed as its pre-instruction architectural value. The implementation must not allow destination updates to alter the source mask values used by that instruction.
+
+### 16.8.5 Inactive, Tail, and Out-of-Capacity Bits
+
+For a valid VLEN value and selected element capacity C:
+
+- Active and enabled lanes update their corresponding destination mask bits.
+- Active and disabled lanes preserve their previous destination mask bits.
+- Tail lanes preserve their previous destination mask bits.
+- Destination mask bits corresponding to positions at or above C preserve their previous values.
+
+Tail preservation follows the approved TAIL UNDISTURBED policy.
+
+Mask-disabled active lanes and tail lanes are distinct architectural conditions.
+
+Comparison instructions must not modify mask bits outside the elements evaluated by the instruction.
+
+### 16.8.6 Architectural State Integrity
+
+A vector comparison instruction:
+
+- Must write comparison results only to its explicitly selected destination mask register.
+- Must not modify vector registers.
+- Must not modify VLEN.
+- Must not modify unrelated mask registers.
+- Must preserve inactive, tail, and out-of-capacity destination mask bits.
+- Must preserve unrelated architectural state.
+
+Invalid VLEN handling remains governed by SV-012.
+
+Floating-point exception details and precise exception behavior remain subject to their respective architectural specifications.
+
+### 16.8.7 Encoding Restrictions
+
+This section defines architectural comparison semantics only.
+
+It does not allocate opcodes, binary encodings, operand field positions, or instruction widths.
+
+Those decisions remain subject to ISA encoding closure.
 
 ## 16.9 Vector Logical and Bitwise Operations
 
@@ -2197,7 +2294,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-011 | VLEN modification mechanism | APPROVED |
 | SV-012 | VLEN overflow/capacity exception behavior | APPROVED |
 | SV-013 | Vector tail handling | APPROVED |
-| SV-014 | Vector comparison and mask-result semantics | PENDING |
+| SV-014 | Vector comparison and mask-result semantics | APPROVED |
 | SV-015 | Vector permutation operation requirements | PENDING |
 | SV-016 | Vector reduction ordering and precision | PENDING |
 | SV-017 | Widening, narrowing, and saturation inventory | PENDING |
@@ -4574,7 +4671,6 @@ The following remain subject to review and approval:
 - DMA register and descriptor semantics.
 - Memory transaction model.
 - Memory ordering.
-- Vector comparison and mask-result semantics (SV-014).
 - Concurrency limits and operation identifiers.
 - Exception and interrupt details.
 - Privilege and execution-context architecture.
@@ -4585,6 +4681,7 @@ The following vector decisions have received explicit approval:
 - SV-011: VLEN modification mechanism.
 - SV-012: VLEN overflow and capacity exception behavior.
 - SV-013: Vector tail handling.
+- SV-014: Vector comparison and mask-result semantics.
 
 Their approval does not imply implementation or verification.
 
