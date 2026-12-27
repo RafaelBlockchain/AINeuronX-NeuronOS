@@ -2456,25 +2456,437 @@ It does not establish:
 - Performance qualification.
 - Synthesis authorization.
 
-## 16.12 Vector Widening and Narrowing
+## 16.12 Vector Widening and Narrowing Conversions
 
-The ISA must distinguish element-width transformations from ordinary arithmetic.
+### 16.12.1 Purpose and Scope
 
-Candidate operation classes:
+This section defines the architectural semantics for vector element-width conversion operations.
+
+It covers:
+
+- Integer widening conversions.
+- Integer narrowing conversions.
+- Floating-point widening and narrowing conversions.
+- Explicit conversion segment selection.
+- Integer narrowing modes.
+- Masked conversion execution.
+- VLEN and tail interaction.
+- Precise exception behavior.
+- Atomic destination updates.
+- Source and destination register aliasing.
+
+This section defines conversion semantics only.
+
+Widening arithmetic operations, including widening addition and widening multiplication, are outside the scope of this section. Their semantics belong to the vector arithmetic operation inventory and the applicable Numeric Operation Profiles.
+
+Conversion semantics MUST NOT be interpreted as arithmetic result-width semantics.
+
+No opcode assignment, instruction encoding, binary field position, or RTL implementation is defined here.
+
+### 16.12.2 Architectural Register Width
+
+The architectural vector register width is 512 bits.
+
+Each conversion instruction operates on one 512-bit architectural source register and produces at most one 512-bit architectural destination register.
+
+A conversion instruction MUST NOT produce an architectural result wider than 512 bits.
+
+Results requiring 1024 bits or more, including multi-register results and register groups, are outside the current SV-017 scope.
+
+Any future extension supporting wider architectural conversion results requires a separate architectural review and explicit approval.
+
+### 16.12.3 Supported Conversion Ratios
+
+SV-017 defines two conversion-width ratios:
+
+- 2× conversion.
+- 4× conversion.
+
+For 2× conversion, source and destination element widths differ by a factor of two.
+
+For 4× conversion, source and destination element widths differ by a factor of four.
+
+Other conversion ratios are not established by this decision.
+
+The legality of a specific source/destination format combination MUST be established by an explicitly approved Numeric Operation Profile.
+
+### 16.12.4 Conversion Capacity
+
+The maximum number of logical conversion elements is determined by the wider element width.
+
+The conversion capacity is:
+
+`Cconv = 512 / max(SourceElementWidth, DestinationElementWidth)`
+
+Where:
+
+- `SourceElementWidth` is the source element width in bits.
+- `DestinationElementWidth` is the destination element width in bits.
+- `Cconv` is the maximum number of logical conversion elements.
+
+The instruction MUST NOT evaluate more than `Cconv` logical elements.
+
+The architectural VLEN MUST satisfy:
+
+`0 <= VLEN <= Cconv`
+
+If VLEN exceeds Cconv, the instruction MUST generate a Vector Configuration Exception according to SV-012.
+
+The exception MUST occur before architectural destination modification or memory side effects.
+
+### 16.12.5 Explicit Segment Selection
+
+Conversion segment selection MUST be explicit.
+
+No implicit segment selection is permitted.
+
+For widening conversions:
+
+**2× widening**
+
+- The 512-bit source register is divided into two 256-bit segments.
+- The segment selector range is 0–1.
+- The selected 256-bit source segment is converted.
+- The resulting elements are written into the destination register starting at logical lane zero.
+- The unselected source segment is not evaluated.
+
+**4× widening**
+
+- The 512-bit source register is divided into four 128-bit segments.
+- The segment selector range is 0–3.
+- The selected 128-bit source segment is converted.
+- The resulting elements are written into the destination register starting at logical lane zero.
+- The unselected source segments are not evaluated.
+
+For narrowing conversions:
+
+**2× narrowing**
+
+- The complete 512-bit source register is the conversion source.
+- The conversion result is written into one explicitly selected 256-bit destination segment.
+- The destination segment selector range is 0–1.
+- The unselected destination segment remains unchanged.
+
+**4× narrowing**
+
+- The complete 512-bit source register is the conversion source.
+- The conversion result is written into one explicitly selected 128-bit destination segment.
+- The destination segment selector range is 0–3.
+- The unselected destination segments remain unchanged.
+
+No implicit segment selection, destination compaction, or modification of unselected segments is permitted.
+
+### 16.12.6 Logical and Physical Lane Mapping
+
+Mask and VLEN indexing MUST use logical conversion lane indices.
+
+The mask bit corresponding to logical conversion lane `i` is mask bit `i`.
+
+Mask indexing MUST NOT depend on the physical offset of the selected register segment.
+
+For widening conversions:
+
+`SourcePhysicalLane(i) = SegmentIndex * Cconv + i`
+
+`DestinationPhysicalLane(i) = i`
+
+For narrowing conversions:
+
+`SourcePhysicalLane(i) = i`
+
+`DestinationPhysicalLane(i) = SegmentIndex * Cconv + i`
+
+These mappings define the architectural relationship between logical conversion lanes and physical vector-register lanes.
+
+Implementations MUST preserve these mappings regardless of internal datapath organization.
+
+### 16.12.7 Integer Widening Semantics
+
+Integer widening MUST use an explicitly defined source signedness.
+
+For signed integer sources:
+
+- Widening MUST use sign extension.
+- The source sign bit MUST be replicated into the additional destination bits.
+
+For unsigned integer sources:
+
+- Widening MUST use zero extension.
+- Additional destination bits MUST be zero.
+
+Source signedness MUST NOT be inferred from the destination format.
+
+Destination signedness and numeric interpretation MUST be explicitly defined.
+
+When source and destination numeric interpretations differ, the applicable Numeric Operation Profile MUST define the conversion behavior.
+
+When the source value is representable in the destination format under the approved conversion profile, widening MUST preserve its numeric value exactly.
+
+No undocumented intermediate conversion or precision stage is permitted.
+
+The source register MUST remain unchanged.
+
+### 16.12.8 Integer Narrowing Modes
+
+Integer narrowing MUST identify one of the following explicit conversion modes.
+
+#### Ordinary Narrowing
+
+Ordinary narrowing preserves the numeric value when representable in the destination format.
+
+When the source value is not representable, the behavior MUST be defined by an explicitly approved Numeric Operation Profile.
+
+The architecture MUST NOT assume implicit:
+
+- Modular wraparound.
+- Truncation.
+- Saturation.
+- Clamping.
+
+If no approved Numeric Operation Profile defines the applicable conversion, the combination is not authorized for execution.
+
+#### Saturating Narrowing
+
+Saturating narrowing clamps values outside the destination representable range.
+
+For an n-bit signed destination:
+
+`Minimum = -2^(n-1)`
+
+`Maximum = 2^(n-1) - 1`
+
+For an n-bit unsigned destination:
+
+`Minimum = 0`
+
+`Maximum = 2^n - 1`
+
+Values below the destination minimum MUST produce the minimum representable destination value.
+
+Values above the destination maximum MUST produce the maximum representable destination value.
+
+For signed-to-unsigned conversion, negative values MUST clamp to zero.
+
+Saturation MUST be explicitly selected.
+
+No conversion may silently apply saturation.
+
+#### Exception Narrowing
+
+Exception narrowing generates an architectural exception when a source value is not representable in the destination format.
+
+On exception:
+
+- The destination MUST remain unchanged.
+- No partial destination write is permitted.
+- Source registers MUST remain unchanged.
+- Mask registers MUST remain unchanged.
+- VLEN MUST remain unchanged.
+- Exception reporting MUST follow the exception architecture.
+
+### 16.12.9 Floating-Point Conversion Semantics
+
+Floating-point conversion semantics are governed exclusively by the N200 Numeric Architecture Specification and the applicable approved Numeric Operation Profile.
+
+The Numeric Architecture Specification is authoritative for:
+
+- Source and destination floating-point formats.
+- Source precision.
+- Destination precision.
+- Intermediate precision.
+- Rounding modes.
+- Rounding points.
+- Overflow.
+- Underflow.
+- NaN behavior.
+- Signaling NaN behavior.
+- Infinity handling.
+- Subnormal handling.
+- Exceptional values.
+- Floating-point exception behavior.
+
+SV-017 MUST NOT establish a universal floating-point conversion rule.
+
+Floating-point widening MUST NOT be assumed to preserve the value exactly in every format combination.
+
+Floating-point narrowing MUST NOT introduce undocumented precision or rounding stages.
+
+Implicit floating-point saturation is prohibited unless an explicitly approved Numeric Operation Profile permits it.
+
+Integer-to-floating-point and floating-point-to-integer conversions MUST use explicitly approved Numeric Operation Profiles.
+
+### 16.12.10 Masked Conversion Execution
+
+Conversion instructions supporting predication MUST identify the mask register explicitly according to SV-010.
+
+The selected mask is interpreted using logical conversion lane indices.
+
+For each logical conversion lane:
+
+- Mask bit `1` enables conversion.
+- Mask bit `0` disables conversion.
+
+A masked-off lane MUST preserve its previous destination value.
+
+A masked-off lane MUST NOT generate conversion side effects or conversion exceptions.
+
+Masked-off source elements MUST NOT be evaluated for conversion purposes.
+
+Mask registers MUST remain unchanged unless an explicitly defined instruction independently specifies a mask-result operation.
+
+SV-017 conversion instructions do not modify mask registers.
+
+### 16.12.11 VLEN and Tail Semantics
+
+Conversion instructions MUST obey the architectural VLEN rules defined by SV-011, SV-012, and SV-013.
+
+Only logical conversion lanes in the range:
+
+`0 <= i < VLEN`
+
+may participate in conversion.
+
+Lanes outside VLEN MUST remain undisturbed.
+
+For widening:
+
+- Only the selected source segment and active logical lanes may be evaluated.
+- Destination lanes outside the active conversion range MUST remain unchanged.
+
+For narrowing:
+
+- Only active logical source lanes may be evaluated.
+- Destination lanes outside the selected segment's active conversion range MUST remain unchanged.
+- Unselected destination segments MUST remain unchanged.
+
+Tail handling MUST NOT be interpreted as implicit zeroing, compaction, or destination initialization.
+
+### 16.12.12 Source and Destination Aliasing
+
+Source and destination vector registers MAY identify the same architectural register.
+
+When aliasing occurs:
+
+- All source operands MUST be read from their pre-instruction architectural values.
+- Source values MUST be captured before any architectural destination update.
+- Destination modifications MUST be committed atomically.
+- Unselected destination segments MUST preserve their previous values.
+
+An implementation MUST NOT allow an early destination write to alter source values required by the same instruction.
+
+### 16.12.13 Atomicity and Destination Commit
+
+A conversion instruction MUST provide an architecturally atomic destination update.
+
+The destination MUST be updated only after all participating conversion lanes have completed successfully.
+
+If an architectural exception occurs in any participating lane:
+
+- No partial conversion result may be committed.
+- The destination register MUST retain its pre-instruction architectural value.
+- Source registers MUST remain unchanged.
+- Mask registers MUST remain unchanged.
+- VLEN MUST remain unchanged.
+
+The implementation MAY use internal parallel or staged execution, provided the architectural result satisfies these atomicity requirements.
+
+### 16.12.14 Precise Conversion Exceptions
+
+Conversion exceptions MUST be precise.
+
+A conversion instruction MUST NOT expose partially completed architectural results.
+
+The following rules apply:
+
+1. Invalid VLEN MUST generate the Vector Configuration Exception defined by SV-012.
+2. Integer exception narrowing MUST preserve the destination when a participating value is not representable.
+3. Floating-point exceptions MUST follow the applicable approved Numeric Operation Profile.
+4. Masked-off lanes MUST NOT generate conversion exceptions.
+5. Lanes outside VLEN MUST NOT be evaluated.
+6. An exception MUST prevent destination commit.
+7. Source registers, mask registers, and VLEN MUST remain unchanged.
+
+Exception identifiers, priorities, reporting state, and architectural delivery mechanisms are defined by the N200 Exception and Interrupt Architecture.
+
+SV-017 does not independently assign exception codes or priorities.
+
+### 16.12.15 Conversion Legality
+
+A conversion operation is architecturally legal only when all applicable requirements are satisfied:
+
+- The conversion ratio is supported by SV-017.
+- Source and destination formats are explicitly identified.
+- Source and destination element widths are compatible with the selected ratio.
+- Segment selection is explicit and within range.
+- VLEN does not exceed the conversion capacity.
+- The operation is compatible with the selected mask behavior.
+- Numeric semantics are defined by an explicitly approved Numeric Operation Profile.
+- Required exception behavior is defined by the exception architecture.
+
+A format combination MUST NOT become legal merely because its source and destination widths are physically compatible.
+
+If the required Numeric Operation Profile does not exist or has not been approved, the conversion combination remains unsupported.
+
+SV-017 approval does not constitute approval of every possible format combination.
+
+### 16.12.16 Separation from Widening Arithmetic
+
+SV-017 defines widening and narrowing conversions.
+
+It does not define widening arithmetic operations.
+
+The following operations are outside this section:
 
 - Widening addition.
+- Widening subtraction.
 - Widening multiplication.
-- Narrowing conversion.
-- Saturating narrowing.
-- Sign extension.
-- Zero extension.
-- Floating-point conversion.
-- Integer-to-floating-point conversion.
-- Floating-point-to-integer conversion.
+- Widening multiply-accumulate.
+- Arithmetic operations producing extended-width results.
+- Arithmetic operations requiring multiple destination registers.
 
-Conversion semantics must be defined by the numeric architecture specification.
+Their semantics MUST be defined through the vector arithmetic operation inventory and applicable Numeric Operation Profiles.
 
-The ISA must identify the source and destination formats explicitly or through an unambiguous instruction type.
+Conversion width and arithmetic result width MUST remain separate architectural concepts.
+
+No widening arithmetic operation may inherit SV-017 conversion semantics without an explicit architectural decision.
+
+### 16.12.17 Architectural Decision Record
+
+SV-017 — Vector Widening and Narrowing Conversion Semantics
+
+Status: APPROVED
+
+The approved architectural decisions establish:
+
+1. Support for 2× and 4× conversion ratios.
+2. Explicit source and destination segment selection.
+3. A maximum architectural conversion result width of 512 bits per instruction.
+4. Integer widening using explicit sign or zero extension.
+5. Three explicit integer narrowing modes:
+   - Ordinary narrowing.
+   - Saturating narrowing.
+   - Exception narrowing.
+6. Floating-point conversion governed exclusively by approved Numeric Operation Profiles.
+7. Explicit logical-to-physical lane mapping.
+8. Masked conversion behavior.
+9. VLEN and tail-undisturbed behavior.
+10. Source/destination aliasing support.
+11. Atomic destination commit.
+12. Precise exception behavior.
+13. Separation of conversion semantics from widening arithmetic.
+
+SV-017 approval does not authorize:
+
+- New opcode assignments.
+- Binary encoding assignments.
+- RTL implementation approval.
+- Verification completion.
+- Performance qualification.
+- Synthesis execution.
+- Physical-design qualification.
+- Claims of achieved 300 MHz operation.
+
+These activities remain subject to their respective architectural governance and authorization requirements.
 
 ## 16.13 Vector Memory Interaction
 
