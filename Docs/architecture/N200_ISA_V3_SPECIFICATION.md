@@ -5099,7 +5099,7 @@ The proposed document establishes:
 - Version and change control.
 - Implementation qualification requirements.
 
-## 43.2 Decisions Still Pending
+## 43.2 Pending Decisions and Explicitly Approved Decisions
 
 The document does not claim that all architectural decisions are closed.
 
