@@ -447,11 +447,56 @@ A value greater than the permitted capacity for the selected format shall not si
 
 The precise exception and state-preservation behavior shall be defined in the corresponding instruction semantics.
 
+
 ### 5.4 VLEN Modification
 
-The current design baseline specifies that VLEN is modified through scalar architectural control.
+VLEN is modified through an explicit scalar control instruction.
 
-The exact instruction mechanism, encoding and exception behavior remain to be defined in the instruction encoding and control sections.
+The proposed architectural mnemonic is:
+
+`VSETVL`
+
+The VSETVL instruction shall:
+
+- Read its requested VLEN value from a scalar architectural register.
+- Update the single shared architectural VLEN state.
+- Accept architectural values in the range `0–64`.
+- Operate independently of vector arithmetic execution.
+- Preserve all vector registers V0–V31.
+- Preserve all mask registers M0–M7.
+- Preserve memory and unrelated architectural state.
+
+The VSETVL instruction does not implicitly modify vector register
+contents, mask contents, numeric state or memory.
+
+The exact instruction encoding, opcode assignment and binary format
+remain subject to ISA encoding closure.
+
+#### 5.4.1 VLEN Update Ordering
+
+Within an architecturally ordered instruction stream, a subsequent
+vector instruction must observe the VLEN value established by the
+preceding completed VSETVL instruction.
+
+An implementation must not silently execute a subsequent vector
+instruction using an obsolete VLEN value.
+
+The precise coordination requirements for multiple execution
+contexts accessing the shared VLEN state shall be defined by the
+Parallel and Concurrent Execution Architecture Specification.
+
+This shared architectural state does not imply independent
+per-context VLEN registers.
+
+#### 5.4.2 Invalid VLEN Values
+
+The behavior of VSETVL when the source register contains a value
+outside the architectural range `0–64` remains subject to SV-012.
+
+This section does not define invalid-value exception generation,
+instruction suppression or architectural state preservation.
+
+Those behaviors must not be inferred from the VSETVL definition.
 
 ### 5.5 Reset Behavior
 
@@ -2057,7 +2102,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-008 | Supported numeric formats per vector operation | PENDING |
 | SV-009 | Vector floating-point operation profiles | PENDING |
 | SV-010 | Vector mask selection semantics | PENDING |
-| SV-011 | VLEN modification mechanism | PENDING |
+| SV-011 | VLEN modification mechanism | APPROVED |
 | SV-012 | VLEN overflow/capacity exception behavior | PENDING |
 | SV-013 | Vector tail handling | APPROVED |
 | SV-014 | Vector comparison and mask-result semantics | PENDING |
