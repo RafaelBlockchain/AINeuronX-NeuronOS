@@ -1603,10 +1603,28 @@ For vector instructions that support mask-based predication:
 
 - A mask bit equal to 1 enables the corresponding lane.
 - A mask bit equal to 0 disables the corresponding lane.
+- The instruction semantics must explicitly identify the selected mask register (M0–M7).
+- No implicit global mask register or default mask register exists.
+- Mask selection is an explicit per-instruction architectural property.
 
-The instruction specification must identify the selected mask register and whether predication is optional or mandatory.
+Each vector instruction must declare whether mask-based predication is:
 
-The exact mask operand selection mechanism remains subject to instruction-level semantic closure.
+- NOT SUPPORTED: the instruction executes according to its unpredicated semantics and does not consume a mask operand.
+- OPTIONAL: the instruction may execute unpredicated across all active lanes or predicated using its explicitly selected mask register.
+- REQUIRED: the instruction must use its explicitly selected mask register for lane execution.
+
+When predication is OPTIONAL and the instruction executes unpredicated, all active lanes within the valid VLEN range are enabled.
+
+When predication is used:
+
+- A selected mask bit equal to 1 enables execution of its corresponding active lane.
+- A selected mask bit equal to 0 disables execution of its corresponding active lane.
+- Disabled active lanes preserve their corresponding destination elements as defined in Section 16.4.2.
+- Tail lanes remain subject to the approved TAIL UNDISTURBED policy in Sections 16.4.4 and 16.4.5.
+
+The selected mask register is read as an instruction operand. Selecting or consuming a mask register does not modify its contents.
+
+The exact binary encoding, operand field position, and encoding representation of mask selection remain subject to ISA encoding closure. This does not defer or weaken the architectural requirement for explicit per-instruction mask selection.
 
 ### 16.4.2 Masked-Off Element Behavior
 
@@ -2175,7 +2193,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-007 | Final vector arithmetic operation inventory | PENDING |
 | SV-008 | Supported numeric formats per vector operation | PENDING |
 | SV-009 | Vector floating-point operation profiles | PENDING |
-| SV-010 | Vector mask selection semantics | PENDING |
+| SV-010 | Vector mask selection semantics | APPROVED |
 | SV-011 | VLEN modification mechanism | APPROVED |
 | SV-012 | VLEN overflow/capacity exception behavior | APPROVED |
 | SV-013 | Vector tail handling | APPROVED |
@@ -4556,7 +4574,6 @@ The following remain subject to review and approval:
 - DMA register and descriptor semantics.
 - Memory transaction model.
 - Memory ordering.
-- Vector mask selection semantics (SV-010).
 - Vector comparison and mask-result semantics (SV-014).
 - Concurrency limits and operation identifiers.
 - Exception and interrupt details.
