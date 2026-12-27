@@ -3154,7 +3154,6 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-016 | Vector reduction ordering and precision | APPROVED |
 | SV-017 | Vector widening and narrowing conversion semantics | APPROVED |
 | SV-018 | Vector memory operation semantics | PENDING |
-| SV-018-A | Contiguous vector addressing | APPROVED |
 | SV-019 | Vector exception and partial completion semantics | PENDING |
 | SV-020 | Scalar/vector dependency and ordering closure | PENDING |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
