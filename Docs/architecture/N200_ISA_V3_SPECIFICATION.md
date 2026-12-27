@@ -1519,6 +1519,21 @@ The exact relationship between masking and exception generation remains subject 
 
 N200 adopts the TAIL UNDISTURBED policy as its approved architectural baseline.
 
+This policy applies when VLEN is valid for the element capacity C
+of the selected numeric format.
+
+For this section, a valid VLEN satisfies:
+
+`0 <= VLEN <= C`
+
+If VLEN exceeds the capacity C, the instruction must not rely on
+the tail semantics defined in this section to determine its behavior.
+
+Invalid VLEN handling, exception generation, execution suppression
+and architectural state preservation remain subject to SV-012.
+
+This section does not authorize execution with an invalid VLEN value.
+
 For a vector instruction with active vector length VLEN and element capacity C:
 
 - Active vector elements occupy lane positions `0` through `VLEN - 1`.
@@ -1556,7 +1571,11 @@ This policy does not independently define comparison-generated mask results, vec
 
 ## 16.4.5 Mask and Tail Interaction
 
+For a valid VLEN value not exceeding the selected element capacity C,
 VLEN establishes the active vector element range.
+
+If VLEN exceeds C, the behavior is governed by SV-012 and shall not
+be inferred from the mask and tail interaction rules in this section.
 
 Mask predication operates only within the active vector element range of the instruction.
 
