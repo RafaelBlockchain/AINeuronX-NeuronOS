@@ -4581,6 +4581,7 @@ The following remain subject to review and approval:
 
 The following vector decisions have received explicit approval:
 
+- SV-010: Explicit per-instruction mask selection.
 - SV-011: VLEN modification mechanism.
 - SV-012: VLEN overflow and capacity exception behavior.
 - SV-013: Vector tail handling.
