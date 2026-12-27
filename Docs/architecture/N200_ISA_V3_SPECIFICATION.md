@@ -1567,10 +1567,16 @@ Vector Configuration Exception according to Section 5.3.
 The instruction must be rejected before producing architectural
 execution side effects.
 
-The following details remain pending semantic closure:
+The following detail remains pending semantic closure:
 
-- VLEN interaction with masked operations.
 - VLEN behavior for operations with multiple element formats.
+
+VLEN interaction with masked operations is defined by
+Sections 16.4.1 through 16.4.5.
+
+The approved mask and tail interaction rules shall be applied
+only when VLEN is valid for the selected element capacity.
+Invalid VLEN behavior remains governed by SV-012.
 
 ## 16.4 Vector Mask Architecture
 
@@ -4550,11 +4556,19 @@ The following remain subject to review and approval:
 - DMA register and descriptor semantics.
 - Memory transaction model.
 - Memory ordering.
-- Vector mask and tail behavior.
-- VLEN modification and exception behavior.
+- Vector mask selection semantics (SV-010).
+- Vector comparison and mask-result semantics (SV-014).
 - Concurrency limits and operation identifiers.
 - Exception and interrupt details.
 - Privilege and execution-context architecture.
+
+The following vector decisions have received explicit approval:
+
+- SV-011: VLEN modification mechanism.
+- SV-012: VLEN overflow and capacity exception behavior.
+- SV-013: Vector tail handling.
+
+Their approval does not imply implementation or verification.
 
 ## 43.3 Implementation Status
 
