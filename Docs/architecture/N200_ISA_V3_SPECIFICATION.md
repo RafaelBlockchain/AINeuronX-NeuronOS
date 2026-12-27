@@ -1462,26 +1462,125 @@ The following details remain pending semantic closure:
 
 ## 16.4 Vector Mask Architecture
 
-The vector architecture provides eight architectural mask registers:
+The N200 vector architecture provides eight architectural mask registers:
 
 `M0–M7`
 
 Each mask register contains 64 bits.
 
-The mask architecture must support element-level predication.
+The mask architecture supports element-level predication.
 
-For each vector instruction, the final specification must define:
+### 16.4.1 Mask Bit-to-Lane Mapping
 
-- Whether masking is optional or mandatory.
-- How mask bits map to vector elements.
-- Whether mask selection is explicit or implicit.
-- How inactive elements are handled.
-- Whether tail elements are included in masking.
-- Whether mask registers can be used as ordinary data.
+Mask bit positions correspond directly to architectural vector lane positions.
 
-The established baseline is that masked-off destination elements are preserved.
+The mapping is:
 
-The exact relationship between masking and exception generation remains pending.
+- Mx[0] corresponds to vector lane 0.
+- Mx[1] corresponds to vector lane 1.
+- Mx[i] corresponds to vector lane i.
+- Mx[63] corresponds to vector lane 63.
+
+For vector instructions that support mask-based predication:
+
+- A mask bit equal to 1 enables the corresponding lane.
+- A mask bit equal to 0 disables the corresponding lane.
+
+The instruction specification must identify the selected mask register and whether predication is optional or mandatory.
+
+The exact mask operand selection mechanism remains subject to instruction-level semantic closure.
+
+### 16.4.2 Masked-Off Element Behavior
+
+A disabled lane must not modify its corresponding destination element.
+
+The previous destination value must be preserved.
+
+For masked vector memory operations:
+
+- A disabled load lane must not modify its destination element.
+- A disabled store lane must not generate a memory write.
+- Disabled lanes must not cause unintended memory side effects.
+
+Masking must not be interpreted as permission to access inactive lanes.
+
+### 16.4.3 Mask Register Integrity
+
+Mask registers are architectural state.
+
+Vector arithmetic and vector memory instructions must not modify mask registers unless their explicit architectural definition requires a mask result.
+
+Mask manipulation instructions must operate according to their own defined semantics.
+
+The complete behavior of comparison-generated mask results remains subject to SV-014.
+
+The exact relationship between masking and exception generation remains subject to the applicable vector exception semantics.
+
+## 16.4.4 Vector Tail Semantics
+
+N200 adopts the TAIL UNDISTURBED policy as its approved architectural baseline.
+
+For a vector instruction with active vector length VLEN and element capacity C:
+
+- Active vector elements occupy lane positions `0` through `VLEN - 1`.
+- Tail elements occupy lane positions `VLEN` through `C - 1`.
+- Tail elements are outside the active vector length.
+- Tail elements must preserve their previous architectural values.
+
+The default tail policy is TAIL UNDISTURBED.
+
+For instructions that write vector registers:
+
+- Active and enabled lanes may update their destination elements according to the instruction semantics.
+- Masked-off active lanes must preserve their previous destination elements.
+- Tail lanes must preserve their previous destination elements.
+
+For vector load instructions:
+
+- Tail destination elements must remain unchanged.
+- Tail lanes must not generate memory read accesses.
+
+For vector store instructions:
+
+- Tail lanes must not generate memory write accesses.
+- No memory side effect may be generated for tail elements.
+
+The TAIL UNDISTURBED policy applies independently of physical execution segmentation, lane scheduling, pipeline organization or internal datapath width.
+
+An implementation must preserve the architectural destination state for all tail elements.
+
+An instruction may define a different tail policy only through an explicit architectural specification and approval.
+
+No implementation-defined tail behavior is permitted.
+
+This policy does not independently define comparison-generated mask results, vector exception behavior or partial-completion semantics. Those behaviors remain subject to their respective architectural decisions.
+
+## 16.4.5 Mask and Tail Interaction
+
+VLEN establishes the active vector element range.
+
+Mask predication operates only within the active vector element range of the instruction.
+
+For an instruction with active vector length VLEN and element capacity C:
+
+1. Lane positions below VLEN belong to the active vector range.
+2. Lane positions from VLEN through C - 1 belong to the tail range.
+3. Mask bits corresponding to active lanes determine whether those lanes execute when the instruction supports predication.
+4. A disabled active lane must preserve its previous destination element.
+5. Tail elements must preserve their previous destination elements independently of mask values.
+6. Tail lanes must not generate vector memory accesses.
+
+Masking and tail handling are separate architectural mechanisms.
+
+A mask-disabled active lane is not a tail element.
+
+A tail element remains outside the active vector range even when its corresponding mask bit is set.
+
+The combined behavior must preserve the TAIL UNDISTURBED policy.
+
+Instruction-specific exceptions require explicit architectural definition and approval.
+
+--- 
 
 ## 16.5 Vector Arithmetic Operations
 
