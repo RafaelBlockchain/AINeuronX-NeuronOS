@@ -439,14 +439,60 @@ The maximum number of elements depends on the active element width.
 
 An instruction shall not access lanes beyond the capacity of the selected element format.
 
+
 ### 5.3 VLEN Validation
 
-The architectural value of VLEN shall be validated against the active instruction's element width.
+VLEN shall be validated against the architectural range and the
+element capacity of each vector instruction.
 
-A value greater than the permitted capacity for the selected format shall not silently cause out-of-range execution.
+The global architectural range is:
 
-The precise exception and state-preservation behavior shall be defined in the corresponding instruction semantics.
+`0 <= VLEN <= 64`
 
+A VSETVL instruction requesting a value greater than 64 shall
+generate a Vector Configuration Exception.
+
+When such an exception occurs:
+
+- The previous VLEN value must remain unchanged.
+- No vector register may be modified.
+- No mask register may be modified.
+- No memory operation may be initiated by the rejected instruction.
+- No unrelated architectural state may be modified, except
+  for the architectural exception state required to report the fault.
+
+A vector instruction shall validate VLEN against the maximum
+element capacity C supported by its selected numeric format.
+
+The instruction is valid only when:
+
+`0 <= VLEN <= C`
+
+If VLEN exceeds C, the instruction shall generate a
+Vector Configuration Exception before producing architectural
+execution side effects.
+
+The rejected vector instruction shall not:
+
+- Write vector destination registers.
+- Modify mask registers.
+- Generate vector memory reads or writes.
+- Produce partial vector results.
+- Modify unrelated architectural state, except for the
+  architectural exception state required to report the fault.
+
+The previous architectural state must remain preserved.
+
+The Vector Configuration Exception shall be precise and attributable
+to the instruction that caused the invalid configuration.
+
+Exception encoding, exception priority and detailed exception
+reporting fields remain subject to the architectural exception
+specification.
+
+Operations involving multiple element formats must validate
+their VLEN requirements according to their explicitly defined
+instruction semantics. No implicit capacity rule is permitted.
 
 ### 5.4 VLEN Modification
 
@@ -488,15 +534,28 @@ Parallel and Concurrent Execution Architecture Specification.
 This shared architectural state does not imply independent
 per-context VLEN registers.
 
+
 #### 5.4.2 Invalid VLEN Values
 
-The behavior of VSETVL when the source register contains a value
-outside the architectural range `0–64` remains subject to SV-012.
+If the source register of VSETVL contains a value greater than 64,
+the instruction shall generate a Vector Configuration Exception.
 
-This section does not define invalid-value exception generation,
-instruction suppression or architectural state preservation.
+The previous VLEN value must remain unchanged.
 
-Those behaviors must not be inferred from the VSETVL definition.
+No vector register, mask register, memory location or unrelated
+architectural state may be modified, except for the architectural
+exception state required to report the fault.
+
+A valid VSETVL instruction shall update the shared VLEN state
+according to the requested value.
+
+The instruction shall not silently truncate, wrap or clamp an
+invalid requested value.
+
+The exception must be precise and attributable to VSETVL.
+
+The exception encoding, priority and reporting fields remain
+subject to the architectural exception specification.
 
 ### 5.5 Reset Behavior
 
@@ -1495,12 +1554,21 @@ Maximum lane capacities depend on the selected element format.
 | BF16 | 32 |
 | FP32 | 16 |
 
-The active element count must not exceed the capacity supported by the selected format.
+
+The active element count must not exceed the capacity supported
+by the selected format.
+
+A vector instruction is valid only when its current VLEN value
+does not exceed the capacity C of its selected element format.
+
+If VLEN exceeds C, the instruction shall generate a
+Vector Configuration Exception according to Section 5.3.
+
+The instruction must be rejected before producing architectural
+execution side effects.
 
 The following details remain pending semantic closure:
 
-- VLEN greater-than-capacity exception behavior.
-- VLEN modification instructions.
 - VLEN interaction with masked operations.
 - VLEN behavior for operations with multiple element formats.
 
