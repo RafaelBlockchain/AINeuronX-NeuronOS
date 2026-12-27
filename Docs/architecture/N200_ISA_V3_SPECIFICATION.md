@@ -5933,8 +5933,17 @@ The following vector decisions have received explicit approval:
 - SV-015: Vector permutation and rearrangement operation requirements.
 - SV-016: Vector reduction ordering and precision.
 - SV-017: Vector widening and narrowing conversion semantics.
-- 
-Their approval does not imply implementation or verification.
+- SV-018: Vector memory operation semantics, including unified addressing, contiguous and strided addressing, indexed and gather/scatter operations, capacity validation, complete address-range validation, alignment behavior, store collision detection, mask and tail interaction, fault priority, transaction identity, element atomicity, and load destination commit.
+
+The following decision remains pending:
+
+- SV-019: Vector exception, recovery, and partial-completion semantics.
+
+SV-018 approval does not close the global memory ordering model, global visibility and synchronization semantics, the canonical physical transaction contract, or the detailed recovery and partial-completion architecture.
+
+Their respective decision registers and subsystem specifications remain authoritative for those pending subjects.
+
+Approval of SV-010 through SV-018 does not imply implementation or verification. 
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
