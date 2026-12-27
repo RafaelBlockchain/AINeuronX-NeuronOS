@@ -5465,13 +5465,15 @@ No opcode allocation is authorized by this document.
 
 ## 38.3 Scalar and Vector Decisions
 
-The following decisions remain open.
+The following decisions remain open or have received explicit approval as recorded in Section 18.
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-020 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics and dependencies |
+| SV-001 to SV-023 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions and mask manipulation |
 
 The complete register is defined in Section 18.
+
+Decision status must be interpreted according to the individual entries in that register. The inclusion of an identifier in this range does not imply that the decision remains pending.
 
 ## 38.4 Tensor and Memory Decisions
 
@@ -5931,7 +5933,6 @@ The following vector decisions have received explicit approval:
 - SV-015: Vector permutation and rearrangement operation requirements.
 - SV-016: Vector reduction ordering and precision.
 - SV-017: Vector widening and narrowing conversion semantics.
-- SV-018:
 - 
 Their approval does not imply implementation or verification.
 
@@ -5982,4 +5983,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.1.1 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.2.0 — PROPOSED BASELINE**
