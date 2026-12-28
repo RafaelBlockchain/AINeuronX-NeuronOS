@@ -2232,9 +2232,9 @@ according to the applicable exception architecture.
 Index values belonging exclusively to masked-disabled active
 lanes or tail lanes must not be evaluated as source indices.
 
-The exact exception cause encoding, priority, and reporting
-mechanism remain subject to SV-019 and the exception
-architecture.
+The exact exception cause encoding and cross-class priority remain subject to DC-017 and the system exception architecture.
+
+Vector lane-level exception selection and recovery behavior are defined in §16.18 (SV-019).
 
 ### 16.10.10 Encoding and Implementation Restrictions
 
@@ -3190,7 +3190,7 @@ The architecture shall report the fault associated with the lowest logical lane 
 
 This priority rule is based on logical lane index and must not depend on physical execution order.
 
-The detailed recovery, restart, and partial-completion contract remains subject to SV-019.
+Vector exception, restart, and partial-completion behavior is defined in §16.18 (SV-019).
 
 ### 16.13.13 Transaction Identity, Retry, and Completion
 
@@ -3240,7 +3240,7 @@ The implementation may perform physical reads in parallel or in any internal ord
 1. Every required active lane receives its complete element value.
 2. Disabled lanes and tail lanes do not generate memory accesses.
 3. The destination is not architecturally committed as a partially completed vector result.
-4. Fault behavior follows the rules defined in this section and the eventual SV-019 contract.
+4. Fault behavior follows the rules defined in §16.18 (SV-019) and the applicable system exception architecture.
 
 The physical implementation may use temporary buffers or internal staging registers to preserve the architectural commit requirement.
 
