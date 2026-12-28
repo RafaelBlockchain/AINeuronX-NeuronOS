@@ -2,7 +2,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.3.0`
+- Document Version: `0.4.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -3863,6 +3863,370 @@ The architectural behavior of scalar and vector instructions must remain indepen
 
 An implementation may optimize execution, but it must preserve the ISA-defined results and state transitions.
 
+## 17.6 SV-020 — Scalar/Vector Dependency and Ordering Closure
+
+This section establishes the approved SV-020 architectural semantics for scalar/vector dependencies, operand preservation, ordering, and concurrent execution.
+
+The architecture shall preserve deterministic architectural behavior independently of physical execution order, pipeline organization, execution-unit count, vector segmentation, register renaming, forwarding, or internal scheduling.
+
+The architectural dependency model applies to the scalar register file (SRF), vector register file (VRF), mask register file (MRF), shared VLEN state, and explicitly defined scalar/vector interactions with memory.
+
+### 17.6.1 Architectural Ordering Model
+
+Instructions within one architecturally ordered instruction stream shall preserve the ordering requirements established by their program order and explicit architectural dependencies.
+
+The following requirements apply:
+
+1. An instruction shall observe the architecturally correct versions of all source operands.
+2. A consumer shall not use an obsolete, incomplete, invalid, or uncommitted producer result when the applicable dependency requires producer completion.
+3. Architectural destination updates shall preserve the required ordering between instructions that write the same architectural state.
+4. Instructions that are independent under the architectural dependency model may execute concurrently.
+5. Physical execution may occur out of order when all architectural dependencies and commitment requirements remain satisfied.
+6. Speculative execution is permitted internally, provided that speculative results and side effects do not become architecturally visible before their required authorization and commitment conditions are satisfied.
+7. The observable architectural behavior shall be equivalent to an execution that respects the defined dependency and commitment rules.
+
+Program order does not require all instructions to execute physically in sequential order.
+
+### 17.6.2 RAW, WAR, and WAW Dependencies
+
+The architecture recognizes three fundamental register dependency classes.
+
+**Read After Write (RAW)**
+
+A consumer reads a value produced by an earlier instruction.
+
+The consumer shall receive the value established by the architecturally preceding producer when that producer defines the consumer's source value.
+
+A consumer shall not silently use an older value.
+
+**Write After Read (WAR)**
+
+A later instruction writes architectural state that an earlier instruction must read.
+
+The later write shall not destroy or replace the earlier instruction's required source value before that source value has been correctly captured or otherwise preserved.
+
+**Write After Write (WAW)**
+
+Two instructions write the same architectural destination.
+
+Their architecturally visible writes shall preserve the required program-order relationship.
+
+A younger write shall not become the final architectural value before an older required write in a manner that violates architectural ordering.
+
+The implementation may use forwarding, bypassing, register renaming, scoreboards, queues, or other mechanisms, provided that the correct architectural values and ordering are preserved.
+
+### 17.6.3 Independent Architectural Register Namespaces
+
+SRF, VRF, and MRF are independent architectural register namespaces.
+
+The following identifiers refer to distinct architectural storage:
+
+- `R5` in SRF.
+- `V5` in VRF.
+- `M5` in MRF.
+
+Sharing a numerical index does not create a dependency.
+
+A dependency exists only when an instruction explicitly reads or writes the corresponding architectural state.
+
+An instruction that transfers, converts, reduces, or otherwise connects values between register classes shall identify its actual architectural sources and destinations in its instruction semantics.
+
+An implementation shall not infer a dependency merely because registers from different architectural classes have the same numerical index.
+
+### 17.6.4 Scalar-to-Vector and Vector-to-Scalar Dependencies
+
+Scalar-to-vector and vector-to-scalar dependencies shall preserve the correct architectural operand values.
+
+**Scalar-to-vector dependencies**
+
+A vector instruction that consumes a scalar register shall observe the correct architecturally preceding scalar value.
+
+This requirement applies when a scalar operand supplies:
+
+- Arithmetic or numeric input.
+- Address or base information.
+- Index or stride information.
+- A selector or control value.
+- An instruction-defined vector operation parameter.
+
+A vector consumer shall not use an obsolete scalar value when an earlier scalar instruction defines the required value.
+
+**Vector-to-scalar dependencies**
+
+A scalar instruction that consumes a vector-produced result shall observe that result only after the producer satisfies its applicable architectural completion and destination-commit requirements.
+
+A vector reduction that produces a scalar destination shall not expose a partial reduction result as a completed scalar value.
+
+If the producing vector instruction fails before successful completion, the scalar destination shall preserve its previous architectural value according to SV-019.
+
+**Chained dependencies**
+
+The architecture shall preserve complete dependency chains, including:
+
+- Scalar → Vector → Scalar.
+- Vector → Scalar → Vector.
+- Scalar → Vector → Vector.
+- Vector → Vector → Scalar.
+
+Intermediate physical forwarding or buffering shall not change the final architectural result.
+
+### 17.6.5 VLEN Dependencies and Ordering
+
+VLEN is shared architectural vector configuration state and shall not be treated as an ordinary vector register.
+
+Within one architecturally ordered instruction stream:
+
+1. A vector instruction shall use the VLEN value architecturally applicable to that instruction.
+2. A vector instruction following a successfully completed VSETVL shall observe the newly established VLEN value.
+3. A vector instruction preceding VSETVL shall retain the VLEN interpretation applicable to its own architectural position.
+4. A VSETVL operation shall not retroactively change the interpretation of an earlier vector instruction.
+5. An invalid VSETVL shall preserve the previous VLEN value according to SV-011 and SV-012.
+6. A vector instruction shall not observe a partially updated or transient VLEN value.
+7. VLEN dependency handling shall remain correct under physical stalls, forwarding, buffering, and out-of-order execution.
+
+This section does not establish independent per-context VLEN state.
+
+Coordination between multiple execution contexts that share the architectural VLEN state remains subject to the Parallel and Concurrent Execution Architecture Specification.
+
+### 17.6.6 Mask Register Dependencies
+
+Instructions that consume or modify M0–M7 shall observe the correct architectural mask values.
+
+The following requirements apply:
+
+1. A mask consumer shall observe the correct preceding architectural mask write.
+2. A later mask write shall not destroy a mask value still required by an earlier instruction.
+3. Multiple writes to the same mask register shall preserve their architectural ordering.
+4. Instructions that preserve masked-off destination elements shall use the correct prior destination state.
+5. The mask selection and participation state required by an executing instruction shall remain semantically stable throughout that instruction's execution.
+6. Mask-disabled lanes and tail lanes shall retain the suppression behavior established by SV-013 and the recovery behavior established by SV-019.
+
+The implementation may track mask dependencies at register, bit, or other internal granularity only if the resulting behavior preserves the complete architectural mask semantics.
+
+### 17.6.7 Vector Destination Dependencies and Partial Updates
+
+Vector and mask destination dependencies shall preserve all architectural elements required by the applicable instruction semantics.
+
+The following requirements apply:
+
+1. A partial destination update shall preserve every destination element or bit that the instruction semantics require to remain unchanged.
+2. Masked-off vector destination elements shall preserve the behavior approved by the applicable vector instruction semantics.
+3. A later write to the same architectural destination shall preserve the required WAW ordering.
+4. A later write shall not destroy destination state that an earlier instruction must preserve under its WAR or read-modify-write requirements.
+5. Instructions requiring atomic architectural destination commit shall not expose partially committed destination state.
+6. Source/destination aliasing shall preserve the instruction's required pre-instruction source values.
+
+The conservative architectural dependency granularity is the complete architectural destination register.
+
+An implementation may use finer-grained tracking by lane, element, bit, or subfield only when it demonstrates that all architectural dependency, preservation, and commitment requirements remain satisfied.
+
+Internal partial execution shall not be interpreted as authorization for partial architectural writeback.
+
+### 17.6.8 Memory-to-Vector and Vector-to-Memory Data Dependencies
+
+This subsection defines data dependencies between memory operations and vector instructions.
+
+It does not establish the global memory ordering or consistency model.
+
+**Memory-to-vector dependencies**
+
+A vector load produces a destination value for subsequent consumers.
+
+A consumer shall receive the correct loaded value only after the load satisfies its applicable completion and destination-commit requirements.
+
+A vector consumer shall not use incomplete load data as an architecturally valid result.
+
+Vector load destination commitment shall preserve SV-018 and SV-019.
+
+**Vector-to-memory dependencies**
+
+A vector store shall use the correct source data and address operands associated with its architectural position.
+
+A later instruction shall not overwrite a source operand before the store has correctly captured or preserved the value required by the store operation.
+
+The source values required for a store shall remain stable logically even when physical memory requests are delayed, segmented, retried, or subject to backpressure.
+
+Partial store completion and recovery shall preserve the requirements of SV-018 and SV-019.
+
+Global memory ordering, inter-agent visibility, coherence, fences, barriers, and synchronization remain outside the scope of SV-020.
+
+### 17.6.9 Dependencies Between Vector Instructions
+
+Vector instructions may execute concurrently when their architectural sources, destinations, and configuration state do not create a dependency that changes the required architectural result.
+
+The following requirements apply:
+
+1. RAW dependencies shall deliver the correct producer value to the consumer.
+2. WAR dependencies shall preserve source values required by earlier instructions.
+3. WAW dependencies shall preserve architectural destination write ordering.
+4. Instructions sharing VLEN shall observe the correct configuration ordering.
+5. Instructions sharing MRF shall preserve mask dependency ordering.
+6. Instructions sharing VRF destinations shall preserve destination and source dependencies.
+7. A vector instruction shall not observe an architecturally inconsistent combination of source, destination, mask, or VLEN state.
+8. Physical lane scheduling and vector segmentation shall not change the architectural dependency result.
+
+Independent vector instructions may execute in parallel, including through separate execution units or independently scheduled physical segments.
+
+### 17.6.10 Architectural Commitment and Exceptions
+
+Architectural commitment shall preserve the dependency and ordering requirements established by this section.
+
+The following requirements apply:
+
+1. Destination commitment shall not violate the required architectural ordering between dependent instructions.
+2. Younger instructions shall not commit architectural state in a manner that violates the precise exception boundary.
+3. A faulting instruction shall follow the applicable precise exception and destination preservation requirements.
+4. Scalar and vector destinations shall preserve the applicable atomic commitment rules established by their instruction semantics and SV-019.
+5. Confirmed partial memory writes shall preserve the specific treatment established by SV-018 and SV-019.
+6. A consumer shall not use discarded, invalid, or uncommitted speculative results as architecturally valid producer values.
+7. Physical execution completion alone shall not establish architectural commitment.
+8. Exception state and recovery shall preserve the applicable instruction identity and dependency state.
+
+General exception cause encoding, cross-class priority, interrupt handling, and system exception return behavior remain subject to the corresponding system decision registers.
+
+### 17.6.11 Implementation Concurrency and Permitted Mechanisms
+
+The ISA permits implementations to use:
+
+- Out-of-order internal execution.
+- Physical register renaming.
+- Forwarding and bypass networks.
+- Scoreboards.
+- Reservation stations.
+- Instruction queues.
+- Dependency tables.
+- Independent scalar and vector execution units.
+- Segmented vector execution.
+- Concurrent lane execution.
+- Internal result buffering.
+- Backpressure and stalls.
+- Physical scheduling of independent operations.
+
+These mechanisms are implementation choices.
+
+No mechanism may change:
+
+- Architectural source values.
+- Architectural destination values.
+- Required dependency ordering.
+- Required destination preservation.
+- VLEN or mask interpretation.
+- Architectural commitment.
+- Exception behavior.
+- Externally observable effects.
+
+An implementation shall preserve the same architectural result for equivalent instruction streams and initial architectural state.
+
+### 17.6.12 Scope Boundaries and Related Decisions
+
+SV-020 establishes scalar/vector register dependency and ordering semantics.
+
+It does not independently close the following decisions:
+
+- TM-013: vector memory fault and partial completion semantics.
+- TM-014: canonical memory transaction contract.
+- TM-015: architectural memory ordering model.
+- TM-016: fence and barrier semantics.
+- TM-017: atomic memory operation requirements.
+- TM-008: tensor operation dependency model.
+- TM-009: maximum outstanding tensor operations.
+- TM-010 and TM-020: tensor completion, visibility, and result commitment.
+- DC-009: DMA synchronization with vector and tensor operations.
+- DC-015: dependency representation and lifetime.
+- DC-017 and DC-018: exception cause, priority, and system-level precise exception semantics.
+- DC-020 and DC-021: interrupt and exception return semantics.
+- DC-022: recovery, retry, and cancellation rules.
+- Cross-context coordination of shared architectural state.
+
+This section does not establish a global memory consistency model or global visibility guarantees.
+
+No opcode, function code, instruction bit layout, or register field position is established by SV-020.
+
+Approval of SV-020 does not authorize RTL implementation, synthesis, or physical design.
+
+**Synthesis authorization:** NOT APPROVED.
+
+### 17.6.13 Verification Requirements
+
+Before implementation compliance can be claimed, verification shall demonstrate at least the following 32 cases:
+
+1. RAW dependency between two scalar instructions.
+2. WAR dependency between scalar instructions.
+3. WAW dependency between scalar instructions.
+4. RAW dependency from scalar to vector instruction.
+5. RAW dependency from vector to scalar instruction.
+6. Chained scalar-to-vector-to-scalar dependency.
+7. Chained vector-to-scalar-to-vector dependency.
+8. Source/destination aliasing within SRF.
+9. Source/destination aliasing within VRF.
+10. Equal numerical register indices across SRF, VRF, and MRF without an artificial dependency.
+11. VSETVL followed by a vector instruction.
+12. Vector instruction followed by VSETVL.
+13. Invalid VSETVL with preservation of the previous VLEN value.
+14. RAW dependency involving MRF.
+15. WAR dependency involving MRF.
+16. WAW dependency involving MRF.
+17. Partial vector destination writes to the same architectural destination.
+18. Preservation of masked-off destination lanes.
+19. Dependency between a vector load and a vector consumer.
+20. Dependency between a vector load and a scalar reduction consumer.
+21. Dependency between a vector instruction and a vector store.
+22. Preservation of vector store source operands against later writes.
+23. Concurrent execution of independent vector instructions.
+24. Dependent vector instructions under segmented execution.
+25. RAW, WAR, and WAW behavior under forwarding.
+26. Dependency correctness with physical register renaming.
+27. Dependency correctness under backpressure and variable latency.
+28. Producer exception and prevention of invalid consumer commitment.
+29. Exception in an older instruction with younger speculative instructions.
+30. Identical architectural results with different numbers of physical execution units.
+31. Identical architectural results with different physical segmentations of the 512-bit vector state.
+32. Combined verification of SRF, VRF, MRF, VLEN, and memory data dependencies.
+
+Verification shall inspect architectural source values, destination values, commitment ordering, preserved state, exception boundaries, and externally observable effects.
+
+Verification shall not rely solely on internal scoreboard states, pipeline control signals, forwarding indications, or physical completion flags.
+
+### 17.6.14 Architectural Invariants
+
+Every conforming implementation shall preserve these invariants:
+
+1. A consumer receives the correct architecturally required producer value.
+2. An earlier source value cannot be destroyed by a later write before it is correctly captured or preserved.
+3. Writes to the same architectural destination preserve the required ordering.
+4. Equal numerical indices in independent register namespaces do not create dependencies.
+5. Scalar/vector conversions and transfers preserve their explicitly defined source and destination relationships.
+6. VLEN changes affect only instructions to which the new configuration architecturally applies.
+7. Mask dependencies preserve the required participation and destination semantics.
+8. Partial destination updates preserve all architecturally protected elements and bits.
+9. Memory-to-vector and vector-to-memory data dependencies preserve the correct logical operands and results.
+10. Speculative or uncommitted values do not become architecturally valid consumer inputs prematurely.
+11. Exception handling preserves precise architectural state.
+12. Physical concurrency does not change architectural results.
+13. Physical vector segmentation does not change architectural results.
+14. Backpressure and variable latency do not change architectural dependency semantics.
+15. The complete 512-bit architectural vector state remains preserved across all dependency and ordering mechanisms.
+
+### 17.6.15 SV-020 Approval and Implementation Restrictions
+
+SV-020 is approved as an architectural semantic decision.
+
+Its approval establishes the scalar/vector dependency and ordering contract defined in this section.
+
+It does not imply:
+
+- Completion of all scalar or vector instruction decisions.
+- Closure of global memory ordering.
+- Closure of tensor or DMA dependency semantics.
+- Closure of cross-context synchronization.
+- Assignment of opcodes or binary encodings.
+- RTL implementation.
+- RTL qualification.
+- Synthesis authorization.
+- Timing, area, or power qualification.
+
+SV-020 approval establishes semantic approval only. Implementation compliance and verification remain separate qualification activities.
+
 ---
 
 # 18. Scalar and Vector Instruction Decision Register
@@ -3890,7 +4254,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-017 | Vector widening and narrowing conversion semantics | APPROVED |
 | SV-018 | Vector memory operation semantics | APPROVED |
 | SV-019 | Vector exception, recovery, and partial-completion semantics | APPROVED |
-| SV-020 | Scalar/vector dependency and ordering closure | PENDING |
+| SV-020 | Scalar/vector dependency and ordering closure | APPROVED |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
 | SV-022 | Vector activation function inventory and numerical semantics | PENDING |
 | SV-023 | Architectural mask manipulation instruction semantics | PENDING |
@@ -6279,8 +6643,9 @@ The following vector decisions have received explicit approval:
 - SV-017: Vector widening and narrowing conversion semantics.
 - SV-018: Vector memory operation semantics, including unified addressing, contiguous and strided addressing, indexed and gather/scatter operations, capacity validation, complete address-range validation, alignment behavior, store collision detection, mask and tail interaction, fault priority, transaction identity, element atomicity, and load destination commit.
 - SV-019: Vector exception, precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
+- SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
 
-Approval of SV-010 through SV-019 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
+Approval of SV-010 through SV-020 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
@@ -6329,4 +6694,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.3.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.4.0 — PROPOSED BASELINE**
