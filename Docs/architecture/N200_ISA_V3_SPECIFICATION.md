@@ -3445,6 +3445,350 @@ The final implementation must preserve all 64 bits of each architectural mask re
 
 No opcode or binary encoding is established by this section.
 
+## 16.18 Vector Exception, Recovery and Partial-Completion Semantics
+
+This section establishes the approved SV-019 architectural semantics for vector exceptions, recovery, restart, and partial completion.
+
+The architecture shall provide deterministic exception reporting and recoverable execution without depending on physical lane scheduling, execution-unit count, pipeline depth, or vector segmentation.
+
+The architectural behavior defined here applies to vector instructions unless an explicitly approved instruction-specific rule establishes a narrower behavior.
+
+### 16.18.1 Exception Classification
+
+Vector execution may generate the following exception classes:
+
+1. Configuration exceptions.
+2. Operand exceptions.
+3. Arithmetic exceptions.
+4. Floating-point exceptions.
+5. Memory access exceptions.
+6. Execution exceptions.
+
+Configuration exceptions include invalid vector configuration and capacity violations.
+
+Operand exceptions include invalid indices, selectors, or other instruction-defined operand conditions.
+
+Arithmetic and floating-point exceptions follow the applicable numeric operation profile and instruction semantics.
+
+Memory access exceptions include address-range violations, permission violations, and memory access failures.
+
+Execution exceptions include instruction-defined failures detected during vector execution.
+
+The exception architecture shall distinguish instruction-wide exceptions from exceptions attributable to individual logical lanes.
+
+This section does not establish exception cause encoding or the complete priority ordering between different exception classes. Those subjects remain governed by the system exception architecture and the applicable pending decision registers.
+
+### 16.18.2 Active-Lane Participation
+
+Only lanes that are architecturally active and enabled for the instruction may participate in vector execution.
+
+The following lanes shall not generate lane-level exceptions:
+
+- Lanes disabled by the instruction's applicable mask.
+- Tail lanes outside the valid VLEN range.
+- Lanes outside the selected element capacity.
+- Lanes excluded by an instruction-specific participation rule.
+
+The participation set shall be determined from the instruction's architectural operands and configuration.
+
+An implementation shall not generate an architectural lane exception from an operation that the architecture requires to be suppressed.
+
+### 16.18.3 Deterministic Lane Exception Selection
+
+When multiple active logical lanes independently produce reportable lane-level exceptions, the architecture shall select the exception associated with the lowest logical lane index.
+
+The selection rule is:
+
+`ReportedLane = min(FaultingActiveLaneIndices)`
+
+This rule applies independently of:
+
+- Physical execution order.
+- Internal lane scheduling.
+- Number of execution units.
+- Physical vector segmentation.
+- Pipeline organization.
+- Completion order of independent lanes.
+
+A physically earlier fault in a higher-index lane shall not override a reportable fault in a lower-index lane.
+
+Exception selection shall remain deterministic for identical architectural inputs and execution conditions.
+
+The priority between different exception classes remains subject to the system exception architecture.
+
+### 16.18.4 Precise Architectural Exception State
+
+A vector instruction that generates an exception shall not be reported as successfully completed.
+
+The architecture shall preserve a precise boundary between instructions that have completed and the instruction that generated the exception.
+
+The following requirements apply:
+
+1. Older instructions that have completed architecturally retain their committed state.
+2. The faulting vector instruction shall not be reported as successfully completed.
+3. Younger instructions shall not commit architectural state in a manner that violates the precise exception boundary.
+4. Exception-reporting state may be updated as required by the applicable exception architecture.
+5. Architectural destination state shall follow the destination commit and partial-completion rules defined in this section.
+6. Exception reporting shall identify the faulting instruction and provide sufficient information to support the applicable recovery mechanism.
+
+Physical execution completion alone does not establish architectural completion.
+
+### 16.18.5 Atomic Architectural Destination Commit
+
+Except for explicitly permitted memory side effects defined by the vector memory architecture, vector instruction destinations shall be updated atomically at the architectural level.
+
+For a vector instruction with an architectural register destination:
+
+- All required participating lanes must complete successfully before destination commit.
+- If the instruction generates an exception before successful completion, its destination shall retain its pre-instruction architectural value.
+- No partially updated destination vector register may become architecturally visible.
+- No partially updated destination mask register may become architecturally visible.
+- A scalar destination produced by a vector reduction shall retain its pre-instruction value if the reduction does not complete successfully.
+- Source/destination aliasing shall preserve the instruction's pre-instruction source values.
+
+This rule applies independently of the number of physical execution stages or the order in which lanes produce internal results.
+
+Temporary execution results may be retained internally, but they shall not be exposed as partially committed architectural destination state.
+
+### 16.18.6 Vector Load Exception Behavior
+
+Vector load instructions shall preserve the destination commit requirements established by SV-018.
+
+A vector load shall update its architectural destination only after all required logical reads have completed successfully.
+
+If a required read generates an exception:
+
+1. The destination vector register shall retain its pre-instruction architectural value.
+2. No partially completed vector load result shall be committed.
+3. Successfully returned data may be retained in internal recovery state if required.
+4. The instruction shall not be reported as successfully completed.
+5. Recovery shall preserve the identity of outstanding logical memory requests.
+
+A delayed or duplicate memory response shall not cause duplicate architectural destination updates.
+
+### 16.18.7 Vector Store Partial Completion
+
+Vector stores have distinct partial-completion behavior because successfully confirmed memory writes cannot generally be rolled back.
+
+The following rules apply:
+
+1. A vector store may have successfully completed element writes before a later lane generates an exception.
+2. Every completed store element shall preserve the element-level atomicity established by SV-018.
+3. No store element may be exposed as a partially written or torn element.
+4. Successfully completed lanes shall be identified in the architectural recovery context.
+5. Pending lanes shall not be reported as completed.
+6. A lane with an uncertain transaction outcome shall not be marked completed.
+7. Previously confirmed element writes shall not be implicitly rolled back when an exception occurs.
+8. The instruction shall not be reported as successfully completed while required store elements remain unresolved.
+
+If SV-018 prevalidation fails before store writes begin, no store write shall have been initiated and the completed-lane bitmap shall contain no completed store lanes.
+
+If an exception occurs after writes have begun, the architecture shall preserve the confirmed completion state and provide sufficient information for safe recovery.
+
+The physical execution of independent store lanes may occur in parallel.
+
+Architectural completion tracking shall not impose a requirement for sequential physical execution.
+
+### 16.18.8 Vector Restart Context
+
+The architecture shall provide a logical Vector Restart Context sufficient to identify and recover an interrupted or faulting vector instruction.
+
+The context shall preserve or make recoverable the architectural information required to resume the original instruction without silently changing its meaning.
+
+The logical context shall include, at minimum:
+
+1. Identity of the faulting instruction.
+2. Sufficient instruction-location information for recovery.
+3. Original source operand values or an equivalent preservation guarantee.
+4. Original destination identity.
+5. Original VLEN and applicable vector configuration.
+6. Original mask selection and participation state.
+7. Original addressing, index, stride, and base operands where applicable.
+8. The logical lane associated with the reported exception, where applicable.
+9. The exception classification and reporting information.
+10. The set of participating logical lanes.
+11. The completed-lane bitmap.
+12. Sufficient transaction correlation information to preserve the identity of outstanding or uncertain memory requests.
+
+The architecture defines the logical information that must be preserved, not its physical storage representation.
+
+The exact register allocation, field layout, context storage mechanism, and exception-handler interface remain subject to the system control and exception architecture.
+
+### 16.18.9 Completed-Lane Bitmap
+
+The Vector Restart Context shall include a 64-bit completed-lane bitmap.
+
+Bit `i` corresponds to logical vector lane `i`.
+
+The bitmap shall obey the following rules:
+
+- A bit equal to 1 identifies a participating lane whose required operation has completed successfully.
+- A bit equal to 0 does not identify a completed lane.
+- Mask-disabled lanes shall not be marked as completed participating lanes.
+- Tail lanes shall not be marked as completed participating lanes.
+- Lanes outside the instruction's element capacity shall not be marked as completed participating lanes.
+- A lane with an uncertain operation outcome shall not be marked as completed.
+- A lane shall be marked completed only after its required architectural completion condition has been satisfied.
+
+The participation set shall be preserved separately or be unambiguously recoverable from the saved instruction state.
+
+The completed-lane bitmap shall not be interpreted as a substitute for the original mask, VLEN, or instruction operands.
+
+For vector memory stores, a lane may be marked completed only after its complete logical store element has reached the completion state required by the memory transaction architecture.
+
+For vector operations with register destinations, the bitmap may support internal recovery, but it shall not authorize partial architectural destination writeback.
+
+### 16.18.10 Recovery and Restart Actions
+
+The architecture shall distinguish the following recovery outcomes:
+
+**Resume**
+
+Resume continues the original instruction after the reported exception condition has been resolved.
+
+Previously completed lanes shall not be re-executed as new logical operations.
+
+The faulting lane and remaining participating lanes may be processed according to the preserved instruction state and transaction identity rules.
+
+**Retry**
+
+Retry re-attempts an operation whose completion has not been established.
+
+A retry shall preserve the logical identity of the original request whenever the request has an existing transaction identity.
+
+A retry shall not create duplicate architectural effects.
+
+**Abandon**
+
+Abandon terminates the original vector instruction without requiring completion of its remaining lanes.
+
+Previously confirmed memory side effects remain valid and are not implicitly rolled back.
+
+Uncompleted lanes shall not be represented as successfully completed.
+
+Outstanding or uncertain transactions shall be resolved, retained, or safely canceled according to the applicable memory transaction and system recovery contracts before the recovery context is released.
+
+Abandoning an instruction shall not be represented as successful completion of that instruction.
+
+### 16.18.11 Recovery Invariants
+
+Every recovery implementation shall preserve the following invariants:
+
+1. A successfully completed store element shall not be written again as a new logical operation during recovery.
+2. A previously completed lane shall not be treated as pending.
+3. An uncertain transaction shall not be treated as completed.
+4. A retry shall preserve the original logical transaction identity where applicable.
+5. Delayed responses shall remain associated with their original logical requests.
+6. Duplicate responses shall not produce duplicate architectural effects.
+7. The original instruction operands and participation state shall remain recoverable.
+8. Recovery shall not silently change the original instruction's VLEN, mask, addressing, or numerical interpretation.
+9. Architectural destination commit rules shall remain unchanged during recovery.
+10. Recovery behavior shall remain independent of physical execution order.
+
+The implementation shall not release recovery information while required transaction outcomes remain unresolved.
+
+### 16.18.12 Physical Execution Independence
+
+The architectural behavior defined in this section shall remain independent of:
+
+- Number of physical vector lanes.
+- Physical lane width.
+- Internal vector segmentation.
+- Number of execution units.
+- Pipeline depth.
+- Internal lane scheduling.
+- Out-of-order internal execution.
+- Internal result buffering.
+- Memory request scheduling.
+- Backpressure.
+- Retry implementation.
+
+Implementations may execute independent lanes concurrently.
+
+They may use internal buffering, scoreboards, queues, transaction tracking, or other structures.
+
+Such mechanisms shall preserve the architectural exception, completion, and recovery requirements.
+
+### 16.18.13 Interaction with SV-018
+
+SV-019 supplements and does not replace the approved SV-018 vector memory semantics.
+
+The following SV-018 requirements remain unchanged:
+
+- Unified vector memory addressing.
+- Complete address-range validation.
+- Mask and tail access suppression.
+- Store collision detection before store writes.
+- Lowest-logical-lane memory fault selection.
+- Stable logical transaction identity.
+- Element-level atomicity.
+- No guaranteed rollback of already confirmed writes.
+- Complete vector load destination commit.
+- No automatic global atomicity for an entire vector memory instruction.
+
+SV-019 defines the vector instruction exception and recovery behavior that operates consistently with these requirements.
+
+### 16.18.14 Scope Boundaries and Related Decisions
+
+SV-019 establishes the architectural vector exception, restart, recovery, and partial-completion semantics.
+
+It does not independently close:
+
+- TM-013: vector memory fault recovery and partial completion.
+- TM-014: canonical memory transaction contract.
+- DC-017: exception cause encoding and priority.
+- DC-018: system-level precise vector exception semantics.
+- DC-021: exception and interrupt return semantics.
+- DC-022: recovery, retry, and cancellation rules.
+- Global memory ordering and consistency.
+- Global memory visibility and synchronization.
+- Physical coherence and arbitration.
+- The physical representation of the Vector Restart Context.
+- The physical transaction protocol and identifier format.
+
+Those subjects remain subject to their respective decision registers and subsystem specifications.
+
+No opcode, function code, instruction bit layout, or register field position is established by this section.
+
+Approval of SV-019 does not authorize RTL implementation or synthesis.
+
+**Synthesis authorization:** NOT APPROVED.
+
+### 16.18.15 Verification Requirements
+
+Before implementation compliance can be claimed, verification shall demonstrate:
+
+1. Exception generation in the first active lane.
+2. Exception generation in the last active lane.
+3. Multiple simultaneous lane-level exceptions.
+4. Lowest-logical-lane exception selection.
+5. Independence from physical execution order.
+6. Suppression of exceptions in mask-disabled lanes.
+7. Suppression of exceptions in tail lanes.
+8. Precise architectural state at the exception boundary.
+9. Preservation of vector register destinations after failure.
+10. Preservation of mask register destinations after failure.
+11. Preservation of scalar reduction destinations after failure.
+12. Source/destination aliasing during exception handling.
+13. Vector load destination preservation after a read fault.
+14. Vector store completion tracking after partial writes.
+15. Element-level atomicity during partial store completion.
+16. Completed-lane bitmap correctness.
+17. Participation-set preservation.
+18. Resume without re-executing completed store lanes.
+19. Retry without duplicate logical memory effects.
+20. Stable transaction identity during recovery.
+21. Delayed response handling.
+22. Duplicate response suppression.
+23. Abandon behavior with confirmed partial writes.
+24. Safe handling of outstanding or uncertain transactions.
+25. Preservation of original operands and vector configuration.
+26. Recovery with different physical vector segmentations.
+27. Recovery under backpressure and variable transaction latency.
+28. Full 512-bit architectural vector-state preservation.
+
+Verification shall establish architectural state transitions and externally observable effects, not merely exception signals, internal completion flags, or successful request acceptance.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -3545,7 +3889,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-016 | Vector reduction ordering and precision | APPROVED |
 | SV-017 | Vector widening and narrowing conversion semantics | APPROVED |
 | SV-018 | Vector memory operation semantics | APPROVED |
-| SV-019 | Vector exception and partial completion semantics | PENDING |
+| SV-019 | Vector exception, recovery, and partial-completion semantics | APPROVED |
 | SV-020 | Scalar/vector dependency and ordering closure | PENDING |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
 | SV-022 | Vector activation function inventory and numerical semantics | PENDING |
@@ -5934,16 +6278,9 @@ The following vector decisions have received explicit approval:
 - SV-016: Vector reduction ordering and precision.
 - SV-017: Vector widening and narrowing conversion semantics.
 - SV-018: Vector memory operation semantics, including unified addressing, contiguous and strided addressing, indexed and gather/scatter operations, capacity validation, complete address-range validation, alignment behavior, store collision detection, mask and tail interaction, fault priority, transaction identity, element atomicity, and load destination commit.
+- SV-019: Vector exception, precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
 
-The following decision remains pending:
-
-- SV-019: Vector exception, recovery, and partial-completion semantics.
-
-SV-018 approval does not close the global memory ordering model, global visibility and synchronization semantics, the canonical physical transaction contract, or the detailed recovery and partial-completion architecture.
-
-Their respective decision registers and subsystem specifications remain authoritative for those pending subjects.
-
-Approval of SV-010 through SV-018 does not imply implementation or verification. 
+Approval of SV-010 through SV-019 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
