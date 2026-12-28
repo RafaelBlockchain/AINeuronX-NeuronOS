@@ -3336,35 +3336,373 @@ An instruction without a complete contract is not approved for implementation.
 
 ## 16.15 Vector Selection Operations
 
-Vector selection is a required architectural capability of the N200 vector subsystem.
+Vector selection is a required architectural capability of the
+N200 vector subsystem.
 
-The ISA shall provide a defined mechanism to select between vector source elements and write the selected values to a destination vector register.
+This section establishes the SV-021 architectural semantics
+for selecting individual elements between two vector source
+registers.
 
-The architectural selection model shall support:
+### 16.15.1 Architectural Operation
 
-1. Two vector source operands.
-2. An explicit selector source.
-3. Element-level selection.
-4. Destination vector writeback.
-5. Defined interaction with the active element format.
-6. Defined interaction with VLEN.
-7. Defined interaction with vector register aliasing.
-8. Defined exception and execution behavior.
+The architecture shall provide an explicit vector selection
+operation.
 
-A mask register is a candidate selector source.
+The operation shall:
 
-When mask-based selection is used, the specification must define which source element is selected by each mask-bit value.
+1. Read two architectural vector source registers.
+2. Read one explicitly selected architectural mask register
+   as the element selector.
+3. Select one source element for each active logical lane.
+4. Write the selected elements to one destination vector register.
+5. Preserve all destination elements outside the active
+   VLEN range.
+6. Preserve the source vector registers and selector mask register.
 
-Vector selection must be distinguished from masked execution:
+The proposed architectural mnemonic is:
 
-- Masked execution determines whether an element operation modifies its destination.
-- Vector selection determines which source value is written to the destination for each selected element.
+`VSEL`
 
-The two capabilities shall not be treated as interchangeable.
+The mnemonic identifies the proposed operation only.
+It does not establish an opcode, binary encoding, instruction
+format, or field allocation.
 
-The final instruction inventory must identify the required selection operation and its supported selector mechanisms.
+### 16.15.2 Operand Model
 
-No opcode or binary encoding is established by this section.
+The operation shall contain the following architectural operands:
+
+- Destination vector register: VD.
+- First source vector register: VA.
+- Second source vector register: VB.
+- Explicit selector mask register: MS.
+- Explicit element format.
+
+The destination and source vector registers belong to the
+architectural VRF.
+
+The selector belongs to the architectural MRF.
+
+The selector mask register must be explicitly identified
+from M0–M7.
+
+No implicit selector register is permitted.
+
+### 16.15.3 Selector Source
+
+The initial SV-021 architecture approves the architectural
+mask register file as the selector source.
+
+The operation shall use exactly one explicitly selected
+mask register.
+
+The following selector mechanisms are not part of the
+initial approved operation:
+
+- Scalar-register selectors.
+- Immediate selectors.
+- Implicit global selectors.
+- Multiple independent selector registers.
+- Implementation-defined selector sources.
+
+Future selector mechanisms require separate architectural
+approval.
+
+### 16.15.4 Selector Polarity
+
+The selector polarity is defined as follows:
+
+| Selector bit | Selected source |
+|---|---|
+| 0 | First source vector VA |
+| 1 | Second source vector VB |
+
+The selector bit associated with logical lane i determines
+the source element written to destination lane i.
+
+The selector polarity is architectural and must not vary
+between implementations.
+
+### 16.15.5 Element-Level Selection
+
+For every active logical lane i:
+
+- If MS[i] equals 0, VD[i] receives VA[i].
+- If MS[i] equals 1, VD[i] receives VB[i].
+
+Selection shall preserve the complete source element
+representation.
+
+No arithmetic operation is performed.
+
+No interpolation, blending, averaging, comparison,
+conversion, or numeric transformation is implied.
+
+The selected element must be copied without modification.
+
+### 16.15.6 Element Format and Bit Preservation
+
+The operation shall use one explicitly defined element format.
+
+VA, VB, and VD shall use the same element format for
+the operation.
+
+The selected format determines:
+
+- Element width.
+- Logical lane organization.
+- Maximum element capacity.
+- Mapping between logical lanes and the 512-bit registers.
+
+The operation shall preserve the complete bit representation
+of each selected element.
+
+This includes floating-point bit patterns, including
+NaN payloads, signed zeros, infinities, and subnormal
+representations.
+
+VSEL does not perform numeric conversion.
+
+VSEL does not require an arithmetic Numeric Operation Profile
+because it performs architectural element selection and
+bit-preserving transfer only.
+
+The operation remains subject to the approved architectural
+element-format definitions and format-capacity restrictions.
+
+### 16.15.7 VLEN Interaction
+
+The operation shall use the current architectural VLEN.
+
+Only logical lanes in the active range:
+
+`[0, VLEN - 1]`
+
+may participate.
+
+Each active lane shall use its corresponding selector bit.
+
+Selector bits outside the active VLEN range must not
+cause additional lane execution.
+
+The operation must validate VLEN against the capacity
+of the selected element format.
+
+If VLEN exceeds the selected format capacity, the operation
+shall generate the Vector Configuration Exception defined
+by SV-012.
+
+The previous architectural destination state must remain
+unchanged when this exception occurs.
+
+### 16.15.8 Tail and Out-of-Range Preservation
+
+Destination elements outside the active VLEN range
+shall preserve their previous architectural values.
+
+VSEL shall follow the approved TAIL UNDISTURBED policy.
+
+Selector bits outside VLEN shall be ignored.
+
+The operation shall not read or write architectural
+vector elements outside the valid active range.
+
+No implicit tail selection or tail extension is permitted.
+
+### 16.15.9 Predication and Selection Distinction
+
+VSEL uses its explicitly selected mask register as a
+data selector, not as an execution predicate.
+
+For VSEL:
+
+- A selector bit equal to 0 selects VA.
+- A selector bit equal to 1 selects VB.
+- Neither selector value disables the corresponding active lane.
+
+The initial VSEL operation form does not support an
+independent predication mask.
+
+Its predication classification is:
+
+`NOT SUPPORTED`
+
+This restriction prevents ambiguity between selecting
+a source value and suppressing destination modification.
+
+A future operation combining independent selection
+and predication mechanisms requires separate approval.
+
+### 16.15.10 Register Aliasing and Operand Dependencies
+
+VSEL shall follow the architectural source-before-destination
+read and writeback rules.
+
+The following aliasing cases are permitted:
+
+- VD equals VA.
+- VD equals VB.
+- VA equals VB.
+- VD equals VA and VB.
+
+All source elements required by the instruction must be
+observed from the pre-instruction architectural state.
+
+Destination writeback must not alter source values
+that remain necessary for the same instruction.
+
+The selector mask register is read as an architectural
+operand and must not be modified by VSEL.
+
+The SRF, VRF, and MRF remain independent architectural
+register namespaces.
+
+Dependency and ordering behavior shall conform to SV-020.
+
+### 16.15.11 Destination Commitment and Exceptions
+
+VSEL shall comply with the precise architectural
+destination-commit requirements established by SV-019.
+
+The destination vector register shall become architecturally
+updated only after successful completion of the operation.
+
+No partial architectural destination update is permitted.
+
+If an applicable instruction validation or configuration
+exception occurs:
+
+- The destination vector register must remain unchanged.
+- Both source vector registers must remain unchanged.
+- The selector mask register must remain unchanged.
+- VLEN must remain unchanged.
+- No memory side effect may occur.
+- Precise exception state shall be preserved according
+  to the approved exception architecture.
+
+VSEL performs no arithmetic and no memory access.
+
+It does not generate arithmetic overflow, underflow,
+division, or floating-point arithmetic exceptions.
+
+### 16.15.12 Architectural State Preservation
+
+VSEL may modify only the active destination vector elements
+as defined by this section.
+
+It must preserve:
+
+- Both source vector registers.
+- The selector mask register.
+- All unrelated vector registers.
+- All unrelated mask registers.
+- Scalar registers.
+- Shared VLEN state.
+- Architectural memory.
+- Unrelated architectural control state.
+
+Destination elements outside VLEN must remain unchanged.
+
+### 16.15.13 Concurrency and Implementation Independence
+
+VSEL may execute concurrently with independent instructions
+when architectural dependencies and resource constraints
+permit.
+
+An implementation may use:
+
+- Parallel lane selection.
+- Segmented 512-bit execution.
+- Internal multiplexers.
+- Pipelined selection units.
+- Register forwarding.
+- Physical register renaming.
+- Internal buffering and backpressure.
+
+These mechanisms must preserve the architectural
+selection result and destination-commit behavior.
+
+Physical lane scheduling and execution-unit organization
+must not change selector polarity, lane correspondence,
+source values, or destination results.
+
+### 16.15.14 Verification Requirements
+
+The following verification cases are mandatory:
+
+1. Selector bit 0 selects VA.
+2. Selector bit 1 selects VB.
+3. Alternating selector bits across active lanes.
+4. All selector bits equal to zero.
+5. All selector bits equal to one.
+6. Independent selection of every active lane.
+7. Correct logical lane-to-selector-bit mapping.
+8. Correct INT8 element selection.
+9. Correct INT16 element selection.
+10. Correct FP8 E4M3FN bit-preserving selection.
+11. Correct FP8 E5M2 bit-preserving selection.
+12. Correct FP16 bit-preserving selection.
+13. Correct BF16 bit-preserving selection.
+14. Correct FP32 bit-preserving selection.
+15. Preservation of NaN payloads.
+16. Preservation of positive and negative zero.
+17. Preservation of infinity and subnormal bit patterns.
+18. VLEN equal to zero.
+19. VLEN equal to one.
+20. Maximum valid VLEN for each supported element format.
+21. Invalid VLEN and destination preservation.
+22. Preservation of destination tail elements.
+23. Ignoring selector bits outside VLEN.
+24. VD equal to VA.
+25. VD equal to VB.
+26. VA equal to VB.
+27. VD, VA, and VB all identical.
+28. Preservation of the selector mask register.
+29. Preservation of unrelated architectural state.
+30. Correct behavior under concurrent independent execution.
+31. Correct behavior under segmented 512-bit execution.
+32. Correct behavior under variable execution latency.
+33. Correct behavior under backpressure.
+34. Correct destination commitment under precise exception handling.
+35. Identical architectural results across different physical
+    execution-unit counts.
+36. Identical architectural results across different
+    physical vector segmentations.
+37. Verification of the distinction between selector
+    semantics and execution predication.
+38. Combined verification of selector, VLEN, element format,
+    register aliasing, and destination preservation.
+
+### 16.15.15 Scope Boundaries and Approval Restrictions
+
+SV-021 establishes the initial architectural semantics
+for vector selection using one explicitly selected
+architectural mask register.
+
+It does not establish:
+
+- Scalar-register selector mechanisms.
+- Immediate selector mechanisms.
+- Multiple selector operands.
+- Independent predication combined with selection.
+- Arbitrary cross-register permutation.
+- Multi-register data-source selection.
+- Memory-based selection.
+- Tensor selection semantics.
+- Opcode allocation.
+- Binary instruction encoding.
+- RTL implementation.
+- RTL qualification.
+- Synthesis authorization.
+- Physical-design authorization.
+
+Any extension to the approved selector model requires
+a separate architectural decision.
+
+Approval of SV-021 establishes semantic approval only.
+Implementation and verification remain separate
+qualification activities.
+
+**Synthesis authorization:** NOT APPROVED.
 
 ## 16.16 Vector Activation Functions
 
@@ -4255,7 +4593,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-018 | Vector memory operation semantics | APPROVED |
 | SV-019 | Vector exception, recovery, and partial-completion semantics | APPROVED |
 | SV-020 | Scalar/vector dependency and ordering closure | APPROVED |
-| SV-021 | Vector selection instruction semantics and selector mechanisms | PENDING |
+| SV-021 | Vector selection instruction semantics and selector mechanisms | APPROVED |
 | SV-022 | Vector activation function inventory and numerical semantics | PENDING |
 | SV-023 | Architectural mask manipulation instruction semantics | PENDING |
 
@@ -6644,8 +6982,9 @@ The following vector decisions have received explicit approval:
 - SV-018: Vector memory operation semantics, including unified addressing, contiguous and strided addressing, indexed and gather/scatter operations, capacity validation, complete address-range validation, alignment behavior, store collision detection, mask and tail interaction, fault priority, transaction identity, element atomicity, and load destination commit.
 - SV-019: Vector exception, precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
+- SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
 
-Approval of SV-010 through SV-020 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
+Approval of SV-010 through SV-021 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
@@ -6694,4 +7033,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.4.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.5.0 — PROPOSED BASELINE**
