@@ -1270,6 +1270,15 @@ Historical evidence may be used to:
 
 Historical evidence must not be presented as verification of the redesigned N200 unless the specific requirement and implementation are demonstrably identical and the evidence is applicable.
 
+### 15.07. ASAP7 Research Engagement
+
+`research/asap7/ASAP7_RESEARCH_ENGAGEMENT.md`
+
+Introduces the AINeuronX N200 AI-NATIVE research program,
+explains its independent use of the ASAP7 v1.7 predictive
+PDK, documents research objectives and limitations, and
+provides references and a channel for technical exchange.
+
 ---
 
 ## 16. N200 RESEARCH MILESTONES
