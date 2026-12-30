@@ -4223,43 +4223,225 @@ No opcode or binary encoding is assigned by SV-022.
 
 ## 16.17 Vector Mask Manipulation Operations
 
-Architectural mask manipulation is a required capability of the N200 vector subsystem.
+This section establishes the approved SV-023 architectural semantics for mask manipulation instructions.
 
-The ISA shall provide explicit operations to manipulate the eight architectural mask registers M0–M7.
+Architectural mask manipulation provides explicit operations over the eight architectural mask registers M0–M7.
 
-Mask manipulation must be distinguished from vector comparison and masked execution.
+Each architectural mask register contains exactly 64 bits. Mask manipulation instructions operate on the complete 64-bit architectural representation, independently of the current vector length.
 
-The required architectural capability shall cover the following operation classes:
+### 16.17.1 Architectural Operation Inventory
 
-1. Mask logical AND.
-2. Mask logical OR.
-3. Mask logical XOR.
-4. Mask logical inversion.
-5. Mask copy or transfer.
-6. Defined mask-result writeback.
+The initial mask manipulation instruction capability consists of:
 
-These operation classes constitute the required capability inventory. Their final instruction forms and complete semantics remain subject to architectural closure.
+1. MASK AND.
+2. MASK OR.
+3. MASK XOR.
+4. MASK NOT.
+5. MASK COPY.
 
-The final specification must define:
+The operations are defined as follows:
 
-- Source mask register selection.
-- Destination mask register selection.
-- Bitwise operation semantics.
-- Mask register aliasing.
-- Mask bit ordering.
-- Interaction with the active element format.
-- Interaction with VLEN.
-- Treatment of bits outside the active vector length.
-- Preservation of unaffected architectural state.
-- Exception behavior, where applicable.
+- MASK AND: `MD = MA AND MB`
+- MASK OR: `MD = MA OR MB`
+- MASK XOR: `MD = MA XOR MB`
+- MASK NOT: `MD = NOT MA`
+- MASK COPY: `MD = MA`
 
-Mask manipulation instructions must operate on architectural mask state and must not implicitly modify vector registers.
+Where:
 
-Comparison-generated masks and masks produced by logical manipulation must use the same defined architectural mask representation.
+- `MD` is the explicit destination mask register.
+- `MA` and `MB` are explicit source mask registers.
+- All selectors identify one of the architectural mask registers M0–M7.
 
-The final implementation must preserve all 64 bits of each architectural mask register.
+Every operation produces exactly 64 result bits.
 
-No opcode or binary encoding is established by this section.
+### 16.17.2 Bit-Level Semantics
+
+Mask manipulation operates independently on each corresponding bit position.
+
+For MASK AND, MASK OR and MASK XOR, the result bit at position i is computed from the corresponding source bits at position i.
+
+For MASK NOT, every bit of the selected source mask is inverted.
+
+For MASK COPY, all 64 source bits are transferred without modification.
+
+No operation may reorder, truncate, normalize, reinterpret or otherwise modify the bit positions.
+
+The architectural bit ordering remains unchanged:
+
+- Bit 0 corresponds to logical vector lane 0.
+- Bit 1 corresponds to logical vector lane 1.
+- This correspondence continues through bit 63 and logical vector lane 63.
+
+### 16.17.3 VLEN Independence
+
+Mask manipulation instructions operate on all 64 bits independently of VLEN.
+
+The current VLEN value does not restrict the operation.
+
+Consequently:
+
+1. Bits below VLEN participate normally.
+2. Bits at or above VLEN also participate normally.
+3. Bits outside the currently active vector length are not cleared.
+4. No bit is implicitly normalized or modified because of the current VLEN.
+5. Mask manipulation may prepare mask state for subsequent vector configurations.
+
+VLEN, element capacity and predication rules continue to determine how mask bits are interpreted during vector execution.
+
+They do not modify the semantics of the mask manipulation operations themselves.
+
+### 16.17.4 Source and Destination Register Aliasing
+
+Source and destination mask register aliasing is permitted.
+
+The destination may identify the same architectural mask register as either source.
+
+All source operands shall be read from the pre-instruction architectural state.
+
+The operation shall compute its complete result from those source values before committing the destination.
+
+A destination write must not alter the source value observed by the same instruction.
+
+This rule applies to all five operation classes.
+
+### 16.17.5 Atomic Destination Writeback
+
+Every mask manipulation instruction shall commit its complete 64-bit result atomically to the selected destination mask register.
+
+The destination register is replaced by the complete operation result.
+
+Partial destination updates are not architecturally visible.
+
+The operation shall not modify any architectural state other than its explicitly selected destination mask register.
+
+In particular, it shall not implicitly modify:
+
+- Other mask registers.
+- Scalar registers.
+- Vector registers.
+- VLEN.
+- Architectural memory.
+- Other architectural execution state.
+
+If an exception prevents successful architectural commitment, the destination mask register shall retain its pre-instruction value.
+
+### 16.17.6 Predication Independence
+
+Mask manipulation instructions are not themselves predicated by M0–M7.
+
+Their execution does not depend on the contents of another mask register as an execution-enable condition.
+
+No implicit mask register is used.
+
+This restriction prevents circular mask dependencies and keeps mask-state manipulation independent of vector execution predication.
+
+Architectural dependency and ordering rules continue to apply.
+
+### 16.17.7 Exception Semantics
+
+Mask manipulation instructions shall use the existing architectural exception mechanisms.
+
+Invalid mask register selectors or invalid instruction operands shall be handled according to the applicable architectural exception rules.
+
+An exception before destination commitment shall preserve the complete pre-instruction destination value.
+
+No partial mask result may become architecturally visible.
+
+No unrelated architectural state may be modified as a consequence of the failed instruction.
+
+SV-023 does not introduce new exception classes, exception codes or exception priority rules.
+
+### 16.17.8 Dependency and Ordering Semantics
+
+Mask manipulation instructions shall integrate with the architectural dependency and ordering model established by SV-020.
+
+The implementation shall preserve:
+
+- Read-after-write (RAW) dependencies.
+- Write-after-read (WAR) dependencies.
+- Write-after-write (WAW) dependencies.
+
+Independent operations involving different mask registers may execute concurrently when their architectural dependencies permit it.
+
+Operations targeting the same destination register shall preserve the required architectural ordering.
+
+Physical execution latency, scheduling and implementation parallelism shall not change the architectural result.
+
+### 16.17.9 Determinism
+
+The architectural result of each mask manipulation operation shall be deterministic.
+
+Equivalent initial architectural states and equivalent instruction operands shall produce identical results, independently of:
+
+- Physical execution latency.
+- Pipeline depth.
+- Internal scheduling.
+- Execution-unit count.
+- Concurrent execution of independent operations.
+
+### 16.17.10 Mandatory Verification Requirements
+
+The following requirements are mandatory for future architectural conformance verification.
+
+1. Verify MASK AND using all-zero operands.
+2. Verify MASK AND using all-one operands.
+3. Verify MASK AND using complementary bit patterns.
+4. Verify MASK OR using all-zero operands.
+5. Verify MASK OR using all-one operands.
+6. Verify MASK OR using complementary bit patterns.
+7. Verify MASK XOR using identical operands.
+8. Verify MASK XOR using different operands.
+9. Verify MASK NOT applied to an all-zero mask.
+10. Verify MASK NOT applied to an all-one mask.
+11. Verify MASK NOT across mixed bit patterns.
+12. Verify MASK COPY preserves all 64 source bits.
+13. Verify MASK COPY between every valid source and destination register combination.
+14. Verify self-copy behavior.
+15. Verify source/destination aliasing for MASK AND.
+16. Verify source/destination aliasing for MASK OR.
+17. Verify source/destination aliasing for MASK XOR.
+18. Verify source/destination aliasing for MASK NOT.
+19. Verify operation results when VLEN is zero.
+20. Verify operation results when VLEN is one.
+21. Verify operation results when VLEN is 64.
+22. Verify that bits at or above VLEN are preserved and processed according to the operation.
+23. Verify that all 64 destination bits are committed atomically.
+24. Verify that source registers remain unchanged unless explicitly selected as the destination.
+25. Verify that unrelated mask registers remain unchanged.
+26. Verify that scalar registers, vector registers, VLEN and memory remain unchanged.
+27. Verify destination preservation when an exception prevents architectural commitment.
+28. Verify RAW, WAR and WAW dependency behavior.
+29. Verify permitted concurrency between independent mask operations.
+30. Verify deterministic results under different physical execution latencies.
+31. Verify complete 64-bit integrity without truncation or unintended normalization.
+32. Verify all valid architectural mask selectors M0–M7.
+33. Verify invalid selector handling through the existing exception architecture.
+34. Verify that mask manipulation is independent of execution predication.
+35. Verify that an independent reference model produces identical results for every operation.
+
+These requirements define the architectural conformance obligations. They do not establish that an RTL implementation has already passed verification.
+
+### 16.17.11 Explicit Scope Restrictions
+
+SV-023 establishes semantic requirements only.
+
+It does not authorize or establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Instruction field allocation.
+- RTL implementation.
+- RTL qualification.
+- Synthesis.
+- Physical design.
+- Changes to the number or width of architectural mask registers.
+- Additional architectural state.
+- New exception classes or codes.
+
+The eight architectural mask registers remain M0–M7, each 64 bits wide.
+
+No opcode or binary encoding is assigned by SV-023.
 
 ## 16.18 Vector Exception, Recovery and Partial-Completion Semantics
 
@@ -5073,7 +5255,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-020 | Scalar/vector dependency and ordering closure | APPROVED |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | APPROVED |
 | SV-022 | Vector activation function inventory and numerical semantics | APPROVED |
-| SV-023 | Architectural mask manipulation instruction semantics | PENDING |
+| SV-023 | Architectural mask manipulation instruction semantics | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -7462,8 +7644,9 @@ The following vector decisions have received explicit approval:
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
 - SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
 - SV-022: Vector activation function inventory and numerical semantics, including ReLU, ReLU6, Sigmoid, Tanh and GELU; element-wise execution, approved floating-point format combinations subject to Numeric Operation Profiles, VLEN and mask interaction, tail preservation, register aliasing, precise destination commitment, numerical reproducibility, independent reference-model requirements and mandatory conformance verification.
+- SV-023: Architectural mask manipulation instruction semantics, including MASK AND, MASK OR, MASK XOR, MASK NOT and MASK COPY; complete 64-bit operations independent of VLEN; source/destination aliasing; pre-instruction source snapshots; atomic destination commitment; no execution predication; exception preservation; RAW, WAR and WAW dependency ordering; deterministic execution and mandatory independent reference-model verification.
 
-Approval of SV-010 through SV-022 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
+Approval of SV-010 through SV-023 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
@@ -7512,4 +7695,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.6.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.7.0 — PROPOSED BASELINE**
