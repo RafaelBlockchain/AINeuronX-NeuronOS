@@ -5151,7 +5151,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.5.0  
+**Document version:** 0.6.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -5813,7 +5813,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.5.0  
+**Document version:** 0.6.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -6612,7 +6612,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.5.0  
+**Document version:** 0.6.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -7398,7 +7398,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.5.0  
+**Document version:** 0.6.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -7461,6 +7461,7 @@ The following vector decisions have received explicit approval:
 - SV-019: Vector exception, precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
 - SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
+- SV-022: Vector activation function inventory and numerical semantics, including ReLU, ReLU6, Sigmoid, Tanh and GELU; element-wise execution, approved floating-point format combinations subject to Numeric Operation Profiles, VLEN and mask interaction, tail preservation, register aliasing, precise destination commitment, numerical reproducibility, independent reference-model requirements and mandatory conformance verification.
 
 Approval of SV-010 through SV-022 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
