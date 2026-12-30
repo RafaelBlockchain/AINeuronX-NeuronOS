@@ -3706,42 +3706,520 @@ qualification activities.
 
 ## 16.16 Vector Activation Functions
 
-Vector activation functions are a required architectural capability of the N200 AI-NATIVE vector subsystem.
+### 16.16.1 Architectural Scope
 
-The ISA shall define an extensible operation inventory for element-wise activation functions.
+Vector activation functions are an approved architectural capability
+of the N200 AI-NATIVE vector subsystem.
 
-The following activation functions are candidates for the initial operation inventory:
+SV-022 establishes the initial architectural activation function
+inventory and its numerical semantics.
 
-- Rectified Linear Unit (ReLU).
-- Clipped ReLU and bounded activation.
+The initial approved activation function inventory consists of:
+
+1. Rectified Linear Unit (ReLU).
+2. ReLU6.
+3. Sigmoid.
+4. Hyperbolic tangent (Tanh).
+5. Gaussian Error Linear Unit (GELU).
+
+The following functions are not included in the initial approved
+inventory and remain candidates for future architectural extensions:
+
+- SiLU / Swish.
+- Mish.
+- Softplus.
+- ELU.
+- Leaky ReLU.
+
+Future activation functions require separate semantic review
+and explicit architectural approval.
+
+### 16.16.2 Common Execution Model
+
+Each activation operation is element-wise.
+
+The initial architectural execution model uses:
+
+- One 512-bit vector source register.
+- One 512-bit vector destination register.
+- The active shared architectural VLEN.
+- The applicable vector mask register selected by the instruction.
+- The same input and output element format.
+
+An activation operation shall process each architecturally active
+element independently.
+
+The operation shall not introduce implicit cross-lane dependencies.
+
+The physical implementation may execute multiple elements
+in parallel, sequentially, or through segmented execution.
+
+Physical execution organization must not alter the architectural
+result.
+
+### 16.16.3 Approved Input and Output Formats
+
+The initial activation operations may use the following
+architectural element formats, subject to an explicitly approved
+Numeric Operation Profile for each operation and format:
+
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32.
+
+Integer activation formats are not included in the initial
+SV-022 approval.
+
+The initial execution model requires the output element format
+to be identical to the input element format.
+
+Implicit widening, narrowing, or conversion is prohibited.
+
+A future operation supporting different input and output formats
+requires a separate architectural decision.
+
+No format combination shall be considered approved merely because
+the format appears in the architectural numeric format inventory.
+
+### 16.16.4 ReLU Semantics
+
+ReLU is defined by the mathematical reference function:
+
+    f(x) = max(0, x)
+
+For each active element, the operation shall produce the
+architecturally defined ReLU result under the applicable
+Numeric Operation Profile.
+
+The profile must explicitly define:
+
+- NaN behavior.
+- Positive and negative infinity behavior.
+- Positive and negative zero behavior.
+- Subnormal handling.
+- Output rounding.
+- Exceptional-value propagation.
+
+The operation shall not use an undocumented comparison,
+minimum, maximum, or floating-point implementation convention
+to determine architecturally observable results.
+
+### 16.16.5 ReLU6 Semantics
+
+ReLU6 is defined by:
+
+    f(x) = min(max(0, x), 6)
+
+The lower clipping bound is exactly zero.
+
+The upper clipping bound is exactly the mathematical value six.
+
+The implementation shall not substitute an implementation-specific
+clipping threshold.
+
+The numeric profile must define how the value six is represented
+and evaluated in each approved element format.
+
+The profile must also define:
+
+- NaN behavior.
+- Positive and negative infinity behavior.
+- Positive and negative zero behavior.
+- Subnormal handling.
+- Output rounding.
+- Exceptional-value propagation.
+
+ReLU6 is a distinct approved activation operation and shall not
+be treated as an unspecified parameterized ReLU operation.
+
+### 16.16.6 Sigmoid Semantics
+
+Sigmoid is defined by the mathematical reference function:
+
+    f(x) = 1 / (1 + exp(-x))
+
+The mathematical reference defines the intended function.
+
+An implementation may use a numerically stable approximation
+or an alternative evaluation algorithm only when that method
+conforms to the applicable approved Numeric Operation Profile.
+
+The implementation must not rely on an unstable intermediate
+calculation that introduces an architectural result outside
+the permitted error bounds.
+
+The numeric profile must define:
+
+- Internal evaluation precision.
+- Output rounding.
+- Maximum permitted approximation error.
+- NaN behavior.
+- Positive and negative infinity behavior.
+- Subnormal handling.
+- Overflow and underflow behavior.
+- Positive and negative zero behavior.
+- Reproducibility requirements.
+
+The mathematical limiting behavior for positive and negative
+infinity must be preserved according to the approved numeric
+profile.
+
+### 16.16.7 Tanh Semantics
+
+Tanh is defined by the mathematical reference function:
+
+    f(x) = (exp(x) - exp(-x)) /
+           (exp(x) + exp(-x))
+
+The mathematical reference defines the intended function.
+
+An implementation may use a numerically stable approximation
+or an alternative evaluation algorithm only when that method
+conforms to the applicable approved Numeric Operation Profile.
+
+The implementation must not rely on an unstable intermediate
+calculation that introduces an architectural result outside
+the permitted error bounds.
+
+The numeric profile must define:
+
+- Internal evaluation precision.
+- Output rounding.
+- Maximum permitted approximation error.
+- NaN behavior.
+- Positive and negative infinity behavior.
+- Subnormal handling.
+- Overflow and underflow behavior.
+- Positive and negative zero behavior.
+- Reproducibility requirements.
+
+The mathematical limiting behavior for positive and negative
+infinity must be preserved according to the approved numeric
+profile.
+
+### 16.16.8 GELU Semantics
+
+GELU is defined by the exact mathematical reference:
+
+    f(x) = x * Phi(x)
+
+Where Phi(x) is the cumulative distribution function
+of the standard normal distribution.
+
+Equivalently:
+
+    Phi(x) = 0.5 * (1 + erf(x / sqrt(2)))
+
+The exact mathematical reference defines the intended function.
+
+Implementations may use an approximation, including polynomial,
+rational, piecewise, or other numerical methods, only when
+the approximation is explicitly permitted by the applicable
+Numeric Operation Profile.
+
+An approximation must not be treated as the exact mathematical
+function.
+
+The numeric profile must define:
+
+- The approved mathematical reference.
+- The permitted approximation method or reproducible method class.
+- Internal evaluation precision.
+- Output rounding.
+- Maximum permitted approximation error.
+- NaN behavior.
+- Positive and negative infinity behavior.
+- Subnormal handling.
+- Overflow and underflow behavior.
+- Positive and negative zero behavior.
+- Reproducibility requirements.
+
+The approximation error must be measured against the exact
+mathematical reference over the explicitly specified input domain.
+
+The input domain and error metric must be defined by the
+applicable Numeric Operation Profile.
+
+### 16.16.9 Numeric Operation Profile Requirements
+
+Every approved activation operation and element format
+combination must reference an approved Numeric Operation Profile.
+
+The profile must explicitly define:
+
+1. Input format.
+2. Output format.
+3. Internal evaluation precision.
+4. Mathematical reference function.
+5. Permitted evaluation or approximation method.
+6. Approximation error metric, where applicable.
+7. Maximum permitted error.
+8. Output rounding mode.
+9. Overflow behavior.
+10. Underflow behavior.
+11. NaN handling.
+12. Positive infinity handling.
+13. Negative infinity handling.
+14. Subnormal handling.
+15. Positive zero behavior.
+16. Negative zero behavior.
+17. Exceptional-value behavior.
+18. Cross-implementation reproducibility.
+
+No universal ULP tolerance is implied across different
+activation functions or numeric formats.
+
+The permitted error must be explicitly established for
+each approved operation and format combination.
+
+An operation and format combination without an approved
+Numeric Operation Profile is not an approved executable
+architectural combination.
+
+### 16.16.10 VLEN and Element Capacity
+
+Activation operations shall use the shared architectural VLEN.
+
+The operation must validate VLEN against the element capacity
+of the selected input format before execution.
+
+The architectural capacity is determined by the 512-bit
+vector register width and the selected element width.
+
+An invalid VLEN configuration shall generate the applicable
+Vector Configuration Exception.
+
+No destination writeback or partial vector result is permitted
+when the configuration is invalid.
+
+### 16.16.11 Mask Semantics
+
+Activation operations shall respect the mask selection
+and polarity rules established by SV-010.
+
+For every active lane:
+
+- The activation function is evaluated.
+- The resulting element is eligible for destination writeback.
+
+For every masked-off lane:
+
+- The destination element must remain unchanged.
+- The activation function must not cause an architecturally
+  visible modification to that lane.
+
+Masked-off elements must not introduce architectural
+exceptions attributable to activation evaluation.
+
+Mask behavior must remain consistent across all approved
+activation functions.
+
+### 16.16.12 Tail Semantics
+
+Activation operations shall follow the vector tail semantics
+approved by SV-013.
+
+Elements outside the active VLEN range must remain undisturbed.
+
+The operation must not modify tail elements.
+
+Tail preservation applies independently of the selected
+activation function and numeric format.
+
+### 16.16.13 Register Aliasing and Source Preservation
+
+Source and destination register aliasing is permitted.
+
+When source and destination identify the same architectural
+vector register, all source elements must be read from the
+pre-instruction architectural state.
+
+The implementation must preserve the semantics of an
+independent source and destination operation.
+
+No element may observe a partially written destination
+as an input to another element of the same instruction.
+
+### 16.16.14 Exceptions and Atomic Destination Commitment
+
+Activation operations shall conform to the precise exception
+and architectural state rules established by SV-019.
+
+The implementation must validate the operation configuration
+and applicable numeric profile before committing the result.
+
+The destination vector register must be updated only after
+successful completion of the instruction.
+
+If the instruction generates an architecturally defined
+exception that prevents successful completion:
+
+- The destination register must preserve its pre-instruction
+  architectural value.
+- Unrelated architectural state must remain unchanged,
+  except for the state required to report the exception.
+- No partially committed destination result is permitted.
+
+Numeric exceptional values that are valid results under
+the approved Numeric Operation Profile must not automatically
+be treated as instruction faults.
+
+The distinction between numeric exceptional values and
+architectural execution exceptions must be preserved.
+
+### 16.16.15 Concurrency and Determinism
+
+Implementations may use:
+
+- Parallel activation execution.
+- Segmented vector execution.
+- Multiple execution units.
+- Pipelined execution.
+- Variable internal latency.
+
+These implementation choices must preserve the same
+architecturally defined result.
+
+The result must not depend on:
+
+- Physical execution-unit count.
+- Lane scheduling order.
+- Internal pipeline depth.
+- Backpressure.
+- Segmentation strategy.
+- Internal resource arbitration.
+
+For a given approved operation, numeric profile and
+architectural input state, conforming implementations
+must produce results satisfying the same defined
+numerical contract.
+
+### 16.16.16 Independent Reference Model
+
+Every approved activation operation and format combination
+must have an independent reference model.
+
+The reference model must implement the mathematical
+reference and the applicable Numeric Operation Profile.
+
+The reference model must not simply reproduce the same
+implementation algorithm being tested.
+
+Conformance testing must evaluate both ordinary inputs
+and boundary conditions.
+
+The verification environment must record:
+
+- Operation identity.
+- Element format.
+- Numeric profile revision.
+- Input values.
+- Expected results.
+- Actual results.
+- Error metric.
+- Observed error.
+- Exception status.
+- Architectural destination state.
+
+### 16.16.17 Mandatory Verification Requirements
+
+The following requirements are mandatory for future
+implementation qualification.
+
+1. Verify ReLU against its mathematical reference.
+2. Verify ReLU6 against its mathematical reference.
+3. Verify Sigmoid against its mathematical reference.
+4. Verify Tanh against its mathematical reference.
+5. Verify GELU against its exact mathematical reference.
+6. Verify every explicitly approved operation and format pair.
+7. Verify that unsupported format combinations are rejected.
+8. Verify the configured internal evaluation precision.
+9. Verify output rounding behavior.
+10. Verify maximum permitted approximation error.
+11. Verify positive and negative input values.
+12. Verify zero input.
+13. Verify positive zero and negative zero.
+14. Verify values immediately below and above zero.
+15. Verify values at and around the ReLU6 clipping boundaries.
+16. Verify large positive finite inputs.
+17. Verify large negative finite inputs.
+18. Verify positive infinity.
+19. Verify negative infinity.
+20. Verify NaN inputs.
+21. Verify subnormal inputs where supported.
+22. Verify overflow and underflow behavior.
+23. Verify mathematical limiting behavior.
+24. Verify VLEN equal to zero.
+25. Verify minimum nonzero VLEN.
+26. Verify maximum valid VLEN for each format.
+27. Verify invalid VLEN configurations.
+28. Verify mask polarity and selection behavior.
+29. Verify preservation of masked-off destination elements.
+30. Verify tail preservation.
+31. Verify source/destination register aliasing.
+32. Verify source preservation when destination is separate.
+33. Verify atomic destination commitment.
+34. Verify destination preservation on instruction exceptions.
+35. Verify absence of unrelated architectural state modifications.
+36. Verify parallel and segmented execution equivalence.
+37. Verify deterministic results under backpressure.
+38. Verify deterministic results under variable execution latency.
+39. Verify independence from physical execution-unit count.
+40. Verify the independent reference model.
+41. Verify all applicable Numeric Operation Profile requirements.
+42. Verify reproducibility across conforming implementations.
+43. Verify that undocumented approximation behavior cannot
+    alter the architectural result beyond the approved contract.
+
+Passing these verification requirements must be demonstrated
+through reproducible implementation evidence.
+
+Architectural approval alone does not establish that any
+activation operation has been implemented or verified.
+
+### 16.16.18 Explicit Exclusions
+
+SV-022 does not authorize or establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Instruction field allocation.
+- RTL implementation.
+- Synthesis.
+- Physical design.
+- Timing closure.
+- Demonstrated 300 MHz operation.
+- Approval of every possible numeric format combination.
+- Approval of activation functions outside the initial
+  approved inventory.
+
+Future extensions require explicit architectural review.
+
+### 16.16.19 Architectural Decision
+
+SV-022 — Vector activation function inventory and numerical
+semantics — is APPROVED.
+
+The initial approved activation inventory consists of:
+
+- ReLU.
+- ReLU6.
 - Sigmoid.
-- Hyperbolic tangent (Tanh).
-- Gaussian Error Linear Unit (GELU).
+- Tanh.
+- GELU.
 
-The inclusion of a candidate function does not automatically approve its implementation or establish its numerical semantics.
+The architectural semantics are governed by this section
+and the applicable approved Numeric Operation Profiles.
 
-Every approved activation operation must define:
+This approval establishes semantic approval only.
 
-1. Input element format.
-2. Output element format.
-3. Numeric operation profile.
-4. Mathematical function or explicitly defined approximation.
-5. Approximation accuracy and permitted error.
-6. Rounding behavior.
-7. Overflow and underflow behavior.
-8. NaN and infinity handling.
-9. Subnormal handling, where applicable.
-10. Mask and VLEN interaction.
-11. Exception behavior.
-12. Destination writeback semantics.
-13. Reproducibility requirements.
-14. Conformance tests against an independent reference model.
+It does not establish implementation, RTL qualification,
+verification completion, encoding closure or synthesis
+authorization.
 
-Approximation methods must be architecturally reproducible and must not depend on undocumented implementation-specific behavior.
-
-The final operation inventory may distinguish exact operations from approximation-based operations.
-
-No opcode or binary encoding is established by this section.
+No opcode or binary encoding is assigned by SV-022.
 
 ## 16.17 Vector Mask Manipulation Operations
 
@@ -4594,7 +5072,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-019 | Vector exception, recovery, and partial-completion semantics | APPROVED |
 | SV-020 | Scalar/vector dependency and ordering closure | APPROVED |
 | SV-021 | Vector selection instruction semantics and selector mechanisms | APPROVED |
-| SV-022 | Vector activation function inventory and numerical semantics | PENDING |
+| SV-022 | Vector activation function inventory and numerical semantics | APPROVED |
 | SV-023 | Architectural mask manipulation instruction semantics | PENDING |
 
 No decision in this register is silently approved by inclusion in this document.
@@ -6984,7 +7462,7 @@ The following vector decisions have received explicit approval:
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
 - SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
 
-Approval of SV-010 through SV-021 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
+Approval of SV-010 through SV-022 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
 SV-015 approval establishes the initial architectural requirements
 for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
@@ -7033,4 +7511,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.5.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.6.0 — PROPOSED BASELINE**
