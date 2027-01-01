@@ -7476,6 +7476,327 @@ Terms such as REQUIRED, REQUIRED CAPABILITY and CANDIDATE describe architectural
 
 No decision may be considered closed solely because it appears in an instruction inventory, capability list, proposed specification or implementation.
 
+## 38.9 Master ISA v3 Closure Roadmap and Dependency Register
+
+### 38.9.1 Purpose and Authority
+
+This subsection establishes the Master ISA v3 Closure Register as the central coordination mechanism for completing the N200 ISA v3.0.0 architectural specification.
+
+The Master Closure Register coordinates existing architectural decision registers and identifies cross-domain dependencies. It does not replace, duplicate, or independently approve the decisions recorded in:
+
+- Section 18 — Scalar and Vector Instruction Decision Register.
+- Section 24 — Tensor and Memory Decision Register.
+- Section 32 — DMA, Control and Synchronization Decision Register.
+- Section 38.2 — Encoding Decisions.
+
+The Master Closure Register is a governance and dependency-management instrument. Individual architectural decisions remain authoritative in their respective normative sections.
+
+No decision shall be considered APPROVED merely because its workstream or master-register entry has been completed.
+
+### 38.9.2 Closure Workstreams
+
+The completion of ISA v3 shall be organized into six coordinated workstreams.
+
+| Workstream | Name | Primary scope | Governing registers |
+|---|---|---|---|
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-025 onward and applicable existing SV entries |
+| W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
+| W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
+| W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
+| W5 | Control and System Architectural Closure | Control flow, execution contexts, synchronization, exceptions, interrupts, recovery and privilege | DC-010 to DC-024 |
+| W6 | Integrated ISA v3 Closure | Complete instruction inventory, semantics, encoding, decoding, verification and conformance | ENC-001 to ENC-014 and GCL-001 to GCL-010 |
+
+The workstreams are logically coordinated but are not required to execute as strictly isolated sequential projects. Work may proceed in parallel when its dependencies are satisfied.
+
+### 38.9.3 Workstream W1 — Vector Architectural Closure
+
+W1 shall close all remaining vector architectural questions without reopening explicitly approved decisions unless a documented contradiction or architectural defect is identified.
+
+The following rules apply:
+
+1. SV-010 through SV-024 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-025.
+3. New decisions shall not duplicate an existing approved decision.
+4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
+5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
+
+**Completion criteria:**
+
+- All mandatory vector instruction families have defined architectural semantics.
+- Operand, destination, aliasing and state-preservation rules are explicit.
+- VLEN, masks, tails and exception behavior are consistent.
+- Memory-interacting vector operations conform to the approved memory architecture.
+- Dependencies and architectural commitment are consistent with the applicable approved decisions.
+- All decisions have traceable approval and normative references.
+
+### 38.9.4 Workstream W2 — Numeric Architectural Closure
+
+W2 shall establish the authoritative numerical behavior of every mandatory instruction and supported format combination.
+
+The evaluation set shall retain the formats already identified in Section 38.7:
+
+- INT8.
+- INT16.
+- FP8 E4M3FN.
+- FP8 E5M2.
+- FP16.
+- BF16.
+- FP32.
+
+The workstream shall define or formally reference the applicable Numeric Operation Profiles, including:
+
+- Supported source and destination format combinations.
+- Accumulation precision and intermediate precision.
+- Rounding modes and conversion behavior.
+- Overflow, underflow, invalid operation and other applicable exceptions.
+- Saturation and modular arithmetic behavior where applicable.
+- Reproducibility and deterministic result requirements.
+- Compatibility requirements for vector and tensor operations.
+
+A format being evaluated or specified shall not imply that every operation using that format is approved.
+
+**Completion criteria:**
+
+- Every mandatory operation and format combination has an explicit numerical authority.
+- All applicable conversions and arithmetic operations reference an approved Numeric Operation Profile.
+- Vector and tensor numerical behavior is consistent with the numeric architecture specification.
+- Unsupported combinations are explicitly identified.
+- Independent numerical reference requirements are defined.
+
+### 38.9.5 Workstream W3 — Tensor Architectural Closure
+
+W3 shall close the tensor architectural model, including register state, operation semantics, accumulation, concurrency and result visibility.
+
+The existing TM decision register remains authoritative.
+
+Primary scope:
+
+- TM-001 to TM-011.
+- TM-019.
+- TM-020.
+
+The workstream shall establish:
+
+1. Final tensor register semantics and architectural state.
+2. Tensor descriptor representation and validation.
+3. Tensor operation identity and lifecycle.
+4. Final mandatory tensor instruction inventory.
+5. TMMA operand, output and tile semantics.
+6. Tensor accumulator architecture and numerical behavior.
+7. Numeric Operation Profile mapping.
+8. Operation dependencies and ordering.
+9. Maximum outstanding operations and resource constraints.
+10. Completion, visibility and cancellation behavior.
+11. Tensor recovery and failure handling.
+12. Correlation between tensor operations and memory transactions.
+13. Atomicity and architectural visibility of tensor results.
+
+The existing systolic-array and processing-element concepts remain implementation candidates. Their existence does not establish final tensor architectural approval or authorize RTL implementation.
+
+**Completion criteria:**
+
+- Tensor architectural registers and operation state are fully defined.
+- Mandatory tensor operations have complete operand and result semantics.
+- Numeric behavior is explicitly authorized.
+- Concurrency, dependencies, completion and cancellation are deterministic at the architectural level.
+- Memory interaction and result visibility are consistent with W4.
+- Independent tensor reference-model and conformance requirements are defined.
+
+### 38.9.6 Workstream W4 — Memory and DMA Architectural Closure
+
+W4 shall establish the unified architectural contract for memory transactions and DMA data movement.
+
+The existing registers remain authoritative:
+
+- TM-012 to TM-018.
+- DC-001 to DC-009.
+
+The workstream shall close:
+
+1. Scalar memory alignment and access requirements.
+2. Vector and tensor memory interaction.
+3. Canonical memory transaction representation.
+4. Architectural memory ordering.
+5. Fence and barrier interaction with memory transactions.
+6. Atomic memory operation requirements.
+7. Memory protection and fault reporting.
+8. DMA register and descriptor semantics.
+9. DMA transfer identity and lifecycle.
+10. Partial completion and error recovery.
+11. Maximum outstanding DMA transfers.
+12. Ordering and visibility of DMA writes.
+13. Synchronization between DMA, vector and tensor operations.
+14. Transaction correlation and duplicate or uncertain completion handling.
+
+SV-018 and SV-019 remain the approved vector semantic authorities for their respective addressing, validation, exception and recovery behavior.
+
+The global memory transaction contract shall complement those decisions. It shall not silently redefine or contradict them.
+
+The relationship between TM-013 and SV-018/SV-019 must be explicitly delimited: vector-specific fault and partial-completion semantics remain governed by the approved SV decisions, while TM-013 shall close any additional requirements belonging to the general memory architecture.
+
+**Completion criteria:**
+
+- Every memory transaction has defined identity, ordering, completion and fault behavior.
+- Memory ordering and visibility rules are explicit.
+- DMA descriptors, transfer identity and lifecycle are fully specified.
+- Partial completion and recovery cannot produce ambiguous architectural state.
+- DMA, vector and tensor interactions are consistent.
+- Memory and DMA behavior is independently verifiable.
+
+### 38.9.7 Workstream W5 — Control and System Architectural Closure
+
+W5 shall establish the architectural control and system model.
+
+The existing DC decision register remains authoritative for DC-010 to DC-024.
+
+Primary scope:
+
+- Final control instruction inventory.
+- Program counter and branch semantics.
+- Execution context architecture.
+- Synchronization and barrier semantics.
+- Dependency representation and lifetime.
+- Deadlock and resource exhaustion behavior.
+- Exception cause and priority.
+- Precise vector exception integration.
+- Asynchronous tensor and DMA failure handling.
+- Interrupt sources and priority.
+- Exception and interrupt return.
+- Recovery, retry and cancellation.
+- System privilege architecture.
+- System feature discovery.
+
+W5 shall integrate the exception and recovery behavior already approved by SV-019 without weakening its requirements.
+
+**Completion criteria:**
+
+- Control flow and execution contexts have complete architectural definitions.
+- Synchronization and dependency lifetimes are unambiguous.
+- Exception and interrupt behavior is deterministic and precise.
+- Vector, tensor, memory and DMA failures are handled consistently.
+- Recovery, retry, cancellation and return semantics are explicit.
+- Privilege and feature-discovery requirements are defined.
+
+### 38.9.8 Workstream W6 — Integrated ISA v3 Closure
+
+W6 shall consolidate all approved architectural decisions into one complete and internally consistent ISA specification.
+
+The following governance identifiers are established for cross-domain closure tracking. They do not replace ENC, SV, TM or DC identifiers.
+
+| ID | Closure requirement | Primary dependencies |
+|---|---|---|
+| GCL-001 | Definitive mandatory instruction inventory | W1, W3, W4, W5 |
+| GCL-002 | Complete normative semantics for every mandatory instruction | W1, W2, W3, W4, W5 |
+| GCL-003 | Definitive instruction width | GCL-001, GCL-002 |
+| GCL-004 | Complete binary instruction format definitions | GCL-003 |
+| GCL-005 | Definitive instruction field distribution | GCL-004 |
+| GCL-006 | Opcode allocation policy and allocation approval | GCL-001, GCL-004, GCL-005 |
+| GCL-007 | Complete decoder contract | GCL-003, GCL-004, GCL-005, GCL-006 |
+| GCL-008 | Reserved, illegal and unsupported instruction rules | GCL-001, GCL-006, GCL-007 |
+| GCL-009 | Verification architecture and independent reference model | W1, W2, W3, W4, W5, GCL-001, GCL-002, GCL-007 |
+| GCL-010 | Final traceability, conformance and closure audit | GCL-001 to GCL-009 |
+
+The existing ENC-001 to ENC-014 decisions remain authoritative for their respective encoding questions. GCL entries coordinate their completion and integration; they do not create a parallel encoding register.
+
+**Completion criteria:**
+
+- The mandatory instruction inventory is definitive.
+- Every mandatory instruction has complete approved semantics.
+- Instruction width and binary formats are explicitly approved.
+- Field positions and opcode allocation rules are approved.
+- Decoder legality and reserved-instruction behavior are complete.
+- An independent reference model and reproducible verification architecture exist.
+- Traceability links requirements, decisions, instruction definitions and verification evidence.
+- The complete specification passes an internal consistency and conformance audit.
+
+### 38.9.9 Master Closure Status Register
+
+The following table defines the initial status of each workstream.
+
+| Workstream | Initial status | Closure condition |
+|---|---|---|
+| W1 — Vector | IN PROGRESS | Remaining vector semantics approved and integrated |
+| W2 — Numeric | PENDING | Numeric Operation Profiles and compatibility closed |
+| W3 — Tensor | PENDING | Tensor architectural contract approved |
+| W4 — Memory and DMA | PENDING | Memory transaction and DMA contracts approved |
+| W5 — Control and System | PENDING | Control, exception and system architecture approved |
+| W6 — Integrated ISA v3 | PENDING | All GCL requirements approved and audited |
+
+The initial status of a workstream does not override the status of any individual decision.
+
+A workstream may be marked COMPLETE only when:
+
+1. All applicable decisions have an explicit status.
+2. All mandatory decisions have received the required architectural approval.
+3. Normative text has been integrated into the appropriate sections.
+4. Cross-references and dependencies have been checked.
+5. No unresolved contradiction remains within its scope.
+6. The resulting document revision has been retrieved and verified.
+
+### 38.9.10 Dependency and Execution Rules
+
+The following dependency rules are mandatory:
+
+1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
+2. Vector semantic closure shall preserve SV-010 through SV-024.
+3. Tensor closure shall use approved numeric and memory contracts.
+4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
+5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
+6. Final encoding approval shall depend on a sufficiently complete and approved mandatory instruction inventory and its semantics.
+7. Decoder approval shall depend on approved instruction formats, fields and opcode allocation policy.
+8. Final conformance approval shall depend on the complete specification and reproducible verification evidence.
+
+A dependency may be satisfied by an already approved decision. It shall not be reopened solely because a later workstream references it.
+
+If a genuine contradiction is discovered, the affected decision shall be identified and reviewed through its original decision register. The Master Closure Register shall record the impact without silently changing the approved decision.
+
+### 38.9.11 Approval and Implementation Separation
+
+Completion of the six workstreams establishes architectural and specification maturity only.
+
+The following milestones are independent and shall not be conflated:
+
+- Architectural decision approval.
+- Normative specification approval.
+- Encoding approval.
+- RTL implementation authorization.
+- RTL implementation.
+- RTL qualification.
+- Reproducible implementation verification.
+- Physical design authorization.
+- Synthesis authorization.
+- Frequency achievement.
+
+Completion of W1 through W6 does not automatically authorize RTL implementation, synthesis or physical design.
+
+Synthesis Authorization remains:
+
+`NOT APPROVED`
+
+The 300 MHz target remains:
+
+`NOT YET ACHIEVED`
+
+Any future RTL or synthesis activity requires the applicable qualification gates and explicit authorization from the architectural authority.
+
+### 38.9.12 Change Control and Traceability
+
+Every change to this Master Closure Register shall preserve:
+
+- Stable identifiers.
+- Existing decision history.
+- The authoritative decision register for each requirement.
+- Explicit dependencies.
+- Approval evidence.
+- Normative section references.
+- The specification revision in which the change was integrated.
+
+No approved decision shall be deleted, silently reclassified or replaced.
+
+A change affecting an approved decision requires an explicit review and documented authorization.
+
+The Master Closure Register shall be audited whenever a workstream changes status and during the final ISA v3 closure audit.
+
 ---
 
 # 39. Normative Specification Approval Process
