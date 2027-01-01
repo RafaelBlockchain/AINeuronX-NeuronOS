@@ -2969,6 +2969,572 @@ Any extension to these excluded operation classes or behaviors requires separate
 
 The approval of SV-028 establishes semantic approval only. It does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
 
+### 16.10.19 SV-029 — VGATHER Global Indexed Multi-Register Gather Semantics
+
+**Decision ID:** SV-029  
+**Decision:** VGATHER Global Indexed Multi-Register Gather Semantics  
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY  
+**Instruction:** VGATHER
+
+SV-029 establishes the architectural semantics of VGATHER as a global indexed, multi-register vector gather operation.
+
+VGATHER selects data elements from any architectural vector register V0–V31 through two independent selector vectors. The selected elements are transferred into corresponding destination lanes without arithmetic or numeric conversion.
+
+VGATHER is a register-to-register operation. It does not perform memory gathering, generate memory transactions, or implicitly access memory.
+
+SV-029 explicitly extends the initial VGATHER requirements identified by SV-015. This extension does not modify or expand the single-source architectural scope of VPERM established by SV-028.
+
+#### 16.10.19.1 Architectural Operand Model
+
+VGATHER uses the following architectural operands:
+
+| Operand | Architectural role |
+|---|---|
+| VR | Register selector vector |
+| VL | Lane selector vector |
+| VD | Destination vector |
+| M0–M7 | Optional explicit execution mask |
+
+VR and VL are independent 512-bit architectural vector registers.
+
+Each selector vector contains 64 unsigned 8-bit selector elements.
+
+For every logical destination lane `i`:
+
+- `VR[i]` identifies the architectural source vector register.
+- `VL[i]` identifies the logical source lane within that register.
+- `VD[i]` receives the selected source element.
+
+The two selector vectors use one byte per logical selector position, independently of the selected data element width.
+
+The selector byte at position `i` in VR and the selector byte at position `i` in VL jointly identify the source element for destination lane `i`.
+
+Selector positions are interpreted using the architectural little-endian vector element ordering.
+
+Selector bytes above the active VLEN range are not evaluated.
+
+The operation may obtain source elements from any architectural vector register V0–V31.
+
+The destination may also be any architectural vector register V0–V31.
+
+#### 16.10.19.2 Global Register Selection Semantics
+
+The register selector identifies one architectural vector register from the complete VRF:
+
+`0 <= register_index <= 31`
+
+The selected source register is:
+
+`SourceRegister(i) = VR[unsigned(i)]`
+
+where `i` identifies the corresponding logical selector position and `VR[i]` is interpreted as an unsigned 8-bit value.
+
+The lane selector identifies the source element within the selected register:
+
+`0 <= lane_index < VLEN`
+
+The selected source element is:
+
+`SourceElement(i) = V[SourceRegister(i)][unsigned(VL[i])]`
+
+For every participating destination lane, VGATHER transfers the selected source element into the corresponding destination lane.
+
+The source register may differ independently for every destination lane.
+
+The operation permits:
+
+- Multiple destination lanes selecting the same source register.
+- Multiple destination lanes selecting the same source lane.
+- Multiple destination lanes selecting the same register/lane combination.
+- Arbitrary ordering of selected registers.
+- Arbitrary ordering of selected lanes.
+- Omission of any source register or source lane.
+- Selection from any valid architectural vector register V0–V31.
+
+No sequential, monotonic, unique, or contiguous selection pattern is required.
+
+The operation shall not implicitly read all 32 vector registers. Only registers selected by participating destination lanes constitute data sources.
+
+#### 16.10.19.3 Selector Representation and Interpretation
+
+Both selector vectors use an independent unsigned 8-bit element organization.
+
+The register selector byte identifies a vector register in the range V0–V31.
+
+The lane selector byte identifies a logical source lane in the range `0` through `VLEN-1`.
+
+Selector interpretation shall not depend on:
+
+- The signedness of the selected data format.
+- The selected data element width.
+- The numeric interpretation of source elements.
+- The physical datapath width.
+- Internal vector segmentation.
+- The physical organization of the register file.
+
+No sign extension, modulo reduction, index wrapping, clamping, or implicit masking of selector values is permitted.
+
+Selector values are evaluated only for participating destination lanes.
+
+A selector associated with a mask-disabled lane or a tail lane shall not be evaluated.
+
+#### 16.10.19.4 Element Organization and Format Selection
+
+VGATHER shall use an explicit instruction-selected element organization or format.
+
+This selection determines:
+
+- The selected data element representation.
+- The element width.
+- The logical lane organization.
+- The maximum physical element capacity within a 512-bit vector register.
+
+The same selected element organization applies to all source data registers and the destination for a given VGATHER instruction.
+
+The architecture does not assign permanent format metadata to individual vector registers.
+
+The element organization selector is independent of the two 8-bit selector-vector organizations.
+
+VGATHER performs bit-preserving data transport only. It does not perform arithmetic, floating-point operations, numeric conversion, rounding, saturation, normalization, sign extension, or zero extension.
+
+Consequently, VGATHER does not require an arithmetic Numeric Operation Profile.
+
+The selected element organization must have an authoritative architectural representation and must be explicitly authorized for VGATHER. Inclusion in a global format evaluation set does not by itself authorize its use.
+
+An unsupported or invalid element organization shall generate the applicable precise Vector Configuration Exception before destination modification.
+
+The exact set of formats authorized for VGATHER remains subject to the authoritative numeric-format inventory and applicable architectural approval.
+
+#### 16.10.19.5 VLEN and Physical Capacity Validation
+
+VGATHER shall use the architectural VLEN value applicable to the instruction under SV-011 and SV-020.
+
+For a selected element width `W`, the physical data-element capacity is:
+
+`Capacity = 512 / W`
+
+The instruction shall satisfy:
+
+`0 <= VLEN <= Capacity`
+
+The selector vectors retain their independent 64-element byte organization. Their physical selector capacity does not increase the data-element capacity of the selected source registers.
+
+The selected element organization and VLEN shall be validated before selector evaluation or destination modification.
+
+An invalid element organization or VLEN/capacity configuration shall generate the applicable precise Vector Configuration Exception.
+
+The instruction shall not silently truncate VLEN, wrap selector values, clamp the active range, or access elements beyond the valid capacity.
+
+VLEN equal to zero is a valid no-op, subject to the global element-organization and capacity validation requirements.
+
+#### 16.10.19.6 Optional Predication and Mask Selection
+
+VGATHER supports optional explicit instruction predication.
+
+The instruction may execute:
+
+1. Without a selected mask, in which case all destination lanes within VLEN are enabled.
+2. With an explicitly selected architectural mask register M0–M7.
+
+When predication is selected, the instruction must identify the exact mask register.
+
+Mask polarity follows SV-010:
+
+- Mask bit equal to 1 enables the corresponding destination lane.
+- Mask bit equal to 0 disables the corresponding destination lane.
+
+The selected mask controls destination-lane participation only.
+
+A mask-disabled destination lane shall preserve its pre-instruction value.
+
+A selector associated with a disabled destination lane shall not be evaluated and shall not generate a selector exception.
+
+The mask does not implicitly filter or predicate the selected source register or source lane. Once a valid source element is selected for an enabled destination lane, the complete selected element is read.
+
+When predication is selected and VLEN is greater than zero, the selected mask register is an architectural read dependency, including when all active destination lanes are disabled.
+
+When VLEN is zero, no destination lane participates. No mask data read is required to determine lane participation, and no selector or data-source dependency is generated. Global element-organization and capacity validation remains mandatory.
+
+The selected mask register is never modified by VGATHER.
+
+#### 16.10.19.7 Tail and Disabled-Lane Preservation
+
+VGATHER shall preserve the TAIL UNDISTURBED behavior established by SV-013.
+
+The following destination state must remain unchanged:
+
+- Active destination lanes disabled by the selected execution mask.
+- Tail elements outside VLEN.
+- Elements outside the selected element capacity.
+
+The operation shall not extend the active destination range through selector values.
+
+A selected source lane must be within the valid active source range. Tail or inactive source elements shall not be treated as valid source elements.
+
+When VGATHER performs a partial destination update, the preserved destination elements must retain their correct pre-instruction architectural values.
+
+#### 16.10.19.8 Selector Validation and Precise Exception Semantics
+
+Only participating destination lanes shall undergo selector validation.
+
+For each participating lane `i`, the architecture shall validate:
+
+1. The register selector `VR[i]`.
+2. The lane selector `VL[i]`.
+
+A register selector outside V0–V31 is invalid.
+
+A lane selector outside `0 <= lane_index < VLEN` is invalid.
+
+Invalid selectors shall generate the applicable precise operand/index exception under the existing vector and system exception architecture.
+
+No new exception class or exception cause encoding is established by SV-029.
+
+The operation shall use the following deterministic validation priority:
+
+1. Validate the selected element organization.
+2. Validate VLEN and physical element capacity.
+3. Traverse participating destination lanes in ascending logical lane order.
+4. For each participating lane, validate its register selector first.
+5. If the register selector is valid, validate its lane selector.
+6. Report the first exception encountered under this ordering.
+
+This lane-major priority is instruction-specific and does not redefine the global priority between exception classes established by the system exception architecture.
+
+A selector belonging to a disabled lane or tail lane shall not generate an exception.
+
+VGATHER shall not silently:
+
+- Wrap an invalid register selector.
+- Clamp an invalid register selector.
+- Wrap an invalid lane selector.
+- Clamp an invalid lane selector.
+- Substitute zero.
+- Substitute another source register or lane.
+- Read a tail element.
+- Use an implementation-defined source value.
+
+If an exception occurs, the destination shall retain its complete pre-instruction architectural value.
+
+No partial destination update is permitted.
+
+#### 16.10.19.9 VLEN Zero and No-Operation Cases
+
+When VLEN equals zero:
+
+- No destination lane participates.
+- No selector byte is evaluated.
+- No source data register is read.
+- No mask data read is required.
+- No selector or data-source dependency is generated.
+- No selector exception is generated.
+- No destination read or write dependency is required.
+- No destination element is modified.
+
+The global element-organization and capacity validations remain applicable.
+
+When VLEN is greater than zero but the selected mask disables every active destination lane:
+
+- No destination lane participates in data selection.
+- No selector byte is evaluated.
+- No source data register is read.
+- No selector exception is generated.
+- The selected mask register remains an architectural read dependency.
+- No destination update occurs.
+- No destination read or write dependency is required.
+
+Both cases are architecturally defined no-operations after the required global configuration validation.
+
+#### 16.10.19.10 Dynamic Source Dependencies
+
+VGATHER has dynamic vector data-source dependencies.
+
+The effective source-register set is determined by the register selectors of participating destination lanes.
+
+Only vector registers selected by at least one participating lane are data-source dependencies.
+
+Registers not selected by any participating lane:
+
+- Do not generate data-source read dependencies.
+- Do not participate in source-element validation.
+- Do not require source snapshots.
+- Do not block otherwise independent operations.
+- Cannot generate exceptions from their contents.
+
+When multiple participating lanes select the same source register, the dependency on that register is consolidated.
+
+When multiple participating lanes select the same source element, the selected value must be identical for all such lanes under the instruction's consistent architectural source view.
+
+The selected mask register, when predication is enabled and VLEN is greater than zero, is a separate architectural read dependency.
+
+The register selector and lane selector vectors are also architectural read dependencies whenever at least one destination lane participates.
+
+VGATHER shall respect the RAW, WAR and WAW dependency rules established by SV-020.
+
+#### 16.10.19.11 Selector Capture, Source Snapshots and Aliasing
+
+VGATHER shall behave as if it uses one consistent pre-instruction architectural view of all operands required by the operation.
+
+The architecture requires the following logical guarantees:
+
+1. The applicable VLEN and selected execution-mask state are stable for the instruction.
+2. The register-selector and lane-selector values used by the instruction are captured consistently.
+3. The effective source-register set is determined from those selector values.
+4. The selected source-register values are obtained from the correct architecturally preceding state.
+5. Every selected source element is interpreted using the selected element organization.
+6. The complete destination result is prepared before architectural commitment.
+
+The architecture does not mandate a particular physical capture pipeline, snapshot buffer, scoreboard, dependency table, or register-renaming mechanism.
+
+Register aliasing is permitted among:
+
+- VR and VL.
+- VR and VD.
+- VL and VD.
+- Any selected source register and VD.
+- Any selected source register and either selector register.
+- Registers serving more than one of these architectural roles.
+
+When one architectural vector register serves simultaneously as a selector vector and as a selected data source, all uses shall observe the same consistent pre-instruction architectural bit pattern, interpreted independently according to each operand role.
+
+When VD aliases a selector or selected source register, destination commitment shall not alter any operand value still required by the instruction.
+
+Repeated selections shall use the same captured architectural source value.
+
+Aliasing shall not change the defined result.
+
+#### 16.10.19.12 Destination Dependencies and Atomic Commitment
+
+VGATHER shall provide atomic architectural destination commitment consistent with SV-019 and SV-020.
+
+A destination write dependency exists when VGATHER performs an effective destination update.
+
+A destination read dependency is required when the operation must preserve existing destination elements during a partial update, including:
+
+- Mask-disabled active destination lanes.
+- Tail elements outside VLEN.
+- Elements outside the selected physical element capacity.
+
+When every destination element within the selected capacity is replaced and no tail or other destination element must be preserved, a destination read dependency is not required solely for preservation.
+
+When VLEN equals zero or all active lanes are disabled, no destination update occurs and no destination read or write dependency is required.
+
+The destination read dependency, when required, is distinct from source-data dependencies. It exists to preserve the correct pre-instruction destination state.
+
+The complete architectural destination update shall become visible only after:
+
+1. Global element-organization validation.
+2. VLEN and capacity validation.
+3. Determination of the participating destination lanes.
+4. Validation of every evaluated selector.
+5. Consistent capture of all required source values.
+6. Preparation of the complete destination result.
+7. Successful completion of the operation.
+
+If any exception occurs before commitment, VD shall retain its complete pre-instruction architectural value.
+
+No partially gathered destination state may become architecturally visible.
+
+The operation is architecturally atomic even if its internal physical execution spans multiple cycles or segments.
+
+#### 16.10.19.13 Concurrency and Dependency Transition Guarantees
+
+VGATHER shall preserve correct architectural dependencies while dynamically determining its source-register set.
+
+The architecture requires the following observable guarantees:
+
+- Selector values cannot be changed by a conflicting instruction in a manner that alters the source-register set after the instruction has established its selector view.
+- A selected source value cannot be replaced by a conflicting write before VGATHER obtains the architecturally correct source value.
+- Required source dependencies shall be established before protection associated with selector capture is released.
+- Duplicate source-register dependencies shall be consolidated.
+- Dependencies required for destination preservation shall remain valid until the destination update is safely committed or the instruction aborts.
+- Independent instructions may execute concurrently when no architectural dependency or commitment constraint prevents it.
+- Dependency handling shall not introduce architectural deadlock.
+
+These requirements define the architectural result and dependency-transition guarantees. They do not prescribe a physical two-phase pipeline or any specific microarchitectural structure.
+
+All dependency behavior shall remain consistent with SV-020.
+
+#### 16.10.19.14 VLEN Stability
+
+VGATHER shall use the VLEN value architecturally applicable to its position in the ordered instruction stream.
+
+The selected VLEN interpretation shall remain stable for the complete logical operation, including:
+
+- Element-capacity validation.
+- Destination-lane participation.
+- Selector evaluation.
+- Source-lane validation.
+- Source dependency determination.
+- Destination preservation.
+- Architectural commitment.
+
+A later VLEN modification shall not retroactively alter the meaning of an already ordered VGATHER instruction.
+
+VLEN dependency and ordering behavior shall follow SV-020.
+
+This requirement defines architectural stability and does not mandate physical capture or storage of VLEN in a particular implementation structure.
+
+#### 16.10.19.15 Determinism and Physical Implementation Independence
+
+VGATHER shall produce identical architectural results and exception outcomes for identical:
+
+- Pre-instruction selector-vector states.
+- Pre-instruction selected source-register states.
+- Pre-instruction destination state.
+- VLEN value.
+- Selected element organization.
+- Predication configuration.
+- Architectural dependency and ordering conditions.
+
+The result shall not depend on:
+
+- Physical lane scheduling.
+- Execution-unit count.
+- Datapath width.
+- Internal vector segmentation.
+- Pipeline depth.
+- Source-register file banking.
+- Physical register-file organization.
+- Internal gather-network topology.
+- Backpressure or execution latency.
+- The order in which independent physical reads complete.
+
+An implementation may use any internal gather network, buffering, forwarding, register renaming, or execution organization, provided that all architectural results, exceptions, dependencies, and commitment behavior remain identical.
+
+#### 16.10.19.16 Explicit Separation from Memory Gathering and VPERM
+
+VGATHER is a register-to-register operation.
+
+It shall not:
+
+- Generate memory reads.
+- Generate memory writes.
+- Generate memory transactions.
+- Interpret selectors as memory addresses.
+- Implicitly access memory.
+- Depend on memory transaction completion.
+- Modify memory state.
+
+Memory gathering and memory scatter behavior remain governed by SV-018 and the applicable memory architecture.
+
+VGATHER is also distinct from VPERM:
+
+- VPERM selects elements from one vector data source register.
+- VGATHER selects elements from a dynamically determined set of vector data source registers.
+- VPERM uses one index vector.
+- VGATHER uses independent register-selector and lane-selector vectors.
+- VPERM remains limited to its approved intra-vector permutation semantics.
+
+SV-029 does not modify, supersede, or expand the VPERM semantics established by SV-028.
+
+#### 16.10.19.17 Mandatory Architectural Verification Requirements
+
+Architectural conformance verification for VGATHER shall include, at minimum:
+
+1. Selection from V0 and V31.
+2. Selection from every valid architectural source register V0–V31.
+3. Invalid register selector values below and above the valid range.
+4. Valid lane selector values at lane zero and the last active lane.
+5. Invalid lane selectors below and above the valid active range.
+6. Independent register-selector and lane-selector interpretation.
+7. Unsigned 8-bit selector interpretation.
+8. Selector organization independent of data element width.
+9. Every element organization explicitly authorized for VGATHER.
+10. Unsupported and invalid element organization handling.
+11. Maximum valid VLEN for every authorized element width.
+12. Invalid VLEN/capacity configurations.
+13. VLEN equal to zero.
+14. VLEN equal to one.
+15. VLEN equal to the maximum valid capacity.
+16. Optional predication without a selected mask.
+17. Optional predication using every valid mask register M0–M7.
+18. Mask-disabled lanes containing invalid register selectors.
+19. Mask-disabled lanes containing invalid lane selectors.
+20. All-active-lanes-disabled behavior.
+21. Tail preservation.
+22. Destination preservation during partial updates.
+23. Destination read dependency when preservation is required.
+24. Absence of unnecessary destination dependencies for no-operation cases.
+25. Repeated selection of the same source register.
+26. Repeated selection of the same source lane.
+27. Repeated selection of the same register/lane combination.
+28. Selection from multiple source registers in one operation.
+29. Dynamic source dependency tracking.
+30. No dependency on unselected source registers.
+31. Duplicate dependency consolidation.
+32. VR/VL aliasing.
+33. VR/VD aliasing.
+34. VL/VD aliasing.
+35. Selected-source/VD aliasing.
+36. A register serving simultaneously as selector and source.
+37. Complete pre-instruction source snapshot behavior.
+38. Atomic destination commitment.
+39. Destination preservation after invalid selectors.
+40. Deterministic lane-major exception selection.
+41. Register-selector-before-lane-selector priority within each lane.
+42. Precise exception reporting and recovery under SV-019.
+43. RAW, WAR and WAW dependency behavior under SV-020.
+44. VLEN ordering and stability under SV-020.
+45. Concurrent execution of independent operations.
+46. Correct behavior under conflicting selector and source writes.
+47. Bit-preserving transfer for every authorized element width.
+48. No arithmetic conversion, rounding, saturation, or normalization.
+49. No memory transactions or memory side effects.
+50. Determinism across physical segmentation, execution scheduling, and implementation latency.
+
+Verification shall use an independent architectural reference model and shall establish complete architectural results and state transitions. Internal completion signals alone are insufficient evidence of conformance.
+
+These requirements define future conformance obligations. They do not establish that an RTL implementation has already passed verification.
+
+#### 16.10.19.18 SV-029 Approval Boundary
+
+SV-029 has received explicit architectural approval and is closed at the semantic decision level.
+
+The approval establishes:
+
+- Global indexed selection across architectural vector registers V0–V31.
+- Two independent 512-bit selector vectors.
+- Unsigned 8-bit register and lane selectors.
+- Explicit element organization and format selection.
+- Separation of element organization from arithmetic Numeric Operation Profiles.
+- Bit-preserving register-to-register element transfer.
+- Optional explicit predication using M0–M7.
+- VLEN and physical-capacity validation.
+- Tail and mask-disabled destination preservation.
+- Deterministic selector validation and precise exception behavior.
+- Dynamic source-register dependencies.
+- Selector and source snapshots.
+- Register aliasing.
+- Conditional destination read dependencies for preservation.
+- Atomic architectural destination commitment.
+- VLEN stability.
+- Concurrency and dependency-transition guarantees.
+- Implementation-independent architectural behavior.
+- Explicit separation from memory gathering and VPERM.
+
+SV-029 does not establish:
+
+- Memory gather or scatter semantics.
+- Memory addressing or memory transactions.
+- Arithmetic or numeric conversion semantics.
+- Approval of every evaluated numeric format.
+- New architectural vector registers.
+- New mask registers.
+- New exception classes or cause encodings.
+- Opcode allocation.
+- Binary instruction encoding.
+- Instruction field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification.
+- Physical implementation.
+- Synthesis authorization.
+
+The approval extends the initial VGATHER requirements of SV-015 but does not modify the approved VPERM semantics of SV-028.
+
+SV-029 establishes semantic approval only. It does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
+
 ## 16.11 Vector Reduction Operations
 
 ### 16.11.1 Operation Inventory
@@ -6512,6 +7078,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-026 | Vector shift operation semantics: VSHL, VSHR and VSAR | APPROVED |
 | SV-027 | Vector rotate operation semantics: VROL and VROR | APPROVED |
 | SV-028 | VPERM indexed vector permutation semantics using unsigned 8-bit indices | APPROVED |
+| SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -8431,7 +8998,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-028 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, element-wise vector shifts, element-wise vector rotations, and indexed vector permutation |
+| SV-001 to SV-029 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, element-wise vector shifts, element-wise vector rotations, indexed vector permutation, and global indexed multi-register gathering |
 
 The complete register is defined in Section 18.
 
@@ -8550,6 +9117,16 @@ SV-028 has received explicit semantic approval and is integrated into Section 16
 
 SV-028 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
 
+SV-029 has received explicit semantic approval and is integrated into Section 16.10.19. Its approval closes the initial semantic definition of VGATHER as a global indexed multi-register gather operation using independent register-selector and lane-selector vectors.
+
+SV-029 explicitly extends the initial VGATHER requirements identified by SV-015. It establishes global register selection, dynamic source dependencies, explicit element organization, precise selector validation, optional predication, source snapshots, aliasing, destination preservation and atomic architectural commitment.
+
+SV-029 does not modify the single-source VPERM semantics established by SV-028 and does not establish memory gathering.
+
+SV-029 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+
+SV-029 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
+
 SV-025, SV-026 and SV-027 establish semantic approval only. None of these decisions authorizes opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
 
 ### 38.9.1 Purpose and Authority
@@ -8573,7 +9150,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-028, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-029, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -8588,8 +9165,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-028 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-029.
+1. SV-010 through SV-029 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-030.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -8812,7 +9389,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-028. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-029. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -9260,7 +9837,9 @@ The following vector decisions have received explicit approval:
 
 - SV-028: VPERM indexed vector permutation semantics. VPERM uses VA as its data source, VB as an independent unsigned 8-bit index vector, and VD as its destination. Each active, execution-enabled destination lane selects the source element identified by its corresponding index. Indices must identify active source lanes within VLEN; invalid evaluated indices generate a precise Vector Index Exception without partial destination commitment. Duplicate, omitted, and non-monotonic source indices are permitted. The index organization is independent of the selected data element width. Explicit predication, VLEN, capacity validation, tail preservation, source snapshots, register aliasing, atomic destination commitment, precise exception recovery, and deterministic execution follow the approved architectural contracts. This approval does not establish VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, VEXPAND, memory gathering, multi-register permutation, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
 
-Approval of SV-010 through SV-028 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+- SV-029: VGATHER global indexed multi-register gather semantics. VGATHER selects data elements from any architectural vector register V0–V31 using independent 512-bit register-selector and lane-selector vectors, each containing 64 unsigned 8-bit selectors. The operation uses an explicit element organization selector independent of arithmetic Numeric Operation Profiles and performs bit-preserving register-to-register transfers without numeric conversion. It supports optional explicit predication through M0–M7, VLEN and physical-capacity validation, tail and disabled-lane preservation, deterministic lane-major selector validation, precise exceptions, dynamic source-register dependencies, source snapshots, register aliasing, conditional destination read dependencies, atomic destination commitment, and implementation-independent concurrency. It is explicitly distinct from memory gathering and does not modify VPERM semantics established by SV-028.
+
+Approval of SV-010 through SV-029 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
