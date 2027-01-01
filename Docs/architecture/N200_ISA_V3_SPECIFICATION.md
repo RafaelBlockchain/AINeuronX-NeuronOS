@@ -2276,6 +2276,8 @@ The selection mask is an explicit operation operand. Its use does not modify the
 
 VCOMPRESS selection semantics are distinct from optional instruction predication under SV-010.
 
+Normative semantic closure: The complete and controlling architectural contract for VCOMPRESS is established by SV-031 in Section 16.10.21. Where this general description is less detailed than Section 16.10.21, the SV-031 contract governs selection cardinality, source ordering, destination mapping, mask interpretation, VLEN interaction, selective operand reads, destination preservation, dependencies, aliasing, snapshots, atomic commitment, concurrency, exceptions, and completion behavior.
+
 ### 16.10.7 VEXPAND — Ordered Vector Expansion
 
 VEXPAND distributes compacted elements from one vector source into destination positions selected by an explicitly selected architectural mask register.
@@ -2293,6 +2295,8 @@ Tail lanes preserve their previous values under TAIL UNDISTURBED.
 The selection mask is an explicit operation operand and is not modified by the operation.
 
 VEXPAND selection semantics are distinct from optional instruction predication under SV-010.
+
+Normative semantic closure: The complete and controlling architectural contract for VEXPAND is established by SV-031 in Section 16.10.21. Where this general description is less detailed than Section 16.10.21, the SV-031 contract governs selection cardinality, destination ordering, source consumption, mask interpretation, VLEN interaction, selective operand reads, destination preservation, dependencies, aliasing, snapshots, atomic commitment, concurrency, exceptions, and completion behavior.
 
 ### 16.10.8 Mask, VLEN and Tail Interaction
 
@@ -8031,6 +8035,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-028 | VPERM indexed vector permutation semantics using unsigned 8-bit indices | APPROVED |
 | SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
+| SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -10102,7 +10107,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-030, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-031, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -10117,8 +10122,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-030 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-031.
+1. SV-010 through SV-031 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-032.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -10341,7 +10346,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-030. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-031. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -10793,7 +10798,9 @@ The following vector decisions have received explicit approval:
 
 - SV-030: VSLIDEUP and VSLIDEDOWN semantic closure, including unsigned scalar displacement interpretation, explicit element organization, logical element mapping, destination-only predication, selective source reads, destination preservation, no-op priority, coherent operand snapshots, RAW/WAR/WAW dependency behavior, atomic destination commitment, deterministic execution, exception handling, concurrency isolation, and implementation-independent architectural behavior.
 
-Approval of SV-010 through SV-030 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+- SV-031: VCOMPRESS and VEXPAND semantic closure, including explicit selection-mask interpretation, ordered source compaction and destination expansion, selection cardinality, VLEN and tail behavior, selective source and destination accesses, architectural dependency rules, source/destination aliasing, coherent operand snapshots, atomic destination commitment, precise exception behavior, concurrency isolation, deterministic execution, and architectural state preservation. The selection mask is an operation operand and does not establish independent execution predication.
+
+Approval of SV-010 through SV-031 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
@@ -10812,6 +10819,10 @@ SV-017 does not establish widening arithmetic semantics, multi-register conversi
 SV-030 closes the initial semantic definition of VSLIDEUP and VSLIDEDOWN. It does not modify the previously approved VPERM or VGATHER contracts.
 
 SV-030 does not establish opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+
+SV-031 closes the initial semantic definition of VCOMPRESS and VEXPAND. It does not modify the previously approved semantics of VPERM, VGATHER, VSLIDEUP, or VSLIDEDOWN.
+
+SV-031 does not establish opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
 ## 43.3 Implementation Status
 
