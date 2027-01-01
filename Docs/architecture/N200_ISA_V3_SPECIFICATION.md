@@ -1959,18 +1959,14 @@ The final specification must define whether these operations are:
 
 No implicit interpretation is permitted.
 
-
 ## 16.10 Vector Permutation and Rearrangement
 
-The N200 vector architecture provides vector permutation and
-rearrangement capabilities for changing the arrangement of vector
-elements without implicitly accessing memory.
+The N200 vector architecture provides vector permutation and rearrangement capabilities for changing the arrangement of vector elements without implicitly accessing memory.
 
 These capabilities are architecturally distinct from:
 
-- Masked execution, which determines whether an active lane executes.
-- Vector selection, which selects between vector source values
-  according to Section 16.15.
+- Masked execution, which determines whether an active destination lane is updated.
+- Vector selection, which selects between vector source values according to Section 16.15.
 - Vector memory operations, which access architectural memory.
 
 The initial permutation and rearrangement operation classes are:
@@ -1983,14 +1979,19 @@ The initial permutation and rearrangement operation classes are:
 | VSLIDEDOWN | Move source elements toward lower lane indices | Required capability |
 | VCOMPRESS | Compact selected source elements in lane order | Required capability |
 | VEXPAND | Expand compacted source elements into selected lanes | Required capability |
-| VSHUFFLE | Pattern-based element rearrangement | Candidate; additional semantic closure required |
+| VSHUFFLE | Fixed-pattern element rearrangement | APPROVED — SV-024 |
 
-The operation inventory does not allocate opcodes or establish
-binary instruction encodings.
+The VSHUFFLE initial approved pattern inventory consists of:
+
+- INTERLEAVE
+- DEINTERLEAVE
+- REVERSE
+
+The operation inventory does not allocate opcodes or establish binary instruction encodings.
 
 ### 16.10.1 Common Architectural Constraints
 
-All approved permutation and rearrangement operations must obey:
+All permutation and rearrangement operations must obey:
 
 1. The active vector length defined by the architectural VLEN.
 2. The element capacity of the selected numeric format.
@@ -2001,269 +2002,211 @@ All approved permutation and rearrangement operations must obey:
 7. Precise exception requirements.
 8. Preservation of unrelated architectural state.
 
-An operation must not access inactive lanes or tail elements as
-implicit source or destination elements.
+An operation must not access inactive lanes or tail elements as implicit source or destination elements, except where an explicitly approved operation definition specifies the use of an active source element independently of destination predication.
 
-If VLEN exceeds the capacity of the selected element format,
-the operation must follow SV-012.
+If VLEN exceeds the capacity of the selected element format, the operation must follow SV-012.
 
-No operation may silently truncate VLEN or reinterpret an invalid
-vector configuration.
+No operation may silently truncate VLEN or reinterpret an invalid vector configuration.
+
+Each operation must explicitly define its source operands, destination behavior, selection rules, predication support, and exception behavior.
 
 ### 16.10.2 Source Register and Aliasing Model
 
-The initial VPERM and VGATHER operations use exactly one
-architectural data vector source register.
+The initial VPERM and VGATHER operations use exactly one architectural data vector source register.
 
 They must not implicitly read additional vector registers.
 
-Their index or selector operand is separate from the data vector
-source and does not constitute an additional data vector source.
+Their index or selector operand is separate from the data vector source and does not constitute an additional data vector source.
 
-The initial operation model does not support multi-register
-data-source permutation or gathering.
+The initial operation model does not support multi-register data-source permutation or gathering.
 
-Any future extension to multiple data vector sources requires
-explicit architectural review and approval.
+Any future extension to multiple data vector sources requires explicit architectural review and approval.
 
 For all permutation and rearrangement operations:
 
 - Source operands must be read using their pre-instruction values.
-- Destination writeback must not alter values still required from
-  source operands.
-- Source and destination register aliasing is permitted where the
-  operation semantics allow it.
-- Implementations must preserve identical architectural results
-  whether or not source and destination registers alias.
+- Destination writeback must not alter values still required from source operands.
+- Source and destination register aliasing is permitted where the operation semantics allow it.
+- Implementations must preserve identical architectural results whether or not source and destination registers alias.
 
-Physical crossbars, lane networks, pipeline stages and internal
-register structures are implementation choices and do not alter
-the architectural contract.
+Physical crossbars, lane networks, pipeline stages and internal register structures are implementation choices and do not alter the architectural contract.
 
 ### 16.10.3 VPERM — General Indexed Permutation
 
-VPERM performs an indexed rearrangement of elements from one
-architectural vector source register.
+VPERM performs an indexed rearrangement of elements from one architectural vector source register.
 
-Each evaluated destination lane obtains its value from the
-source lane identified by its corresponding index operand.
+Each evaluated destination lane obtains its value from the source lane identified by its corresponding index operand.
 
 The source index is interpreted as an unsigned lane index.
 
-A valid source index must identify an active source lane in the
-range:
+A valid source index must identify an active source lane in the range:
 
 `0 <= index < VLEN`
 
-VPERM must not implicitly obtain elements from another vector
-register, memory, or a tail lane.
+VPERM must not implicitly obtain elements from another vector register, memory, or a tail lane.
 
-If an evaluated index is outside the valid active source range,
-the instruction must generate a precise vector index exception.
+If an evaluated index is outside the valid active source range, the instruction must generate a precise vector index exception.
 
-The exception must be detected before any destination vector
-write or other operation side effect occurs.
+The exception must be detected before any destination vector write or other operation side effect occurs.
 
-The exact exception encoding and priority remain governed by
-the exception architecture and SV-019.
+The exact exception encoding and priority remain governed by the exception architecture and SV-019.
 
 ### 16.10.4 VGATHER — Indexed Vector Collection
 
-VGATHER collects elements from one architectural vector source
-register using an explicit vector index operand.
+VGATHER collects elements from one architectural vector source register using an explicit vector index operand.
 
-Each evaluated destination lane obtains the source element
-identified by its corresponding unsigned index value.
+Each evaluated destination lane obtains the source element identified by its corresponding unsigned index value.
 
 A valid index must satisfy:
 
 `0 <= index < VLEN`
 
-VGATHER is an intra-vector operation in its initial architectural
-form.
+VGATHER is an intra-vector operation in its initial architectural form.
 
-It does not perform memory gathering and does not issue implicit
-memory reads.
+It does not perform memory gathering and does not issue implicit memory reads.
 
 It does not access additional vector source registers.
 
-An evaluated out-of-range index must generate a precise vector
-index exception before destination writeback or other operation
-side effects.
+An evaluated out-of-range index must generate a precise vector index exception before destination writeback or other operation side effects.
 
-The instruction must not silently wrap, clamp, substitute zero,
-or use an implementation-defined value for an invalid index.
+The instruction must not silently wrap, clamp, substitute zero, or use an implementation-defined value for an invalid index.
 
 ### 16.10.5 VSLIDEUP and VSLIDEDOWN
 
-VSLIDEUP and VSLIDEDOWN move elements within the active vector
-range according to an explicit non-negative displacement.
+VSLIDEUP and VSLIDEDOWN move elements within the active vector range according to an explicit non-negative displacement.
 
-For VSLIDEUP, an active destination lane `i` receives the
-pre-instruction source element at:
+For VSLIDEUP, an active destination lane `i` receives the pre-instruction source element at:
 
 `i - displacement`
 
 when `i >= displacement`.
 
-Destination lanes for which no valid source lane exists preserve
-their previous destination values.
+Destination lanes for which no valid source lane exists preserve their previous destination values.
 
-For VSLIDEDOWN, an active destination lane `i` receives the
-pre-instruction source element at:
+For VSLIDEDOWN, an active destination lane `i` receives the pre-instruction source element at:
 
 `i + displacement`
 
 when that source index is less than VLEN.
 
-Destination lanes for which no valid source lane exists preserve
-their previous destination values.
+Destination lanes for which no valid source lane exists preserve their previous destination values.
 
-The displacement does not authorize access to tail lanes,
-inactive lanes, or additional vector registers.
+The displacement does not authorize access to tail lanes, inactive lanes, or additional vector registers.
 
-No zero-fill, wraparound, or implementation-defined substitution
-is implied for destination positions without a valid source.
+No zero-fill, wraparound, or implementation-defined substitution is implied for destination positions without a valid source.
 
-Source-before-destination semantics apply when source and
-destination registers alias.
+Source-before-destination semantics apply when source and destination registers alias.
 
 ### 16.10.6 VCOMPRESS — Ordered Vector Compaction
 
-VCOMPRESS compacts selected active elements from one vector
-source into consecutive destination lanes.
+VCOMPRESS compacts selected active elements from one vector source into consecutive destination lanes.
 
-The instruction uses an explicitly selected architectural mask
-register as its selection operand.
+The instruction uses an explicitly selected architectural mask register as its selection operand.
 
-The selection mask is interpreted according to the approved
-mask-to-lane mapping:
+The selection mask is interpreted according to the approved mask-to-lane mapping:
 
 - A mask bit equal to 1 selects the corresponding active source lane.
 - A mask bit equal to 0 excludes the corresponding active source lane.
 
-Selected source elements must be written in ascending source
-lane order.
+Selected source elements must be written in ascending source lane order.
 
 The first selected element is written to destination lane 0.
-Each subsequent selected element is written to the next
-consecutive destination lane.
 
-The destination lanes not written by the compacted result must
-preserve their previous values.
+Each subsequent selected element is written to the next consecutive destination lane.
 
-Tail lanes must preserve their previous values under
-TAIL UNDISTURBED.
+The destination lanes not written by the compacted result must preserve their previous values.
 
-The selection mask is an explicit operation operand. Its use
-does not modify the mask register.
+Tail lanes must preserve their previous values under TAIL UNDISTURBED.
 
-VCOMPRESS selection semantics are distinct from optional
-instruction predication under SV-010.
+The selection mask is an explicit operation operand. Its use does not modify the mask register.
+
+VCOMPRESS selection semantics are distinct from optional instruction predication under SV-010.
 
 ### 16.10.7 VEXPAND — Ordered Vector Expansion
 
-VEXPAND distributes compacted elements from one vector source
-into destination positions selected by an explicitly selected
-architectural mask register.
+VEXPAND distributes compacted elements from one vector source into destination positions selected by an explicitly selected architectural mask register.
 
-The instruction scans active destination lanes in ascending
-lane order.
+The instruction scans active destination lanes in ascending lane order.
 
-For each selected destination lane, it consumes the next
-consecutive source element, beginning with source lane 0.
+For each selected destination lane, it consumes the next consecutive source element, beginning with source lane 0.
 
-Selected destination lanes receive source elements in that
-same ascending order.
+Selected destination lanes receive source elements in that same ascending order.
 
-Destination lanes not selected by the mask preserve their
-previous values.
+Destination lanes not selected by the mask preserve their previous values.
 
-Tail lanes preserve their previous values under
-TAIL UNDISTURBED.
+Tail lanes preserve their previous values under TAIL UNDISTURBED.
 
-The selection mask is an explicit operation operand and is not
-modified by the operation.
+The selection mask is an explicit operation operand and is not modified by the operation.
 
-VEXPAND selection semantics are distinct from optional
-instruction predication under SV-010.
+VEXPAND selection semantics are distinct from optional instruction predication under SV-010.
 
 ### 16.10.8 Mask, VLEN and Tail Interaction
 
-Permutation and rearrangement operations must respect the
-approved mask and tail rules.
+Permutation and rearrangement operations must respect the approved mask and tail rules.
 
 The following requirements apply:
 
 - Only active lanes within the valid VLEN range may be evaluated.
-- Mask-disabled active destination lanes must preserve their
-  previous values when the operation supports predication.
+- Mask-disabled active destination lanes must preserve their previous values when the operation supports predication.
 - Tail destination lanes must preserve their previous values.
 - Tail lanes must not be read as implicit source elements.
 - Tail lanes must not be written as destination elements.
-- Mask bits outside the active vector range must not extend
-  the active vector range.
-- Selection masks used by VCOMPRESS and VEXPAND do not
-  implicitly authorize tail access.
+- Mask bits outside the active vector range must not extend the active vector range.
+- Selection masks used by VCOMPRESS and VEXPAND do not implicitly authorize tail access.
+- A selection operand must not be confused with an execution-predication operand.
 
-The exact predication support classification of each final
-instruction form must be stated explicitly in its instruction
-definition.
+The exact predication support classification of each final instruction form must be stated explicitly in its instruction definition.
+
+VSHUFFLE predication follows the specific rules in Section 16.10.14.
 
 ### 16.10.9 Invalid Indices and Precise Failure
 
-For index-based permutation operations, an evaluated index
-outside the valid active source range must cause a precise
-vector index exception.
+For index-based permutation operations, an evaluated index outside the valid active source range must cause a precise vector index exception.
 
 The instruction must not partially update its destination.
 
-Before reporting the exception, the implementation must not
-perform:
+Before reporting the exception, the implementation must not perform:
 
 - Partial destination vector writes.
 - Mask register modifications.
 - Memory reads or writes.
 - Other externally visible operation side effects.
 
-Exception state required to report the fault may be updated
-according to the applicable exception architecture.
+Exception state required to report the fault may be updated according to the applicable exception architecture.
 
-Index values belonging exclusively to masked-disabled active
-lanes or tail lanes must not be evaluated as source indices.
+Index values belonging exclusively to masked-disabled active lanes or tail lanes must not be evaluated as source indices.
 
 The exact exception cause encoding and cross-class priority remain subject to DC-017 and the system exception architecture.
 
-Vector lane-level exception selection and recovery behavior are defined in §16.18 (SV-019).
+Vector lane-level exception selection and recovery behavior are defined in Section 16.18 (SV-019).
 
-### 16.10.10. SV-024 — VSHUFFLE Semantic Definition
+### 16.10.10 SV-024 — VSHUFFLE Semantic Definition
 
 **Decision ID:** SV-024  
 **Status:** APPROVED — SEMANTIC CLOSURE  
 **Instruction:** VSHUFFLE
 
-VSHUFFLE provides deterministic, fixed-pattern element rearrangement
-within a single 512-bit vector register.
+VSHUFFLE provides deterministic, fixed-pattern element rearrangement within a single 512-bit architectural vector register.
 
-The initial approved semantic scope includes three patterns:
+The initial approved semantic scope includes exactly three patterns:
 
 - INTERLEAVE
 - DEINTERLEAVE
 - REVERSE
 
-VSHUFFLE operates on one source vector register and produces one
-destination vector register.
+VSHUFFLE operates on one source vector register and produces one destination vector register.
 
-The operation does not combine multiple source registers and does
-not access memory.
+The operation does not combine multiple source registers and does not access memory.
 
-The source register is read from the architectural state existing
-before instruction execution. Source/destination aliasing is permitted.
+The source register is read from the architectural state existing before instruction execution.
 
-The destination update is atomic. No partial destination writeback
-is architecturally visible.
+Source/destination aliasing is permitted.
 
-### 16.10.11. VSHUFFLE Explicit Control Parameters
+The destination update is atomic. No partial destination writeback is architecturally visible.
+
+VSHUFFLE transfers element bit patterns without performing numeric arithmetic or conversion.
+
+### 16.10.11 VSHUFFLE Explicit Control Parameters
 
 Every VSHUFFLE operation requires two explicit parameters:
 
@@ -2284,12 +2227,17 @@ GROUP_SIZE must explicitly identify one of:
 - 16
 - 32
 
-Neither parameter may be inferred from the numeric element format
-or from unrelated global architectural state.
+Neither parameter may be inferred from the numeric element format or from unrelated global architectural state.
 
-The binary encoding and field allocation remain pending encoding closure.
+GROUP_SIZE is expressed in elements, not bits or bytes.
 
-### 16.10.12. VSHUFFLE Group and Block Semantics
+The selected PATTERN and GROUP_SIZE define the complete element rearrangement operation.
+
+Any unsupported or invalid PATTERN or GROUP_SIZE must be rejected according to the exception rules in Section 16.10.15.
+
+The binary encoding and field allocation remain pending encoding closure. This semantic definition does not allocate opcode values or encoding positions.
+
+### 16.10.12 VSHUFFLE Group and Block Semantics
 
 Let:
 
@@ -2300,27 +2248,245 @@ Let:
 - `b` represent the first logical lane of an independent block.
 - `j` represent a local lane index within that block.
 
-INTERLEAVE and DEINTERLEAVE operate on independent blocks
-containing `2G` elements.
+INTERLEAVE and DEINTERLEAVE operate on independent blocks containing `2G` elements.
 
 REVERSE operates on independent blocks containing `G` elements.
 
-All blocks begin at logical lane zero and are consecutive,
-complete, and non-overlapping.
+All blocks begin at logical lane zero and are consecutive, complete, and non-overlapping.
 
 No element may cross an independent block boundary.
 
-### 16.10.13. INTERLEAVE Semantics
+For INTERLEAVE and DEINTERLEAVE, the active vector length must be divisible by `2G`.
 
-For each independent block of `2G` elements, and for:
+For REVERSE, the active vector length must be divisible by `G`.
+
+The required divisibility is evaluated against VLEN, not against the physical register width alone.
+
+When `VLEN = 0`, VSHUFFLE is a valid no-op. No destination element is modified.
+
+When VLEN is nonzero and does not contain a complete sequence of the required blocks, the instruction must raise a Vector Configuration Exception before destination modification.
+
+The implementation must not silently discard incomplete elements, access elements beyond VLEN, or process a partial block.
+
+### 16.10.13 INTERLEAVE Semantics
+
+INTERLEAVE combines two consecutive groups of `G` elements within each independent block of `2G` elements.
+
+For each block beginning at logical lane `b`, and for:
 
 `0 <= j < G`
 
-the result is:
+the resulting destination elements are defined as:
 
 ```text
-dest[b + 2j]     = src[b + j]
-dest[b + 2j + 1] = src[b + G + j]
+dest[b + 2*j]     = src[b + j]
+dest[b + 2*j + 1] = src[b + G + j]
+```
+
+The first source group occupies source lanes:
+
+`b` through `b + G - 1`
+
+The second source group occupies source lanes:
+
+`b + G` through `b + 2G - 1`
+
+The destination alternates elements from the first and second source groups.
+
+The operation is independently repeated for every complete block of `2G` elements.
+
+No element from one block may be interleaved with an element from another block.
+
+### 16.10.14 DEINTERLEAVE and REVERSE Semantics
+
+#### 16.10.14.1 DEINTERLEAVE
+
+DEINTERLEAVE separates alternating elements of each independent block of `2G` elements into two consecutive destination groups of `G` elements.
+
+For each block beginning at logical lane `b`, and for:
+
+`0 <= j < G`
+
+the resulting destination elements are defined as:
+
+```text
+dest[b + j]     = src[b + 2*j]
+dest[b + G + j] = src[b + 2*j + 1]
+```
+
+The first destination group receives the even-positioned elements of the source block, using block-relative indices.
+
+The second destination group receives the odd-positioned elements of the source block, using block-relative indices.
+
+The operation is independently repeated for every complete block of `2G` elements.
+
+No element from one block may be transferred into another block.
+
+#### 16.10.14.2 REVERSE
+
+REVERSE reverses the element order independently within each block of `G` elements.
+
+For each block beginning at logical lane `b`, and for:
+
+`0 <= j < G`
+
+the resulting destination elements are defined as:
+
+```text
+dest[b + j] = src[b + G - 1 - j]
+```
+
+The operation is independently repeated for every complete block of `G` elements.
+
+REVERSE does not reverse the entire vector as one implicit global operation unless the selected GROUP_SIZE and VLEN make the complete active vector exactly one block.
+
+No element may cross an independent block boundary.
+
+### 16.10.15 VSHUFFLE Configuration, Predication and Exception Semantics
+
+#### 16.10.15.1 Configuration Validation
+
+Before destination modification, VSHUFFLE must validate:
+
+1. PATTERN identifies one of the three approved patterns.
+2. GROUP_SIZE belongs to the approved set `{2, 4, 8, 16, 32}`.
+3. VLEN is valid for the selected vector element format under SV-012.
+4. VLEN satisfies the block divisibility requirement for the selected PATTERN and GROUP_SIZE.
+
+The required block size is:
+
+| PATTERN | Required block size | VLEN requirement |
+|---|---:|---|
+| INTERLEAVE | `2G` elements | `VLEN mod (2G) = 0` |
+| DEINTERLEAVE | `2G` elements | `VLEN mod (2G) = 0` |
+| REVERSE | `G` elements | `VLEN mod G = 0` |
+
+A zero VLEN is valid and produces a no-op without destination modification.
+
+#### 16.10.15.2 Explicit Predication
+
+VSHUFFLE supports optional explicit instruction predication according to SV-010.
+
+An instruction may execute:
+
+- Without an execution mask; or
+- With an explicitly selected architectural mask register M0–M7.
+
+When an execution mask is selected, its bits control destination element writes.
+
+A destination element whose corresponding execution-mask bit is zero must preserve its pre-instruction value.
+
+A destination element whose corresponding execution-mask bit is one receives the result defined by the selected VSHUFFLE pattern.
+
+Mask selection does not change the transformation equations or the source element mapping.
+
+Source elements required by the selected transformation are read according to the pattern independently of whether the corresponding destination write is enabled.
+
+The execution mask does not extend VLEN, authorize tail access, or permit incomplete blocks.
+
+Tail elements remain undisturbed.
+
+The execution mask register itself is not modified by VSHUFFLE.
+
+#### 16.10.15.3 Bit-Preserving Element Transfer
+
+VSHUFFLE performs element rearrangement only.
+
+The source and destination use the same element format for a given operation.
+
+Each transferred element preserves its complete bit representation.
+
+VSHUFFLE does not perform:
+
+- Numeric conversion.
+- Floating-point arithmetic.
+- Integer arithmetic.
+- Rounding.
+- Saturation.
+- NaN canonicalization.
+- Signed-zero normalization.
+- Numeric interpretation or reinterpretation.
+
+All element bit patterns, including special floating-point encodings, must be preserved exactly.
+
+GROUP_SIZE is independent of the numeric element format.
+
+#### 16.10.15.4 Source and Destination Aliasing
+
+Source/destination register aliasing is permitted.
+
+All source elements must be interpreted using the pre-instruction source register state.
+
+The architectural result must be identical whether the source and destination register identifiers are equal or different.
+
+An implementation must not expose intermediate rearrangement results through partial destination writes.
+
+#### 16.10.15.5 Exception Conditions
+
+The following conditions must be handled as specified:
+
+| Condition | Required architectural exception or behavior |
+|---|---|
+| Unsupported PATTERN value | Illegal Instruction Exception |
+| GROUP_SIZE outside the approved set | Vector Configuration Exception |
+| Invalid VLEN under SV-012 | Vector Configuration Exception according to SV-012 |
+| VLEN not divisible by the required block size | Vector Configuration Exception |
+| VLEN equal to zero | Valid no-op; no exception |
+
+All configuration validation must occur before destination modification.
+
+If an exception occurs, no destination vector writeback may be committed.
+
+Exception state and recovery behavior must follow the architectural rules established by SV-019.
+
+The exact binary exception encoding remains subject to the system exception architecture.
+
+### 16.10.16 VSHUFFLE Determinism and Architectural Commit
+
+VSHUFFLE must produce deterministic architectural results for the same:
+
+- Pre-instruction source vector state.
+- VLEN.
+- PATTERN.
+- GROUP_SIZE.
+- Execution-mask configuration, when present.
+
+The result must not depend on physical lane scheduling, execution width, pipeline organization, or internal parallelism.
+
+Each block is transformed independently according to the normative equations in Sections 16.10.13 and 16.10.14.
+
+The complete destination result must be committed atomically after successful validation and execution.
+
+Masked-disabled destination elements and tail elements must retain their pre-instruction values.
+
+If validation or execution raises an architectural exception, the destination must remain architecturally unchanged.
+
+No implementation may expose partially rearranged destination state.
+
+### 16.10.17 VSHUFFLE Approval Boundary
+
+SV-024 establishes semantic closure for the initial VSHUFFLE operation inventory and its three approved patterns:
+
+- INTERLEAVE.
+- DEINTERLEAVE.
+- REVERSE.
+
+The approval establishes the architectural behavior defined in Sections 16.10.10 through 16.10.16.
+
+It does not establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification.
+- Physical implementation.
+- Synthesis authorization.
+
+Any additional VSHUFFLE pattern, multi-register source behavior, memory interaction, or alternative transformation mode requires a separate architectural review and explicit approval.
+
+The initial SV-024 semantic scope must not be silently expanded by implementation choices.
 
 ## 16.11 Vector Reduction Operations
 
