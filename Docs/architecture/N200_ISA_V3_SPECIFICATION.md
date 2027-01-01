@@ -3974,6 +3974,518 @@ All such activities remain subject to their independent architectural, implement
 
 **Synthesis authorization:** NOT APPROVED.
 
+### 16.10.21 SV-031 — VCOMPRESS and VEXPAND Semantic Closure
+
+**Decision ID:** SV-031  
+**Decision:** VCOMPRESS and VEXPAND Semantic Closure  
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY  
+**Instructions:** VCOMPRESS, VEXPAND
+
+#### 16.10.21.1 Architectural Scope
+
+SV-031 establishes the complete architectural semantics of VCOMPRESS and VEXPAND.
+
+Both instructions perform ordered, register-to-register vector element rearrangement within the active vector range.
+
+They do not perform arithmetic, numeric conversion, memory access, tensor operations, or DMA operations.
+
+Both instructions operate on:
+
+- One architectural vector source register.
+- One architectural vector destination register.
+- One explicitly selected architectural mask register M0–M7.
+- One explicit element-organization parameter.
+- The architectural VLEN state.
+
+The source and destination registers may identify the same architectural vector register.
+
+Both instructions preserve the exact bits of every transferred element.
+
+The selected mask register is an operation-selection operand. It is not an independent execution-predication mechanism.
+
+SV-031 does not define an additional execution-predication operand for either instruction.
+
+#### 16.10.21.2 Element Organization
+
+Both instructions require an explicit element-organization selector.
+
+The selected organization determines:
+
+- Logical element width.
+- Number of elements available in the 512-bit architectural vector register.
+- Mapping between logical element indices and physical bit positions.
+- Applicable vector capacity validation.
+
+Only element organizations admitted by the N200 architecture are permitted.
+
+The source and destination shall use exactly the same element organization.
+
+The selected organization and VLEN must satisfy the capacity constraints established by SV-012.
+
+An incompatible organization or invalid capacity configuration shall generate the applicable architectural exception before execution side effects.
+
+The organization selector is independent of Numeric Operation Profiles.
+
+A Numeric Operation Profile shall not be inferred to select or modify the element organization.
+
+SV-031 does not introduce additional numeric formats or approve new numeric format combinations.
+
+Element movement is bit-preserving and performs no numeric conversion, extension, truncation, rounding, saturation, or normalization.
+
+The selector's binary representation and encoding remain subject to the later ISA encoding closure process.
+
+#### 16.10.21.3 Selection Mask
+
+Both instructions require exactly one explicitly selected architectural mask register M0–M7.
+
+The mask is evaluated only for logical positions within VLEN.
+
+A mask bit equal to 1 identifies a selected position.
+
+A mask bit equal to 0 identifies an unselected position.
+
+Mask bits outside VLEN shall not participate in the operation and shall not extend the active vector range.
+
+The selected mask register is read-only for both instructions.
+
+Neither instruction modifies the mask register.
+
+The mask has different architectural roles:
+
+- VCOMPRESS interprets the mask as a source-element selection map.
+- VEXPAND interprets the mask as a destination-position selection map.
+
+The mask must not be interpreted as an additional execution-predication operand.
+
+No second mask or independent predication mechanism is defined in the initial instruction forms.
+
+#### 16.10.21.4 VCOMPRESS — Ordered Vector Compaction
+
+VCOMPRESS compacts selected elements from one architectural vector source register into consecutive destination positions beginning at logical destination lane zero.
+
+The instruction evaluates the selected mask bits in ascending logical source-lane order.
+
+For each source lane i within VLEN:
+
+- If the corresponding mask bit is 1, the source element is selected.
+- If the corresponding mask bit is 0, the source element is excluded.
+
+Let K be the number of selected source elements within VLEN.
+
+The selected elements shall be transferred in ascending source-lane order.
+
+The first selected source element shall be written to destination lane zero.
+
+Each subsequent selected source element shall be written to the next consecutive destination lane.
+
+The effective destination range is:
+
+`0 <= destination_index < K`
+
+The mapping is defined by the ordered sequence of selected source lanes. If the selected source lanes are:
+
+`S0, S1, ..., S(K-1)`
+
+then the destination mapping is:
+
+`VD[j] = VA[Sj]`, for `0 <= j < K`.
+
+No selected source element may be reordered, duplicated, omitted, or substituted.
+
+Destination positions from K through VLEN-1 shall preserve their pre-instruction architectural values.
+
+Destination tail elements outside VLEN shall remain undisturbed.
+
+VCOMPRESS shall not zero-fill the unused destination positions.
+
+VCOMPRESS shall not wrap, repeat, or substitute source elements.
+
+Only selected source elements that contribute to the compacted result may be read.
+
+No source element outside VLEN may be accessed.
+
+#### 16.10.21.5 VEXPAND — Ordered Vector Expansion
+
+VEXPAND distributes consecutive source elements into destination positions selected by the explicitly selected architectural mask register.
+
+The instruction evaluates destination mask bits in ascending logical destination-lane order.
+
+Let K be the number of selected destination positions within VLEN.
+
+The instruction consumes source elements beginning at logical source lane zero.
+
+For each selected destination position, the next consecutive source element shall be transferred.
+
+If the selected destination positions are:
+
+`D0, D1, ..., D(K-1)`
+
+then the destination mapping is:
+
+`VD[Dj] = VA[j]`, for `0 <= j < K`.
+
+Selected destination positions shall receive source elements in ascending source-lane order.
+
+The instruction shall not reorder, duplicate, omit, or substitute the consumed source elements.
+
+Destination positions whose corresponding mask bit is zero shall preserve their pre-instruction architectural values.
+
+Destination tail elements outside VLEN shall remain undisturbed.
+
+VEXPAND shall not zero-fill unselected destination positions.
+
+VEXPAND shall not read source elements beyond the K elements required by the selected destination positions.
+
+The maximum required source index is K-1 when K is greater than zero.
+
+Because K cannot exceed VLEN, every required source element must be within the active vector range after successful global validation.
+
+#### 16.10.21.6 Selection Cardinality and Boundary Conditions
+
+The selection cardinality K is the number of mask bits equal to 1 within VLEN.
+
+The following conditions apply:
+
+- `0 <= K <= VLEN`.
+- VCOMPRESS writes exactly K consecutive destination elements beginning at lane zero.
+- VEXPAND writes exactly K destination elements selected by the mask.
+- Both operations preserve the relative logical order of transferred elements.
+- Neither operation accesses inactive lanes or tail elements.
+
+When K equals zero:
+
+- The instruction is a valid no-op after successful global validation.
+- The selected mask register has been read to establish K.
+- No vector source element is read.
+- No destination vector element is read.
+- No destination vector element is written.
+- No vector source or destination dependency is generated.
+- No exception is generated merely because the mask selects no elements.
+
+When K equals VLEN:
+
+- Every active source position is selected by VCOMPRESS.
+- Every active destination position is selected by VEXPAND.
+- Both operations transfer exactly VLEN elements.
+- The logical element order remains unchanged.
+- No active destination position requires preservation.
+
+A zero-length VLEN is handled separately under the no-operation priority established in Section 16.10.21.10.
+
+#### 16.10.21.7 Mask, VLEN and Tail Interaction
+
+Both instructions shall comply with SV-010, SV-011, SV-012 and SV-013.
+
+Only mask bits corresponding to logical positions within VLEN may be evaluated.
+
+Mask bits outside VLEN shall not:
+
+- Select additional source elements.
+- Select additional destination positions.
+- Increase K.
+- Extend VLEN.
+- Authorize access to tail elements.
+
+VCOMPRESS selection is based on source positions.
+
+VEXPAND selection is based on destination positions.
+
+The two interpretations shall remain architecturally distinct.
+
+Neither instruction supports an additional independent execution-predication mask.
+
+Unselected destination positions shall preserve their previous architectural values.
+
+Tail elements outside VLEN shall remain undisturbed independently of mask contents.
+
+Tail preservation does not create an additional architectural RAW dependency on the destination.
+
+An implementation may use internal physical mechanisms to preserve tail bits, provided that no additional architectural dependency is exposed and the complete architectural value remains correct.
+
+#### 16.10.21.8 Selective Operand Access
+
+Operand reads shall be limited to values required to produce the effective architectural result.
+
+For VCOMPRESS:
+
+| Condition | Mask read | Source read | Destination update |
+|---|---|---|---|
+| VLEN = 0 | No | No | No |
+| K = 0 | Yes | No | No |
+| Selected source lane | Yes | Yes | Corresponding compacted destination |
+| Unselected source lane | Yes | No | No source contribution |
+| Position outside VLEN | No evaluation | No | No |
+
+For VEXPAND:
+
+| Condition | Mask read | Source read | Destination update |
+|---|---|---|---|
+| VLEN = 0 | No | No | No |
+| K = 0 | Yes | No | No |
+| Selected destination lane | Yes | Corresponding consecutive source lane | Yes |
+| Unselected destination lane | Yes | No additional source element | No |
+| Position outside VLEN | No evaluation | No | No |
+
+For both instructions:
+
+- The selected mask register is read only when VLEN is greater than zero and global validation succeeds.
+- Source elements are read only when they contribute to effective destination updates.
+- No architecturally observable speculative source read is permitted.
+- No source tail element may be read.
+- No destination tail element may be written.
+- No additional vector source register may be accessed.
+
+#### 16.10.21.9 Global Configuration Validation
+
+Both instructions shall perform global configuration validation before evaluating no-operation conditions.
+
+Global validation includes:
+
+- Element-organization validity.
+- Source and destination organization compatibility.
+- VLEN architectural validity.
+- Element-capacity validation under SV-012.
+- Valid selection-mask register identification.
+
+An invalid configuration shall generate the applicable precise architectural exception.
+
+A no-operation condition shall not suppress a required configuration exception.
+
+The number of selected mask bits shall be calculated only after successful global configuration validation.
+
+No invalid configuration may be silently accepted because the selected mask happens to contain zero bits.
+
+#### 16.10.21.10 No-Operation Conditions and Evaluation Priority
+
+The following evaluation priority applies after successful global configuration validation.
+
+**Case 1 — VLEN equals zero**
+
+The instruction completes as a valid no-op.
+
+No mask register is read.
+
+No vector source or destination register is read.
+
+No vector register is modified.
+
+No mask, source, or destination dependency is generated.
+
+**Case 2 — VLEN greater than zero**
+
+The explicitly selected mask register is read.
+
+Only mask bits corresponding to positions within VLEN are evaluated.
+
+K is determined from those bits.
+
+A RAW dependency is established on the selected mask register.
+
+**Case 3 — K equals zero**
+
+The instruction completes as a valid no-op.
+
+No vector source elements are read.
+
+No destination vector elements are read.
+
+No destination vector elements are written.
+
+No vector source or destination dependency is generated.
+
+The mask RAW dependency remains applicable.
+
+**Case 4 — K greater than zero**
+
+The instruction prepares the ordered source-to-destination mapping defined by the applicable VCOMPRESS or VEXPAND semantics.
+
+Only required source elements and destination preservation state may be accessed.
+
+The instruction proceeds to atomic destination commitment after successful preparation and validation.
+
+#### 16.10.21.11 Architectural Dependency Rules
+
+All dependencies shall comply with SV-020.
+
+The following dependency rules apply:
+
+| Condition | Mask RAW | Source RAW | Destination RAW | Destination WAW |
+|---|---|---|---|---|
+| VLEN = 0 | No | No | No | No |
+| K = 0 | Yes | No | No | No |
+| VCOMPRESS, 0 < K < VLEN | Yes | Selected source elements | Yes, for active destination positions K through VLEN-1 | Yes |
+| VCOMPRESS, K = VLEN | Yes | All active source elements | No | Yes |
+| VEXPAND, 0 < K < VLEN | Yes | Source elements 0 through K-1 | Yes, for unselected active destination positions | Yes |
+| VEXPAND, K = VLEN | Yes | All active source elements | No | Yes |
+
+The destination RAW dependency is required when one or more active destination positions must preserve their previous architectural values.
+
+Tail preservation does not independently generate an architectural destination RAW dependency.
+
+A destination WAW dependency is required whenever at least one destination element is effectively updated.
+
+Source RAW dependencies shall identify the source values actually required by the operation.
+
+The selected mask register shall generate a RAW dependency whenever it is read.
+
+No dependency shall be generated for an architectural operand that the applicable no-op condition makes unnecessary to read.
+
+WAR and WAW dependencies involving other architectural resources remain governed by SV-020.
+
+#### 16.10.21.12 Aliasing and Snapshot Semantics
+
+Source/destination register aliasing is permitted.
+
+All required source values shall represent the architectural state preceding the instruction.
+
+The following architectural state shall remain logically stable throughout execution:
+
+- VLEN.
+- Selected mask state.
+- Element organization.
+- Required source values.
+- Pre-instruction destination values required for preservation.
+
+When source and destination alias, all source reads shall use the pre-instruction architectural snapshot.
+
+Destination updates shall not alter source values still required by the operation.
+
+The operation shall not observe a mixture of incompatible architectural versions of its operands.
+
+Snapshot and dependency mechanisms shall comply with SV-020.
+
+#### 16.10.21.13 Atomic Destination Commitment
+
+Both instructions require atomic architectural destination commitment.
+
+All effective destination updates shall become architecturally visible as one operation.
+
+The commit shall preserve every destination element that is not authorized for modification.
+
+For VCOMPRESS, all destination elements from K through VLEN-1 shall preserve their pre-instruction values.
+
+For VEXPAND, all unselected destination elements within VLEN shall preserve their pre-instruction values.
+
+All destination tail elements shall preserve their pre-instruction values.
+
+If an exception occurs before successful commitment, the complete pre-instruction destination value shall remain architecturally preserved.
+
+Internal execution may span multiple cycles, segments, lanes, or physical processing units.
+
+Internal partial execution shall not authorize partial architectural destination writeback.
+
+#### 16.10.21.14 Exception and Recovery Behavior
+
+Configuration and capacity validation shall follow SV-012.
+
+Precise exception and recovery behavior shall follow SV-019.
+
+Invalid organization, incompatible source/destination organization, or invalid VLEN/capacity configuration shall be reported before destination commitment.
+
+A zero selection cardinality is not an exception.
+
+No valid selection pattern shall generate an exception merely because some active destination positions remain unchanged.
+
+An exception before commitment shall prevent all destination updates.
+
+No partial destination state may become architecturally visible.
+
+Recovery and restart behavior shall follow the applicable SV-019 mechanisms.
+
+#### 16.10.21.15 Concurrency and Architectural Isolation
+
+Concurrent VCOMPRESS and VEXPAND operations shall comply with SV-020.
+
+Each operation shall use a coherent architectural snapshot of its required operands.
+
+The architecture shall prohibit combining operand versions from incompatible architectural states.
+
+Concurrent operations shall not observe each other's partially committed destination state.
+
+RAW, WAR, and WAW dependencies shall preserve the correct source values and architectural write ordering.
+
+The order of physical completion shall not independently determine architectural commitment order.
+
+Each instruction retains its own atomicity and precise exception boundary.
+
+Snapshot and dependency mechanisms shall not prescribe a specific physical implementation.
+
+#### 16.10.21.16 Determinism and Implementation Independence
+
+The architectural result shall be deterministic.
+
+Equivalent instructions operating on equivalent initial architectural states shall produce identical architectural results.
+
+The result shall not depend on:
+
+- Number of physical vector execution units.
+- Physical VRF organization.
+- Internal lane distribution.
+- Datapath width.
+- Pipeline depth.
+- Scheduling strategy.
+- Internal memory architecture.
+- Compiler or microarchitectural optimization.
+
+Implementations may use different execution mechanisms only when they preserve the complete architectural contract.
+
+#### 16.10.21.17 Architectural State Preservation
+
+VCOMPRESS and VEXPAND shall not modify:
+
+- Scalar registers.
+- VLEN.
+- Mask registers.
+- Arithmetic flags.
+- Numeric architectural state.
+- Vector registers other than the explicitly selected destination.
+- Memory.
+- Tensor architectural state.
+- DMA architectural state.
+
+The instructions do not initiate memory transactions or tensor/DMA operations.
+
+Only the architectural reads, dependencies, exception state when applicable, and destination updates explicitly defined by SV-031 are permitted.
+
+#### 16.10.21.18 Architectural Completion
+
+An instruction is architecturally completed only after:
+
+1. Required global validation succeeds.
+2. Required operand snapshots are coherent and valid.
+3. The selected mask has been evaluated when required.
+4. The ordered source-to-destination mapping has been evaluated.
+5. All effective destination updates have been prepared.
+6. The atomic destination commit has completed, when updates exist.
+
+A valid no-op may complete without vector destination commitment.
+
+An exception shall terminate the operation through the applicable exception mechanism and shall not be reported as successful completion.
+
+Physical execution completion alone does not establish architectural completion.
+
+#### 16.10.21.19 Approval Boundary
+
+SV-031 establishes semantic approval for VCOMPRESS and VEXPAND.
+
+It does not establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification.
+- Physical implementation.
+- Synthesis authorization.
+- Achievement of the 300 MHz target.
+
+All such activities remain subject to their independent architectural, implementation, verification, and authorization gates.
+
+**SV-031 Status:** APPROVED — SEMANTIC APPROVAL ONLY.
+
+**Synthesis authorization:** NOT APPROVED.
+
 ## 16.11 Vector Reduction Operations
 
 ### 16.11.1 Operation Inventory
