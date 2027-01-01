@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.13.0`
+- Document Version: `0.14.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -7603,6 +7603,252 @@ SV-027 does not establish:
 
 All additional operation classes or format extensions require separate architectural review and explicit approval.
 
+
+# 16.21 Vector Arithmetic Execution Semantics
+
+This section establishes the approved architectural execution semantics for the mandatory vector arithmetic operations VADD, VSUB, VMUL and VMAC identified by SV-032.
+
+SV-033 defines their element correspondence, operand model, VLEN interaction, predication, tail preservation, operand snapshots, register aliasing, destination commitment, dependencies, concurrency and deterministic architectural behavior.
+
+Numeric representation, format compatibility, arithmetic precision, overflow, saturation, rounding and numerical exception behavior remain subject to SV-008, SV-009 and the applicable Numeric Architecture authority.
+
+## 16.21.1 Architectural Operation Model
+
+The mandatory vector arithmetic operations are:
+
+| Operation | Architectural operation | Sources | Destination |
+|---|---|---|---|
+| VADD | Element-wise addition | VA, VB | VD |
+| VSUB | Element-wise subtraction | VA, VB | VD |
+| VMUL | Element-wise multiplication | VA, VB | VD |
+| VMAC | Multiply-accumulate | VA, VB, previous VD | VD |
+
+All four operations use the architectural vector register model and operate on corresponding logical elements.
+
+VADD, VSUB and VMUL independently apply their respective operation to each participating logical element.
+
+VMAC independently applies multiplication and accumulation to each participating logical element, using the pre-instruction value of the corresponding destination element as the accumulator.
+
+For each participating logical element i, the functional relationship of VMAC is:
+
+`VD_new[i] = VD_old[i] + (VA[i] × VB[i])`
+
+This expression establishes the architectural operand relationship only. It does not establish evaluation precision, intermediate representation, accumulation precision, rounding, overflow, saturation or numerical exception behavior.
+
+VMAC retains an independent architectural operation identity. It shall not be treated as implicitly equivalent to a separate VMUL instruction followed by a separate VADD instruction.
+
+## 16.21.2 Logical Element Correspondence
+
+The operations use identical logical element indices across their corresponding vector operands.
+
+For each participating logical element i:
+
+1. VA[i] and VB[i] are the corresponding source elements.
+2. VD[i] is the corresponding destination element.
+3. VMAC additionally consumes the pre-instruction value VD_old[i].
+4. No implicit element permutation, displacement, reorganization or cross-lane exchange is performed.
+5. The logical correspondence is independent of physical lane organization and execution scheduling.
+
+The architecture shall preserve the defined logical element correspondence regardless of physical segmentation, execution-unit count or internal parallelism.
+
+## 16.21.3 VLEN Interaction and Element Participation
+
+The operations shall respect the architecturally applicable VLEN value.
+
+1. Only logical elements within the active vector range established by VLEN may participate.
+2. Elements outside the active range shall not participate in arithmetic evaluation.
+3. VLEN shall not be implicitly extended by an arithmetic operation.
+4. VLEN values exceeding the applicable architectural capacity shall be handled according to SV-012.
+5. VLEN equal to zero is a valid empty active range and shall not cause element arithmetic or vector operand element accesses.
+6. No implementation may infer additional active elements from physical vector width or internal execution capacity.
+
+## 16.21.4 Explicit Predication and Mask Interaction
+
+VADD, VSUB, VMUL and VMAC shall respect the applicable explicit vector predication semantics established by SV-010.
+
+For an operation supporting explicit predication:
+
+1. The selected architectural mask determines which active logical lanes participate.
+2. A mask-disabled active destination element shall preserve its pre-instruction value.
+3. A mask-enabled active destination element may participate subject to all other architectural validation and execution requirements.
+4. Mask predication shall not modify VLEN.
+5. Mask predication shall not change the mathematical identity of the selected operation.
+6. A mask-disabled element shall not become an active arithmetic element through implementation-defined behavior.
+
+Predication and tail handling remain distinct architectural mechanisms.
+
+## 16.21.5 Tail Preservation
+
+All four operations shall preserve the approved TAIL UNDISTURBED policy established by SV-013.
+
+Elements outside VLEN shall preserve their pre-instruction destination values.
+
+Tail elements shall not participate in arithmetic evaluation or generate architectural source-element accesses.
+
+Mask values corresponding to tail positions shall not convert those positions into active elements.
+
+No implementation-defined tail modification is permitted.
+
+## 16.21.6 Operand Read and Snapshot Semantics
+
+Each operation shall consume a coherent pre-instruction architectural snapshot of its required operands.
+
+The following requirements apply:
+
+1. Source values shall correspond to the architectural state applicable to the instruction under SV-020.
+2. All participating source elements shall be interpreted from a coherent operand snapshot.
+3. A source value shall not be modified by an intermediate destination writeback before its required consumption.
+4. Mask-disabled active elements shall not require unnecessary observable arithmetic operand reads.
+5. Tail elements shall not require arithmetic operand reads.
+6. VMAC shall consume the pre-instruction destination value for every participating accumulator element.
+7. Physical buffering, forwarding and execution scheduling shall not alter the architecturally required snapshot.
+
+No implementation may expose a mixture of incompatible architectural source states within one instruction.
+
+## 16.21.7 Register Aliasing
+
+Source and destination register aliasing is permitted, subject to coherent operand snapshot and destination commitment requirements.
+
+The following configurations are architecturally permitted:
+
+- VD = VA.
+- VD = VB.
+- VA = VB.
+- VA = VB = VD, where the applicable instruction operand model permits the same register selection.
+
+For VMAC, VD is both an architectural source of the pre-instruction accumulator value and the destination register.
+
+All required source and accumulator values shall be interpreted from the pre-instruction architectural state.
+
+Aliasing shall not cause intermediate results to replace source values that remain architecturally required by the instruction.
+
+## 16.21.8 VMAC Accumulator Semantics
+
+VMAC consumes two vector source operands and the pre-instruction value of its destination as the corresponding accumulator operand.
+
+For every participating logical element i, the architectural functional relationship is:
+
+`VD_new[i] = VD_old[i] + (VA[i] × VB[i])`
+
+The accumulator is the pre-instruction destination element, not an independently selected third vector register.
+
+The operation shall preserve the architectural identity of VMAC independently of VMUL and VADD.
+
+The exact numeric behavior of the multiplication, accumulation, intermediate result, evaluation precision, rounding, overflow, saturation and exceptional values remains subject to SV-008, SV-009 and the applicable Numeric Operation Profile.
+
+No fused, non-fused, extended-precision or implementation-specific numerical behavior shall be inferred solely from this semantic definition.
+
+## 16.21.9 Destination Preservation and Atomic Commitment
+
+Destination behavior shall comply with SV-019.
+
+1. Successful completion shall commit the architecturally defined destination result.
+2. Mask-disabled active elements shall preserve their pre-instruction destination values.
+3. Tail elements shall preserve their pre-instruction destination values.
+4. An exception preventing successful instruction completion shall prevent partial architectural destination commitment.
+5. The destination shall retain its pre-instruction architectural value when the instruction fails before successful completion.
+6. Internal partial results may be retained for implementation or recovery purposes but shall not become partially visible architectural destination state.
+7. Aliasing shall not weaken the atomic destination commitment requirements.
+
+No physical lane completion or internal segment completion independently establishes architectural instruction completion.
+
+## 16.21.10 Dependencies and Ordering
+
+All four operations shall obey the scalar/vector dependency and ordering requirements established by SV-020.
+
+The architecture shall preserve the required RAW, WAR and WAW dependency behavior.
+
+For VMAC, the pre-instruction destination accumulator value constitutes a required source dependency.
+
+A dependent instruction shall not observe an incomplete or partially committed arithmetic result.
+
+Independent vector arithmetic instructions may execute concurrently when their architectural dependencies and configuration state permit it.
+
+Physical scheduling and execution overlap shall not alter required architectural ordering.
+
+## 16.21.11 Exception Semantics
+
+Arithmetic operations shall follow the vector exception and recovery architecture established by SV-019.
+
+1. An instruction generating an architectural exception shall not be reported as successfully completed.
+2. The destination shall follow the atomic commitment and preservation requirements of SV-019.
+3. Previously committed architectural state shall remain valid.
+4. The faulting instruction shall preserve the required precise architectural exception boundary.
+5. Recovery behavior shall not expose partially committed vector arithmetic results.
+
+This section does not independently establish numerical exception classes, numerical exception priority or numeric exceptional-value behavior. Those subjects remain under SV-009 and the applicable system exception architecture.
+
+## 16.21.12 Concurrency and Determinism
+
+The architectural result of each operation shall be independent of physical execution organization.
+
+For identical architectural inputs, configuration state and applicable approved numeric operation profile, the operation shall produce the architecturally defined result.
+
+The result shall not depend on:
+
+- Physical lane count.
+- Vector execution-unit count.
+- Pipeline depth.
+- Internal segmentation.
+- Physical lane scheduling.
+- Execution overlap with independent instructions.
+- Internal buffering or forwarding organization.
+
+Concurrent execution shall preserve coherent operand snapshots, required dependencies, destination commitment and exception boundaries.
+
+## 16.21.13 Mandatory Verification Requirements
+
+A future conforming implementation and independent reference model shall verify at least:
+
+1. Correct logical element correspondence for VADD, VSUB, VMUL and VMAC.
+2. VLEN zero and valid active-range behavior.
+3. VLEN capacity and overflow validation according to SV-012.
+4. Explicit mask interaction and disabled-element preservation.
+5. Tail preservation.
+6. Source and destination aliasing configurations.
+7. Coherent operand snapshots.
+8. VMAC use of the pre-instruction destination as accumulator.
+9. RAW, WAR and WAW dependency behavior.
+10. Atomic destination commitment.
+11. Precise exception and recovery behavior.
+12. Concurrent execution of independent arithmetic instructions.
+13. Determinism across different physical execution organizations.
+14. Conformance to the numeric profiles when SV-008 and SV-009 are approved.
+
+Numeric test expectations shall use only formally approved numeric profiles. This section does not authorize a testbench to invent unspecified overflow, precision, rounding or exceptional-value behavior.
+
+## 16.21.14 Numeric Authority and Scope Restrictions
+
+SV-033 establishes vector arithmetic execution semantics only.
+
+The following subjects remain outside its independent authority:
+
+- Supported numeric formats and source/destination format compatibility: SV-008.
+- Integer arithmetic width and overflow behavior: applicable approved Numeric Operation Profiles.
+- Saturation behavior: applicable approved Numeric Operation Profiles.
+- Floating-point precision and intermediate representation: SV-009.
+- Floating-point accumulation precision: SV-009.
+- Rounding behavior: SV-009.
+- NaN, infinity and subnormal behavior: SV-009.
+- Numerical exception behavior: SV-009 and the applicable exception architecture.
+- Opcode allocation and binary encoding.
+- RTL implementation and qualification.
+- Physical implementation and synthesis authorization.
+
+No numeric behavior shall be inferred solely from the approval of SV-033.
+
+## 16.21.15 Architectural Decision and Approval Boundary
+
+SV-033 establishes the semantic execution contract for VADD, VSUB, VMUL and VMAC.
+
+It preserves the mandatory operation inventory established by SV-032 and the independent architectural identity of VMAC.
+
+It depends on the approved semantics of SV-010, SV-012, SV-013, SV-019 and SV-020.
+
+SV-008 and SV-009 remain authoritative for numeric format compatibility and numerical operation profiles.
+
+SV-033 approval establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -8081,6 +8327,8 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
 | SV-032 | Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
+| SV-033 | Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN, predication, tail preservation, coherent operand snapshots, aliasing, VMAC accumulator semantics, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
+
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -8158,7 +8406,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.13.0  
+**Document version:** 0.14.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -8820,7 +9068,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.13.0  
+**Document version:** 0.14.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -9619,7 +9867,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.13.0  
+**Document version:** 0.14.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -10111,6 +10359,12 @@ SV-032 has received explicit semantic approval and is integrated into Section 16
 
 SV-032 establishes operation inventory approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
+SV-033 has received explicit semantic approval and is integrated into Section 16.21. It establishes the vector arithmetic execution contract for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN, predication, tail preservation, coherent operand snapshots, register aliasing, VMAC accumulation using the pre-instruction destination value, atomic destination commitment, dependencies, exception behavior, concurrency and determinism.
+
+SV-033 preserves the independent architectural identity of VMAC. Its numeric behavior remains subject to SV-008, SV-009 and the applicable Numeric Operation Profiles.
+
+SV-033 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
+
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
@@ -10156,7 +10410,8 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-032, subsequent SV decisions, and applicable existing SV entries |
+
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-033, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -10171,8 +10426,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-032 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-033.
+1. SV-010 through SV-033 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-034.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -10754,7 +11009,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.13.0  
+**Document version:** 0.14.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -10851,7 +11106,10 @@ The following vector decisions have received explicit approval:
 
 - SV-032: Final mandatory vector arithmetic operation inventory, establishing VADD, VSUB, VMUL and VMAC as required initial operations, with VDIV, VMIN, VMAX, VNEG, VABS and VFMA deferred as candidates. VMAC retains an independent architectural identity. Numeric format compatibility and floating-point operation profiles remain subject to SV-008 and SV-009. This approval establishes operation inventory only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-Approval of SV-010 through SV-032 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+- SV-033: Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN interaction, explicit predication, tail preservation, coherent operand snapshots, register aliasing, VMAC accumulation using the pre-instruction destination value, atomic destination commitment, dependencies, exception behavior, concurrency and determinism. VMAC retains its independent architectural identity. Numeric formats, precision, overflow, saturation, rounding and numerical exception behavior remain subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
+
+Approval of SV-010 through SV-033 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
@@ -10901,4 +11159,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.13.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.14.0 — PROPOSED BASELINE**
