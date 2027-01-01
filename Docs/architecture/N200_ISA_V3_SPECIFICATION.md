@@ -5160,6 +5160,271 @@ Before implementation compliance can be claimed, verification shall demonstrate:
 
 Verification shall establish architectural state transitions and externally observable effects, not merely exception signals, internal completion flags, or successful request acceptance.
 
+# 16.19 Vector Shift Operation Semantics
+
+## 16.19.1 SV-026 — Scope and Operation Inventory
+
+**Decision ID:** SV-026  
+**Decision:** Vector Shift Operation Semantics  
+**Status:** PROPOSED — PENDING EXPLICIT APPROVAL
+
+SV-026 establishes the initial semantic definition of the following element-wise vector shift operations:
+
+| Instruction | Operation |
+|---|---|
+| VSHL | Logical left shift |
+| VSHR | Logical right shift |
+| VSAR | Arithmetic right shift |
+
+All three operations execute independently on corresponding logical elements within the architectural 512-bit Vector Register File.
+
+These operations do not define full-register 512-bit shifts.
+
+## 16.19.2 Architectural Operand Model
+
+Each operation uses three architectural vector register operands:
+
+- `VA`: Source data vector.
+- `VB`: Per-element shift amount vector.
+- `VD`: Destination vector.
+
+For every participating logical lane `i`:
+
+- `VA[i]` provides the data element.
+- `VB[i]` provides the shift amount for that data element.
+- `VD[i]` receives the resulting element.
+
+The three operands shall use the same element width and compatible element organization.
+
+The initial supported integer element formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval.
+
+Floating-point formats are outside the initial SV-026 scope.
+
+## 16.19.3 Per-Element Shift Amount Interpretation
+
+The shift amount is independently obtained from the corresponding element of `VB`.
+
+The complete bit pattern of `VB[i]` shall be interpreted as an unsigned integer, independently of the signedness interpretation of `VA[i]`.
+
+For an element width `W`, the shift amount is:
+
+`k = unsigned(VB[i])`
+
+No scalar or uniform shift amount is implied by these instructions.
+
+No modulo reduction of the shift amount by `W` is permitted.
+
+## 16.19.4 VSHL — Logical Left Shift
+
+VSHL shifts each source element toward more significant bit positions.
+
+For each logical lane `i`:
+
+`VD[i] = (VA[i] << k) mod 2^W`, when `0 <= k < W`.
+
+When `k >= W`:
+
+`VD[i] = 0`
+
+Bits shifted beyond the element's most significant bit are discarded.
+
+Zero bits enter through the least significant positions.
+
+The operation performs no signed arithmetic or numeric conversion.
+
+## 16.19.5 VSHR — Logical Right Shift
+
+VSHR shifts each source element toward less significant bit positions.
+
+For each logical lane `i`:
+
+`VD[i] = unsigned(VA[i]) >> k`, when `0 <= k < W`.
+
+When `k >= W`:
+
+`VD[i] = 0`
+
+Zero bits enter through the most significant positions.
+
+The operation does not replicate the source sign bit.
+
+## 16.19.6 VSAR — Arithmetic Right Shift
+
+VSAR shifts each source element toward less significant bit positions while replicating its most significant bit.
+
+The source element is interpreted as a signed two's-complement bit pattern for this operation.
+
+For each logical lane `i`, when `0 <= k < W`:
+
+`VD[i] = signed(VA[i]) arithmetic-right-shifted by k`
+
+When `k >= W`:
+
+- If the most significant bit of `VA[i]` is zero, the result is zero.
+- If the most significant bit of `VA[i]` is one, the result contains all ones.
+
+VSAR does not perform rounding, saturation or numeric conversion.
+
+## 16.19.7 Shift Boundary Semantics
+
+For every supported element width `W`, the following rules are mandatory:
+
+| Shift amount | VSHL | VSHR | VSAR |
+|---|---|---|---|
+| `k = 0` | Original element | Original element | Original element |
+| `0 < k < W` | Logical left shift | Logical right shift | Arithmetic right shift |
+| `k = W` | Zero | Zero | Sign fill |
+| `k > W` | Zero | Zero | Sign fill |
+
+All shift amounts are architecturally valid.
+
+A shift amount equal to or greater than the element width does not independently raise an exception.
+
+No implementation-specific shift convention is permitted.
+
+No shift amount may be truncated or reduced modulo the element width to alter these results.
+
+## 16.19.8 Element Width and Capacity
+
+The selected element format determines:
+
+- Element width `W`.
+- Logical lane organization.
+- Maximum architectural capacity.
+
+For the initial integer formats:
+
+| Format | Element width | Maximum capacity |
+|---|---:|---:|
+| INT8 | 8 bits | 64 lanes |
+| INT16 | 16 bits | 32 lanes |
+
+The architectural vector register width remains 512 bits.
+
+All source and destination operands participating in an instruction shall use the same selected element width.
+
+Unsupported element formats or incompatible operand configurations shall be rejected before destination commitment.
+
+## 16.19.9 VLEN, Predication and Tail Semantics
+
+VSHL, VSHR and VSAR shall respect the shared architectural VLEN.
+
+The following rules apply:
+
+1. Only active logical lanes within VLEN participate.
+2. Optional predication follows SV-010.
+3. When predication is selected, the mask register must be explicitly selected from M0–M7.
+4. A mask bit equal to one enables its corresponding destination lane.
+5. A mask bit equal to zero preserves its corresponding destination lane.
+6. When predication is not selected, all valid active lanes are enabled.
+7. Tail elements remain undisturbed according to SV-013.
+8. No operation may access or modify lanes beyond the selected format's capacity.
+9. VLEN equal to zero produces a valid no-op.
+10. Invalid VLEN values follow SV-012 and must be rejected before destination modification.
+
+## 16.19.10 Register Aliasing and Source Preservation
+
+Source and destination vector register aliasing is permitted.
+
+The following combinations are valid:
+
+- `VD = VA`
+- `VD = VB`
+- `VA = VB`
+- `VD = VA = VB`
+
+All source operands shall be interpreted using their pre-instruction architectural values.
+
+An implementation shall not expose intermediate destination updates as source values during the same instruction.
+
+The architectural result shall be identical whether source and destination register identifiers are equal or different.
+
+## 16.19.11 Arithmetic, Numeric and Exception Boundaries
+
+VSHL, VSHR and VSAR are bit-vector shift operations.
+
+They do not perform:
+
+- Floating-point arithmetic.
+- Numeric format conversion.
+- Rounding.
+- Saturation.
+- Sign extension beyond the selected element width.
+- Arithmetic overflow detection.
+- Arithmetic overflow exceptions.
+
+Bits discarded by a shift are not recoverable through the operation.
+
+Shift amounts greater than or equal to the element width are valid and follow Section 16.19.7.
+
+Architectural configuration exceptions, where applicable, shall follow the established exception architecture.
+
+## 16.19.12 Architectural State and Destination Commitment
+
+A successful operation shall update only the explicitly designated destination vector register.
+
+The operation shall not modify:
+
+- Unrelated vector registers.
+- Mask registers.
+- VLEN.
+- Scalar registers.
+- Unrelated architectural state.
+
+Destination commitment shall be atomic at the architectural level.
+
+If an architectural exception prevents successful completion, the destination shall retain its pre-instruction architectural value.
+
+Precise exception and recovery behavior shall follow SV-019.
+
+Dependency ordering shall follow SV-020.
+
+## 16.19.13 Determinism and Execution Independence
+
+The result of every active and enabled lane shall depend exclusively on:
+
+- Its pre-instruction `VA[i]` value.
+- Its pre-instruction `VB[i]` value.
+- The selected operation.
+- The selected element width.
+
+Results shall not depend on:
+
+- Physical lane scheduling.
+- Internal datapath width.
+- Execution segmentation.
+- Pipeline organization.
+- Physical execution parallelism.
+
+An implementation may divide a 512-bit vector into smaller physical segments, provided the complete architectural result and commitment behavior remain unchanged.
+
+## 16.19.14 SV-026 Approval Boundary
+
+SV-026 establishes semantic closure only for:
+
+- VSHL — Element-wise logical left shift.
+- VSHR — Element-wise logical right shift.
+- VSAR — Element-wise arithmetic right shift.
+
+The initial semantic scope establishes per-element shift amounts using a second vector source, unsigned shift amount interpretation, deterministic boundary behavior, and the architectural state rules defined in this section.
+
+SV-026 does not establish:
+
+- Scalar shift semantics or approval of SV-004.
+- Additional vector element formats.
+- Floating-point shift operations.
+- Rotate operations.
+- Full-register 512-bit shift operations.
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Physical implementation.
+- Synthesis authorization.
+
+All additional operation classes or format extensions require separate architectural review and explicit approval.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
