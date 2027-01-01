@@ -2236,37 +2236,6 @@ The exact exception cause encoding and cross-class priority remain subject to DC
 
 Vector lane-level exception selection and recovery behavior are defined in §16.18 (SV-019).
 
-### 16.10.10 Encoding and Implementation Restrictions
-
-This section establishes architectural operation requirements.
-
-It does not establish:
-
-- Opcode values.
-- Function codes.
-- Instruction bit layouts.
-- Index operand field positions.
-- Register field positions.
-- Immediate encoding.
-- Physical crossbar topology.
-- Lane routing architecture.
-- Pipeline organization.
-- Internal execution width.
-
-The exact index operand format, displacement operand encoding,
-and instruction-specific encoding details remain subject to
-ISA encoding closure.
-
-The VSHUFFLE candidate requires additional semantic closure
-before it can be included in the approved initial operation
-inventory.
-
-No operation described in this section is automatically
-authorized for RTL implementation.
-
-Implementation requires explicit qualification and approval
-under the architecture governance process.
-
 ### 16.10.10. SV-024 — VSHUFFLE Semantic Definition
 
 **Decision ID:** SV-024  
