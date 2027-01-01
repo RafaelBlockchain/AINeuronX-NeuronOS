@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.10.0`
+- Document Version: `0.11.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -3534,6 +3534,443 @@ SV-029 does not establish:
 The approval extends the initial VGATHER requirements of SV-015 but does not modify the approved VPERM semantics of SV-028.
 
 SV-029 establishes semantic approval only. It does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
+
+### 16.10.20 SV-030 — VSLIDEUP and VSLIDEDOWN Semantic Closure
+
+**Decision ID:** SV-030  
+**Decision:** VSLIDEUP and VSLIDEDOWN Semantic Closure  
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY  
+**Instructions:** VSLIDEUP, VSLIDEDOWN
+
+#### 16.10.20.1 Architectural Scope
+
+SV-030 establishes the complete architectural semantics of VSLIDEUP and VSLIDEDOWN.
+
+Both instructions perform register-to-register vector element movement within the active vector range.
+
+They do not perform arithmetic, numeric conversion, memory access, tensor operations, or DMA operations.
+
+The instructions operate on:
+
+- One architectural vector source register.
+- One architectural vector destination register.
+- One scalar displacement register selected from R0–R31.
+- One explicit element-organization parameter.
+- An optional explicitly selected execution mask M0–M7, when predication is enabled.
+
+The source and destination may identify the same architectural vector register.
+
+The instructions preserve the exact bits of every transferred element.
+
+#### 16.10.20.2 Element Organization
+
+Both instructions require an explicit element-organization selector.
+
+The selected organization determines:
+
+- Logical element width.
+- Number of elements available in the 512-bit architectural vector register.
+- Mapping between logical element indices and physical bit positions.
+- Applicable vector capacity validation.
+
+Only element organizations admitted by the N200 architecture are permitted.
+
+The source and destination shall use exactly the same element organization.
+
+The selected organization and VLEN must satisfy the capacity constraints established by SV-012.
+
+An incompatible organization or invalid capacity configuration shall generate the applicable architectural exception before execution side effects.
+
+The organization selector is independent of Numeric Operation Profiles.
+
+A Numeric Operation Profile shall not be inferred to select or modify the element organization.
+
+SV-030 does not introduce additional numeric formats or approve new numeric format combinations.
+
+Element movement is bit-preserving and performs no numeric conversion, extension, truncation, rounding, saturation, or normalization.
+
+The selector's binary representation and encoding remain subject to the later ISA encoding closure process.
+
+#### 16.10.20.3 Displacement Operand
+
+The displacement is obtained from one explicitly selected scalar architectural register R0–R31.
+
+The displacement is interpreted as an unsigned 32-bit integer.
+
+The complete 32-bit value shall be used.
+
+The architecture shall not:
+
+- Truncate the displacement.
+- Reduce the displacement modulo VLEN.
+- Reduce the displacement modulo the element width.
+- Interpret the displacement as a byte offset.
+- Apply implementation-defined displacement transformations.
+
+The displacement is measured exclusively in logical elements.
+
+Its meaning remains independent of the selected element width.
+
+The displacement value shall be captured before instruction execution and remain stable throughout the operation.
+
+A RAW dependency shall be established on the selected scalar register whenever its value is required.
+
+The instruction does not modify the scalar displacement register.
+
+#### 16.10.20.4 VSLIDEUP Source Mapping
+
+For each logical destination lane i within VLEN:
+
+If:
+
+`i >= displacement`
+
+the destination receives the pre-instruction source element at:
+
+`SourceIndex(i) = i - displacement`
+
+If:
+
+`i < displacement`
+
+no valid source element exists for that destination position.
+
+The destination position shall preserve its previous architectural value.
+
+No zero-fill, wraparound, repeat-last-element behavior, or implementation-defined substitution is permitted.
+
+#### 16.10.20.5 VSLIDEDOWN Source Mapping
+
+For each logical destination lane i within VLEN:
+
+A source element exists only when:
+
+`i < VLEN - displacement`
+
+When this condition is satisfied, the source index is:
+
+`SourceIndex(i) = i + displacement`
+
+The calculation shall use non-modular mathematical index semantics.
+
+No unsigned index overflow or wraparound is permitted.
+
+When no valid source element exists, the destination position shall preserve its previous architectural value.
+
+No zero-fill, wraparound, repeat-last-element behavior, or implementation-defined substitution is permitted.
+
+#### 16.10.20.6 Predication and Mask Interaction
+
+Optional explicit predication shall follow SV-010.
+
+When predication is enabled, exactly the explicitly selected architectural mask register M0–M7 shall be used.
+
+The mask controls destination-lane updates only.
+
+Mask interpretation shall be restricted to logical positions within VLEN.
+
+The mask shall not:
+
+- Modify displacement.
+- Modify source index calculation.
+- Select source registers.
+- Authorize access outside VLEN.
+- Modify mask register contents.
+
+A source element may be read even when the mask bit corresponding to that source lane is disabled, provided that the source element contributes to an enabled destination update.
+
+Mask bits are evaluated according to destination positions, not source positions.
+
+When predication is disabled, no mask register is read and no mask dependency is generated.
+
+When predication is enabled, only the selected mask register is read.
+
+#### 16.10.20.7 Selective Source Access
+
+Source reads shall be limited to elements that can contribute to an effective destination update.
+
+The following rules apply:
+
+| Destination condition | Source read | Destination update |
+|---|---|---|
+| Mask-disabled destination | No | No |
+| Mask-enabled destination with valid source | Yes | Yes |
+| Mask-enabled destination without valid source | No | No |
+| Position outside VLEN | No | No |
+
+A mask-disabled destination shall preserve its previous value.
+
+A destination position without a valid source shall preserve its previous value.
+
+The source mask bit at the corresponding source index shall not suppress a source read required by an enabled destination.
+
+No source element outside VLEN or outside the selected element organization's valid capacity may be accessed.
+
+No architecturally observable speculative source read is permitted.
+
+#### 16.10.20.8 Tail Preservation
+
+Both instructions shall comply with SV-013.
+
+Tail elements outside VLEN shall remain undisturbed.
+
+The instructions shall not:
+
+- Read source tail elements.
+- Write destination tail elements.
+- Extend VLEN implicitly.
+- Modify tail values through zero-fill or other substitution.
+
+Tail preservation is mandatory independently of predication.
+
+Preserving tail elements does not create an additional architectural RAW dependency on the destination.
+
+An implementation may use internal physical mechanisms to preserve tail bits, provided that no additional architectural dependency is exposed and the complete architectural value remains correct.
+
+#### 16.10.20.9 No-Operation Conditions and Evaluation Priority
+
+The instructions shall perform global configuration validation before evaluating no-operation conditions.
+
+Global validation includes:
+
+- Element-organization validity.
+- Source and destination organization compatibility.
+- VLEN architectural validity.
+- Element-capacity validation under SV-012.
+
+An invalid configuration shall generate the applicable precise architectural exception.
+
+A no-operation condition shall not suppress a required configuration exception.
+
+After successful global validation, the following priority applies:
+
+**Case 1 — VLEN equals zero**
+
+The instruction completes as a valid no-op.
+
+No displacement register is read.
+
+No mask register is read.
+
+No vector source or destination register is read.
+
+No vector register is modified.
+
+No corresponding operand dependency is generated.
+
+**Case 2 — VLEN greater than zero**
+
+The selected scalar displacement register is read and its value is captured.
+
+A RAW dependency is established on that register.
+
+**Case 3 — Displacement greater than or equal to VLEN**
+
+The instruction completes as a valid no-op.
+
+No mask register is read.
+
+No vector source or destination register is read.
+
+No vector register is modified.
+
+No displacement exception is generated.
+
+**Case 4 — Displacement equals zero**
+
+The instruction completes as a valid no-op.
+
+No mask register is read.
+
+No vector source or destination register is read.
+
+No vector register is modified.
+
+The displacement scalar RAW dependency remains applicable.
+
+**Case 5 — Zero less than displacement and displacement less than VLEN**
+
+The instruction evaluates its optional execution mask and performs the required selective source reads and destination updates.
+
+#### 16.10.20.10 Fully Disabled Execution Mask
+
+When explicit predication is enabled and every mask bit corresponding to a destination position within VLEN is disabled:
+
+- The instruction is valid.
+- The selected mask register is read.
+- No vector source elements are read.
+- The destination is not read.
+- The destination is not modified.
+- No vector RAW, WAR, or WAW dependency is generated by the instruction.
+- No exception is generated merely because no destination lane is enabled.
+
+#### 16.10.20.11 Architectural Dependency Rules
+
+All dependencies shall comply with SV-020.
+
+The following dependency rules apply:
+
+| Condition | Displacement RAW | Mask RAW | Source RAW | Destination RAW | Destination WAW |
+|---|---|---|---|---|---|
+| VLEN = 0 | No | No | No | No | No |
+| Displacement >= VLEN | Yes | No | No | No | No |
+| Displacement = 0 | Yes | No | No | No | No |
+| All mask bits disabled within VLEN | Yes | Yes | No | No | No |
+| No enabled destination has a valid source | Yes | If predicated | No | No | No |
+| Effective destination updates | Yes | If predicated | If source elements are required | If active destination positions must be preserved | Yes |
+
+The destination RAW dependency is required when an effective operation must preserve one or more destination positions within the active vector range.
+
+Tail preservation does not independently generate an architectural destination RAW dependency.
+
+A destination WAW dependency is required whenever at least one destination element is effectively updated.
+
+Source RAW dependencies shall identify the source register and source values actually required by the operation.
+
+WAR and WAW dependencies involving other architectural resources remain governed by SV-020.
+
+No dependency shall be generated for an architectural operand that the applicable no-op condition makes unnecessary to read.
+
+#### 16.10.20.12 Aliasing and Snapshot Semantics
+
+Source/destination register aliasing is permitted.
+
+All required source values shall represent the architectural state preceding the instruction.
+
+The displacement value, applicable VLEN, selected mask state, element organization, and required source values shall remain logically stable throughout execution.
+
+Destination updates shall not alter source values still required by the operation.
+
+When source and destination alias, all source reads shall use the pre-instruction architectural snapshot.
+
+The operation shall not observe a mixture of incompatible architectural versions of its operands.
+
+#### 16.10.20.13 Validation and Exception Behavior
+
+Configuration and capacity validation shall follow SV-012.
+
+Precise exception and recovery behavior shall follow SV-019.
+
+An invalid configuration shall be reported before destination commitment.
+
+Absence of a valid source lane is not an exception.
+
+A displacement greater than or equal to VLEN is not an exception.
+
+A zero displacement is not an exception.
+
+An exception before commitment shall prevent all destination updates.
+
+No partial destination state may become architecturally visible.
+
+Recovery and restart behavior shall follow the applicable SV-019 mechanisms.
+
+#### 16.10.20.14 Atomic Destination Commitment
+
+Both instructions require atomic architectural destination commitment.
+
+All effective destination updates shall become architecturally visible as one operation.
+
+The commit shall preserve every destination element that is not authorized for modification.
+
+If an exception occurs before successful commitment, the complete pre-instruction destination value shall remain architecturally preserved.
+
+Internal execution may span multiple cycles, segments, lanes, or physical processing units.
+
+Internal partial execution shall not authorize partial architectural destination writeback.
+
+#### 16.10.20.15 Concurrency and Architectural Isolation
+
+Concurrent VSLIDEUP and VSLIDEDOWN operations shall comply with SV-020.
+
+Each operation shall use a coherent architectural snapshot of its required operands.
+
+The architecture shall prohibit combining operand versions from incompatible architectural states.
+
+Concurrent operations shall not observe each other's partially committed destination state.
+
+RAW, WAR, and WAW dependencies shall preserve the correct source values and architectural write ordering.
+
+The order of physical completion shall not independently determine architectural commitment order.
+
+Each instruction retains its own atomicity and precise exception boundary.
+
+Snapshot and dependency mechanisms shall not prescribe a specific physical implementation.
+
+#### 16.10.20.16 Determinism and Implementation Independence
+
+The architectural result shall be deterministic.
+
+Equivalent instructions operating on equivalent initial architectural states shall produce identical architectural results.
+
+The result shall not depend on:
+
+- Number of physical vector execution units.
+- Physical VRF organization.
+- Internal lane distribution.
+- Datapath width.
+- Pipeline depth.
+- Scheduling strategy.
+- Internal memory architecture.
+- Compiler or microarchitectural optimization.
+
+Implementations may use different execution mechanisms only when they preserve the complete architectural contract.
+
+#### 16.10.20.17 Architectural State Preservation
+
+VSLIDEUP and VSLIDEDOWN shall not modify:
+
+- Scalar registers.
+- VLEN.
+- Mask registers.
+- Arithmetic flags.
+- Numeric architectural state.
+- Vector registers other than the explicitly selected destination.
+- Memory.
+- Tensor architectural state.
+- DMA architectural state.
+
+The instructions do not initiate memory transactions or tensor/DMA operations.
+
+Only the architectural reads, dependencies, exception state when applicable, and destination updates explicitly defined by SV-030 are permitted.
+
+#### 16.10.20.18 Architectural Completion
+
+An instruction is architecturally completed only after:
+
+1. Required global validation succeeds.
+2. Required operand snapshots are coherent and valid.
+3. All effective source mappings have been evaluated.
+4. All effective destination updates have been prepared.
+5. The atomic destination commit has completed, when updates exist.
+
+A valid no-op may complete without vector destination commitment.
+
+An exception shall terminate the operation through the applicable exception mechanism and shall not be reported as successful completion.
+
+Physical execution completion alone does not establish architectural completion.
+
+#### 16.10.20.19 Approval Boundary
+
+SV-030 establishes semantic approval for VSLIDEUP and VSLIDEDOWN.
+
+It does not establish:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification.
+- Physical implementation.
+- Synthesis authorization.
+- Achievement of the 300 MHz target.
+
+All such activities remain subject to their independent architectural, implementation, verification, and authorization gates.
+
+**SV-030 Status:** APPROVED — SEMANTIC APPROVAL ONLY.
+
+**Synthesis authorization:** NOT APPROVED.
 
 ## 16.11 Vector Reduction Operations
 
@@ -9881,4 +10318,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.10.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.11.0 — PROPOSED BASELINE**
