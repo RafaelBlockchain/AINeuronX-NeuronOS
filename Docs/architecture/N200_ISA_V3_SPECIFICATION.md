@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.12.0`
+- Document Version: `0.13.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -1716,24 +1716,68 @@ Instruction-specific exceptions require explicit architectural definition and ap
 
 ## 16.5 Vector Arithmetic Operations
 
-The proposed vector arithmetic inventory is:
+The initial mandatory vector arithmetic operation inventory is established by SV-032.
+
+### 16.5.1 Mandatory Operations
+
+The following operations constitute the mandatory initial vector arithmetic inventory:
 
 | Operation | Description | Status |
 |---|---|---|
 | VADD | Element-wise addition | Required |
 | VSUB | Element-wise subtraction | Required |
 | VMUL | Element-wise multiplication | Required |
-| VDIV | Element-wise division | Candidate |
-| VMIN | Element-wise minimum | Candidate |
-| VMAX | Element-wise maximum | Candidate |
-| VNEG | Element-wise negation | Candidate |
-| VABS | Element-wise absolute value | Candidate |
-| VMAC | Multiply-accumulate | Required baseline capability |
-| VFMA | Fused multiply-add | Candidate |
+| VMAC | Multiply-accumulate | Required |
 
-The final ISA must define the supported formats for every operation.
+VMAC is retained as an independent architectural operation capability. Its architectural identity shall not be treated as implicitly equivalent to a sequence consisting of VMUL followed by VADD.
 
-The inclusion of a format in the architectural evaluation set does not automatically establish support for every operation.
+The final semantics of VMAC, including its accumulation behavior and applicable numerical requirements, shall be established through the relevant architectural and Numeric Operation Profile decisions.
+
+### 16.5.2 Deferred Candidate Operations
+
+The following operations are not part of the mandatory initial vector arithmetic inventory:
+
+| Operation | Description | Status |
+|---|---|---|
+| VDIV | Element-wise division | Deferred candidate |
+| VMIN | Element-wise minimum | Deferred candidate |
+| VMAX | Element-wise maximum | Deferred candidate |
+| VNEG | Element-wise negation | Deferred candidate |
+| VABS | Element-wise absolute value | Deferred candidate |
+| VFMA | Fused multiply-add | Deferred candidate |
+
+Their deferred status does not prohibit their consideration in a future architectural extension or subsequent ISA revision.
+
+No implementation or compatibility requirement shall be inferred for these candidates from their presence in this table.
+
+### 16.5.3 Numeric Format and Operation Profile Authority
+
+The inclusion of an operation in the mandatory inventory does not automatically establish support for every numeric format.
+
+Supported numeric formats and source/destination format combinations for each vector operation remain subject to SV-008.
+
+Vector floating-point operation profiles, including precision, intermediate representation, accumulation, rounding, exceptional values and numerical exception behavior, remain subject to SV-009 and the applicable Numeric Architecture authority.
+
+No universal numerical behavior shall be inferred solely from an operation's inclusion in the inventory.
+
+### 16.5.4 Architectural Scope and Approval Boundary
+
+SV-032 closes the initial mandatory vector arithmetic operation inventory.
+
+This decision establishes operation classification only. It does not independently define:
+
+- Numeric format compatibility.
+- Integer overflow or saturation behavior.
+- Floating-point precision or rounding behavior.
+- Accumulation precision or intermediate representation.
+- Numerical exception behavior.
+- Opcode allocation or binary encoding.
+- RTL implementation or qualification.
+- Physical implementation or synthesis authorization.
+
+All applicable architectural state, VLEN, mask, tail, dependency and exception requirements remain governed by their respective approved decisions.
+
+SV-032 establishes semantic inventory approval only and does not authorize implementation.
 
 ## 16.6 Vector Integer Arithmetic Semantics
 
@@ -8011,7 +8055,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-004 | Scalar shift boundary behavior | PENDING |
 | SV-005 | Scalar immediate construction rules | PENDING |
 | SV-006 | Extended scalar multiplication result | PENDING |
-| SV-007 | Final vector arithmetic operation inventory | PENDING |
+| SV-007 | Final vector arithmetic operation inventory | APPROVED |
 | SV-008 | Supported numeric formats per vector operation | PENDING |
 | SV-009 | Vector floating-point operation profiles | PENDING |
 | SV-010 | Vector mask selection semantics | APPROVED |
@@ -8036,6 +8080,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
+| SV-032 |	Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -10062,6 +10107,10 @@ No decision may be considered closed solely because it appears in an instruction
 
 ## 38.9 Master ISA v3 Closure Roadmap and Dependency Register
 
+SV-032 has received explicit semantic approval and is integrated into Section 16.5. Its approval closes SV-007 and establishes the initial mandatory vector arithmetic operation inventory as VADD, VSUB, VMUL and VMAC. VDIV, VMIN, VMAX, VNEG, VABS and VFMA remain deferred candidates. SV-008 and SV-009 remain pending and retain authority over numeric format compatibility and vector floating-point operation profiles, respectively.
+
+SV-032 establishes operation inventory approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
@@ -10107,7 +10156,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-031, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-032, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -10122,8 +10171,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-031 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-032.
+1. SV-010 through SV-032 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-033.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -10346,7 +10395,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-031. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-032. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -10800,6 +10849,8 @@ The following vector decisions have received explicit approval:
 
 - SV-031: VCOMPRESS and VEXPAND semantic closure, including explicit selection-mask interpretation, ordered source compaction and destination expansion, selection cardinality, VLEN and tail behavior, selective source and destination accesses, architectural dependency rules, source/destination aliasing, coherent operand snapshots, atomic destination commitment, precise exception behavior, concurrency isolation, deterministic execution, and architectural state preservation. The selection mask is an operation operand and does not establish independent execution predication.
 
+- SV-032: Final mandatory vector arithmetic operation inventory, establishing VADD, VSUB, VMUL and VMAC as required initial operations, with VDIV, VMIN, VMAX, VNEG, VABS and VFMA deferred as candidates. VMAC retains an independent architectural identity. Numeric format compatibility and floating-point operation profiles remain subject to SV-008 and SV-009. This approval establishes operation inventory only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
 Approval of SV-010 through SV-031 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
@@ -10850,4 +10901,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.12.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.13.0 — PROPOSED BASELINE**
