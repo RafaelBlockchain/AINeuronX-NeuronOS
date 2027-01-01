@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.8.0`
+- Document Version: `0.9.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -8573,7 +8573,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-027, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-028, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -8812,7 +8812,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-027. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-028. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -9302,4 +9302,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.8.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.9.0 — PROPOSED BASELINE**
