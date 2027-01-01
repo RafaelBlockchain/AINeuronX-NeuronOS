@@ -8080,7 +8080,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
-| SV-032 |	Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
+| SV-032 | Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
