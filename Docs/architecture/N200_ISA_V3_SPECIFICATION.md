@@ -8080,7 +8080,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
-| SV-032 |	Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA
+| SV-032 |	Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -8158,7 +8158,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.12.0  
+**Document version:** 0.13.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -8820,7 +8820,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.12.0  
+**Document version:** 0.13.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -9619,7 +9619,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.12.0  
+**Document version:** 0.13.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -10754,7 +10754,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.12.0  
+**Document version:** 0.13.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -10851,7 +10851,7 @@ The following vector decisions have received explicit approval:
 
 - SV-032: Final mandatory vector arithmetic operation inventory, establishing VADD, VSUB, VMUL and VMAC as required initial operations, with VDIV, VMIN, VMAX, VNEG, VABS and VFMA deferred as candidates. VMAC retains an independent architectural identity. Numeric format compatibility and floating-point operation profiles remain subject to SV-008 and SV-009. This approval establishes operation inventory only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-Approval of SV-010 through SV-031 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+Approval of SV-010 through SV-032 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
