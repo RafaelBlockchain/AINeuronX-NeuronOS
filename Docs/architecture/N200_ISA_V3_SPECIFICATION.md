@@ -5166,7 +5166,7 @@ Verification shall establish architectural state transitions and externally obse
 
 **Decision ID:** SV-026  
 **Decision:** Vector Shift Operation Semantics  
-**Status:** PROPOSED — PENDING EXPLICIT APPROVAL
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY
 
 SV-026 establishes the initial semantic definition of the following element-wise vector shift operations:
 
@@ -5399,14 +5399,17 @@ Results shall not depend on:
 An implementation may divide a 512-bit vector into smaller physical segments, provided the complete architectural result and commitment behavior remain unchanged.
 
 ## 16.19.14 SV-026 Approval Boundary
+SV-026 has received explicit architectural approval and is closed at the semantic specification level.
 
-SV-026 establishes semantic closure only for:
+The approval establishes semantic closure only for:
 
 - VSHL — Element-wise logical left shift.
 - VSHR — Element-wise logical right shift.
 - VSAR — Element-wise arithmetic right shift.
 
-The initial semantic scope establishes per-element shift amounts using a second vector source, unsigned shift amount interpretation, deterministic boundary behavior, and the architectural state rules defined in this section.
+The approved scope establishes per-element shift amounts using a second vector source, unsigned shift amount interpretation, deterministic boundary behavior, and the architectural state rules defined in this section.
+
+The initial supported integer element formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval.
 
 SV-026 does not establish:
 
