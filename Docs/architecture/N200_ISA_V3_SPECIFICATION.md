@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.14.0`
+- Document Version: `0.15.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -7849,6 +7849,335 @@ SV-008 and SV-009 remain authoritative for numeric format compatibility and nume
 
 SV-033 approval establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
 
+## 16.22 Vector Minimum and Maximum Operation Semantics
+
+### 16.22.1 Scope and Operation Inventory
+
+This section establishes the architectural execution semantics for the following vector operations:
+
+- `VMIN`: element-wise minimum selection.
+- `VMAX`: element-wise maximum selection.
+
+Both operations compare corresponding logical elements from two source vector registers and select one of the source elements as the destination result.
+
+The operations are element-wise. They do not perform reductions, horizontal comparisons, cross-lane comparisons, scalar comparisons, or cross-register aggregation.
+
+No additional operation is implicitly established by this section.
+
+### 16.22.2 Architectural Operand Model
+
+Each operation uses the following architectural operands:
+
+- `VA`: first source vector register.
+- `VB`: second source vector register.
+- `VD`: destination vector register.
+
+All operands belong to the architectural vector register file.
+
+The selected operation and element organization shall determine the applicable comparison interpretation.
+
+Both source operands shall use the same element width and compatible element organization for the operation.
+
+No implicit cross-format conversion, widening, narrowing, saturation, or normalization is performed by the integer operation semantics established here.
+
+Floating-point format compatibility remains subject to SV-008 and SV-009.
+
+### 16.22.3 Logical Element Correspondence
+
+For each active logical element index `i`, the operation compares:
+
+- `VA[i]`
+- `VB[i]`
+
+The selected result is written to the corresponding destination element `VD[i]`.
+
+The operation shall preserve logical element correspondence.
+
+No permutation, broadcasting, lane reordering, reduction, or cross-element comparison is implied.
+
+The architectural result shall not depend on the physical arrangement of vector lanes or execution resources.
+
+### 16.22.4 Integer Comparison Interpretation
+
+Integer minimum and maximum operations shall distinguish signed and unsigned comparison interpretation.
+
+For signed integer interpretation:
+
+- Values are interpreted using two's-complement representation.
+- `VMIN` selects the operand with the smaller signed value.
+- `VMAX` selects the operand with the greater signed value.
+
+For unsigned integer interpretation:
+
+- Values are interpreted as non-negative unsigned bit patterns.
+- `VMIN` selects the operand with the smaller unsigned value.
+- `VMAX` selects the operand with the greater unsigned value.
+
+The signed or unsigned interpretation shall be explicitly determined by the applicable architectural operation definition.
+
+An implementation shall not infer signedness from physical datapath configuration, compiler assumptions, or implementation-specific behavior.
+
+### 16.22.5 Equal Integer Operands
+
+When both integer operands represent equal values under the selected comparison interpretation, either source represents the same numerical value.
+
+For equal-width integer operands, equal values have identical bit patterns under the same interpretation.
+
+Consequently, `VMIN` and `VMAX` shall produce the same destination bit pattern for equal operands.
+
+No additional tie-breaking state or architectural side effect is introduced.
+
+### 16.22.6 Floating-Point Operation Authority
+
+Floating-point minimum and maximum behavior shall be governed exclusively by the applicable approved Numeric Operation Profile.
+
+The following behavior shall not be inferred from the integer semantics defined in this section:
+
+- Quiet NaN handling.
+- Signaling NaN handling.
+- NaN propagation or selection.
+- Positive and negative zero comparison and selection.
+- Positive and negative infinity handling.
+- Subnormal operand handling.
+- Rounding behavior.
+- Floating-point exception generation and reporting.
+
+A floating-point `VMIN` or `VMAX` operation is permitted only for source and destination format combinations explicitly authorized by SV-008 and the applicable operation profile under SV-009.
+
+If the applicable Numeric Operation Profile does not define the required behavior, the corresponding floating-point operation combination remains unsupported and shall not be treated as implicitly approved.
+
+### 16.22.7 Selected Operand Preservation
+
+For integer operations, the selected source element shall be transferred to the corresponding destination element without modifying its bit pattern.
+
+The operation shall not perform arithmetic conversion, rounding, saturation, normalization, or implicit sign extension.
+
+For floating-point operations, the selected result representation and any required handling of special values shall follow the applicable Numeric Operation Profile.
+
+The implementation shall not introduce additional transformations beyond those explicitly authorized by the applicable numeric authority.
+
+### 16.22.8 VLEN and Element Capacity
+
+The number of logical elements processed shall be determined by the architectural VLEN state and the capacity of the selected element organization.
+
+The following requirements apply:
+
+1. VLEN shall not exceed the capacity of the selected element organization.
+2. VLEN validation shall follow SV-011 and SV-012.
+3. VLEN equal to zero shall constitute a valid no-op.
+4. No element outside the valid logical range shall be accessed as an active operation element.
+5. An invalid VLEN configuration shall follow the applicable Vector Configuration Exception requirements.
+6. The destination shall remain architecturally unchanged when a configuration exception prevents successful execution.
+
+No universal element capacity shall be inferred independently of the selected element width and applicable architectural organization.
+
+### 16.22.9 Explicit Predication
+
+`VMIN` and `VMAX` may use explicit per-instruction predication.
+
+When predication is enabled:
+
+- The selected mask register shall be explicitly identified using the architectural mask selection mechanism established by SV-010.
+- Mask registers M0–M7 shall remain independently selectable.
+- A mask bit equal to one enables the corresponding destination element operation.
+- A mask bit equal to zero preserves the corresponding destination element.
+
+When predication is disabled, all valid logical elements within VLEN shall be execution-enabled.
+
+The mask selection and polarity shall not be inferred from implementation state.
+
+Predication controls architectural element execution and destination modification according to the established mask semantics.
+
+### 16.22.10 Tail Preservation
+
+Elements outside the active logical range defined by VLEN shall remain undisturbed.
+
+Tail behavior shall follow SV-013.
+
+The operation shall not:
+
+- Compare tail elements.
+- Use tail elements as active arithmetic operands.
+- Modify tail destination elements.
+- Treat tail elements as implicit padding or valid operation results.
+
+Tail preservation shall remain mandatory regardless of physical vector width, lane segmentation, or implementation parallelism.
+
+### 16.22.11 Operand Snapshot and Read Semantics
+
+The architectural operands shall be observed using a coherent pre-instruction architectural snapshot.
+
+All source values required by the operation shall correspond to the architectural state before destination commitment.
+
+This requirement applies when:
+
+- `VD` aliases `VA`.
+- `VD` aliases `VB`.
+- `VA` and `VB` identify the same register.
+- All three operands identify the same register.
+
+Elements disabled by explicit predication and elements outside VLEN shall not require an architectural comparison or destination modification.
+
+Internal prefetching, buffering, speculation, or physical operand acquisition shall not introduce architectural side effects.
+
+The final architectural result shall be equivalent to execution using the required coherent pre-instruction snapshot.
+
+### 16.22.12 Register Aliasing
+
+The following register aliasing configurations are permitted:
+
+- `VD = VA`.
+- `VD = VB`.
+- `VA = VB`.
+- `VD = VA = VB`.
+
+Aliasing shall not alter the operation's logical element correspondence or comparison interpretation.
+
+The implementation shall preserve the original source values required for all active logical elements until the operation has completed its architectural evaluation.
+
+No implementation-specific aliasing restriction may be introduced as an architectural requirement.
+
+### 16.22.13 Destination Commitment and Exception Behavior
+
+Destination commitment shall be architecturally atomic.
+
+A successful operation shall make the complete architecturally required destination update visible according to the applicable mask and tail preservation rules.
+
+If an exception prevents successful completion:
+
+- The previous architectural destination state shall be preserved.
+- No partial destination update shall become architecturally visible.
+- Exception classification, reporting, recovery, and restart behavior shall follow SV-019 and the applicable exception architecture.
+
+An implementation may use internal partial execution, buffering, or intermediate results, provided that no prohibited partial architectural destination state becomes visible.
+
+### 16.22.14 Dependencies and Ordering
+
+`VMIN` and `VMAX` shall participate in the architectural dependency and ordering model established by SV-020.
+
+The implementation shall correctly enforce:
+
+- Read-after-write (RAW) dependencies.
+- Write-after-read (WAR) dependencies.
+- Write-after-write (WAW) dependencies.
+- Dependencies involving VLEN.
+- Dependencies involving the selected mask register.
+- Dependencies involving source and destination vector registers.
+
+Register aliasing shall not weaken or bypass required dependency enforcement.
+
+Independent operations may execute concurrently when no architectural dependency or resource constraint prevents it.
+
+Architectural commitment and visibility shall remain deterministic.
+
+### 16.22.15 Concurrency and Determinism
+
+`VMIN` and `VMAX` shall produce deterministic architectural results for equivalent instruction streams and equivalent initial architectural state.
+
+The result shall not depend on:
+
+- Physical lane count.
+- Internal datapath width.
+- Pipeline depth.
+- Execution segmentation.
+- Scheduling decisions.
+- Internal buffering.
+- Backpressure.
+- Physical execution latency.
+- The degree of internal parallelism.
+
+Concurrent execution of independent vector operations shall not alter the architectural result of either operation.
+
+Implementations shall preserve the same architectural behavior regardless of their internal execution strategy.
+
+### 16.22.16 Mandatory Verification Requirements
+
+An implementation claiming compliance with SV-034 shall demonstrate, at minimum:
+
+1. Correct `VMIN` operation for signed integer operands.
+2. Correct `VMAX` operation for signed integer operands.
+3. Correct `VMIN` operation for unsigned integer operands.
+4. Correct `VMAX` operation for unsigned integer operands.
+5. Correct comparison behavior for positive and negative signed values.
+6. Correct behavior at signed minimum and maximum representable values.
+7. Correct behavior at unsigned zero and maximum representable values.
+8. Correct handling of equal operands.
+9. Correct preservation of the selected source bit pattern.
+10. Correct logical element correspondence.
+11. Correct VLEN handling.
+12. Correct VLEN-zero no-op behavior.
+13. Correct invalid-capacity exception behavior.
+14. Correct explicit mask-register selection.
+15. Correct mask-enabled destination updates.
+16. Correct preservation of mask-disabled destination elements.
+17. Correct tail preservation.
+18. Correct behavior for all permitted source/destination aliasing configurations.
+19. Correct coherent pre-instruction source snapshot behavior.
+20. Correct atomic destination commitment.
+21. Correct preservation of the previous destination state after an applicable exception.
+22. Correct RAW, WAR, and WAW dependency enforcement.
+23. Correct ordering involving VLEN and mask state.
+24. Correct deterministic behavior under concurrent independent execution.
+25. Correct architectural results across different physical lane counts, datapath widths, segmentation strategies, scheduling conditions, and backpressure scenarios.
+
+Floating-point verification shall be performed only for explicitly authorized format and operation-profile combinations.
+
+Such verification shall include all applicable NaN, signed-zero, infinity, subnormal, rounding, and exception cases required by the governing Numeric Operation Profile.
+
+Verification shall use an independent architectural reference model and shall validate complete 512-bit destination state, including preservation of elements outside the architecturally modified range.
+
+Passing instruction-acceptance or completion-signaling tests alone shall not establish compliance.
+
+### 16.22.17 Numeric Authority and Scope Restrictions
+
+SV-034 establishes the semantic execution contract for integer `VMIN` and `VMAX` and defines the architectural boundaries for their floating-point use.
+
+The following authorities remain applicable:
+
+- SV-008: Supported numeric formats and operation compatibility.
+- SV-009: Floating-point operation profiles.
+- SV-010: Explicit mask selection and predication.
+- SV-011: VLEN modification semantics.
+- SV-012: VLEN capacity and overflow exceptions.
+- SV-013: Vector tail preservation.
+- SV-019: Vector exception, recovery, and partial-completion semantics.
+- SV-020: Scalar/vector dependency and ordering semantics.
+
+SV-034 does not independently approve floating-point format combinations or numerical behavior that has not been explicitly authorized by the applicable Numeric Operation Profile.
+
+No additional arithmetic operation, numeric conversion, saturation rule, rounding mode, or exception behavior shall be inferred from this section.
+
+### 16.22.18 Architectural Decision and Approval Boundary
+
+SV-034 — Vector Minimum and Maximum Operation Semantics — is APPROVED.
+
+The approved scope establishes:
+
+- `VMIN` and `VMAX` as element-wise vector minimum and maximum operations.
+- Explicit signed and unsigned integer comparison interpretation.
+- Floating-point behavior subject to SV-008, SV-009, and the applicable Numeric Operation Profiles.
+- Logical element correspondence and selected operand preservation.
+- VLEN, explicit predication, and tail preservation.
+- Coherent pre-instruction operand snapshots and permitted register aliasing.
+- Atomic destination commitment and precise exception behavior.
+- Dependency enforcement, concurrency isolation, and deterministic architectural results.
+- Mandatory independent verification requirements.
+
+This approval establishes architectural semantic requirements only.
+
+It does not authorize:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- Instruction field allocation.
+- RTL implementation.
+- RTL qualification.
+- Physical implementation.
+- Synthesis.
+- Timing, area, or power qualification.
+
+The implementation and verification of SV-034 remain subject to the applicable architectural closure, qualification, and explicit authorization gates.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -8328,7 +8657,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
 | SV-032 | Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
 | SV-033 | Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN, predication, tail preservation, coherent operand snapshots, aliasing, VMAC accumulator semantics, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
-
+| SV-034 | Vector minimum and maximum operation semantics for VMIN and VMAX, including integer signed and unsigned comparison, floating-point numeric authority, logical element correspondence, VLEN, explicit predication, tail preservation, operand snapshots, aliasing, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -8406,7 +8735,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.14.0  
+**Document version:** 0.15.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -9068,7 +9397,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.14.0  
+**Document version:** 0.15.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -10365,6 +10694,10 @@ SV-033 preserves the independent architectural identity of VMAC. Its numeric beh
 
 SV-033 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
 
+SV-034 has received explicit semantic approval and is integrated into Section 16.22. It establishes the architectural execution semantics for VMIN and VMAX, including signed and unsigned integer comparison, floating-point numeric authority, logical element correspondence, VLEN, explicit predication, tail preservation, coherent operand snapshots, register aliasing, atomic destination commitment, dependencies, exception behavior, concurrency and determinism.
+
+SV-034 retains numeric authority under SV-008, SV-009 and the applicable Numeric Operation Profiles. It establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
+
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
@@ -10410,8 +10743,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-033, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-034, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -10426,8 +10758,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-033 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-034.
+1. SV-010 through SV-034 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-035.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -11108,8 +11440,10 @@ The following vector decisions have received explicit approval:
 
 - SV-033: Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN interaction, explicit predication, tail preservation, coherent operand snapshots, register aliasing, VMAC accumulation using the pre-instruction destination value, atomic destination commitment, dependencies, exception behavior, concurrency and determinism. VMAC retains its independent architectural identity. Numeric formats, precision, overflow, saturation, rounding and numerical exception behavior remain subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
+- SV-034: Vector minimum and maximum operation semantics for VMIN and VMAX, including element-wise execution, signed and unsigned integer comparison, floating-point numeric authority, selected operand preservation, VLEN, explicit predication, tail preservation, coherent operand snapshots, register aliasing, atomic destination commitment, precise exception behavior, dependencies, concurrency, deterministic execution and mandatory independent verification. Floating-point behavior remains subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-Approval of SV-010 through SV-033 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+
+Approval of SV-010 through SV-034 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
@@ -11159,4 +11493,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.14.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.15.0 — PROPOSED BASELINE**
