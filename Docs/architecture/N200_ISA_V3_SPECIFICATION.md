@@ -7955,7 +7955,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-026, subsequent SV decisions, and applicable existing SV entries |ntries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-026, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -7972,9 +7972,9 @@ The following rules apply:
 
 1. SV-010 through SV-026 retain their existing approval status and approved semantics.
 2. New vector decisions shall continue the SV identifier sequence beginning with SV-027.
-4. New decisions shall not duplicate an existing approved decision.
-5. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
-6. Vector semantic closure shall not imply instruction encoding or RTL authorization.
+3. New decisions shall not duplicate an existing approved decision.
+4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
+5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
 
 **Completion criteria:**
 
