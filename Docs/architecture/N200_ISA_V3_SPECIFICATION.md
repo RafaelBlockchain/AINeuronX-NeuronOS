@@ -2640,6 +2640,335 @@ Any additional VSHUFFLE pattern, multi-register source behavior, memory interact
 
 The initial SV-024 semantic scope must not be silently expanded by implementation choices.
 
+### 16.10.18 SV-028 — VPERM Indexed Vector Permutation Semantics
+
+**Decision ID:** SV-028  
+**Decision:** VPERM Indexed Vector Permutation Semantics  
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY  
+**Instruction:** VPERM
+
+SV-028 establishes the complete initial architectural semantics of VPERM as an indexed permutation operation operating on one 512-bit architectural vector source register.
+
+VPERM selects source elements through an explicit vector of unsigned indices and writes the selected elements into corresponding destination lanes.
+
+The operation is an intra-vector permutation. It does not access memory and does not implicitly obtain elements from additional vector registers.
+
+#### 16.10.18.1 Architectural Operand Model
+
+VPERM uses three architectural vector register operands:
+
+| Operand | Architectural role |
+|---|---|
+| VA | Source data vector |
+| VB | Unsigned index vector |
+| VD | Destination vector |
+
+The architectural element organization is:
+
+- VA contains the source data elements.
+- VB contains one unsigned 8-bit index for each logical destination lane.
+- VD receives the selected source data elements.
+
+The index width is fixed at 8 bits and is independent of the data element width used by VA and VD.
+
+The 8-bit index representation is an architectural operand interpretation, not a requirement to use an arithmetic Numeric Operation Profile.
+
+VA and VD must use the same selected data element format and compatible element organization.
+
+VB uses an 8-bit index organization and does not need to use the same element width as VA and VD.
+
+The operation must not implicitly read another vector data source, access memory, or obtain source elements from tail lanes.
+
+#### 16.10.18.2 Indexed Selection Semantics
+
+For every active, execution-enabled destination lane `i`, VPERM obtains the unsigned index value from `VB[i]`.
+
+The destination element is defined as:
+
+`VD[i] = VA[unsigned(VB[i])]`
+
+The selected source element is transferred without modification.
+
+Each destination lane is evaluated independently using its corresponding index element.
+
+The same source lane may be selected by multiple destination lanes.
+
+Source lanes may be omitted from the result.
+
+The operation does not require indices to be unique, sequential, monotonic, or ordered.
+
+The operation must preserve the exact bit pattern of every selected source element.
+
+No arithmetic, numeric conversion, rounding, saturation, normalization, sign extension, or floating-point interpretation is performed by the permutation itself.
+
+#### 16.10.18.3 Index Width and Interpretation
+
+Every index element in VB must be interpreted as an unsigned 8-bit integer.
+
+The interpretation is independent of:
+
+- The signedness of the source data format.
+- The numerical interpretation of VA elements.
+- The numerical interpretation of VD elements.
+- The physical datapath width.
+- Internal execution segmentation.
+
+No sign extension is permitted when interpreting an index.
+
+No modulo reduction, index wrapping, clamping, or implicit masking of index bits is permitted.
+
+#### 16.10.18.4 Valid Index Range
+
+An evaluated index must identify an active source lane within the valid architectural range:
+
+`0 <= unsigned(VB[i]) < VLEN`
+
+The source data element capacity is determined by the selected data element format.
+
+The index vector uses its independent 8-bit element organization.
+
+The operation must satisfy the architectural VLEN and capacity requirements established by SV-011 and SV-012.
+
+An index identifying a lane outside the active source range is invalid even when that lane physically exists within the 512-bit vector register.
+
+Tail elements, inactive lanes, and elements outside the active VLEN range must never be treated as valid source elements.
+
+#### 16.10.18.5 Invalid Index and Exception Semantics
+
+An evaluated index outside the valid active source range must generate a precise Vector Index Exception.
+
+The operation must not silently:
+
+- Wrap the index.
+- Clamp the index to the last valid lane.
+- Substitute zero.
+- Substitute another source element.
+- Read a tail element.
+- Read an inactive lane.
+- Use an implementation-defined value.
+
+All evaluated indices must be validated before destination commitment.
+
+If any evaluated index is invalid, the complete VPERM destination update must be suppressed.
+
+The exact exception cause encoding and cross-class exception priority remain governed by the system exception architecture.
+
+Lane-level exception selection and recovery must follow SV-019.
+
+#### 16.10.18.6 Predication and Mask Selection
+
+VPERM supports explicit instruction predication according to SV-010.
+
+The instruction must explicitly identify the selected architectural mask register M0–M7.
+
+The approved mask polarity applies:
+
+- Mask bit equal to 1 enables execution for the corresponding destination lane.
+- Mask bit equal to 0 disables execution for the corresponding destination lane.
+
+A mask-disabled destination lane must preserve its pre-instruction value.
+
+An index belonging exclusively to a mask-disabled destination lane must not be evaluated and must not generate an index exception.
+
+Execution predication controls destination-lane evaluation and write permission.
+
+It does not modify the selected mask register.
+
+The selected mask register must remain architecturally unchanged by VPERM.
+
+#### 16.10.18.7 VLEN and Element Capacity
+
+VPERM must use the architectural VLEN state.
+
+VLEN validation must follow SV-011 and SV-012.
+
+The selected data element format determines the source and destination data-lane capacity.
+
+The 8-bit index organization determines the index-vector capacity.
+
+The effective operation must satisfy the capacity requirements of both operand organizations.
+
+An invalid VLEN configuration must generate the applicable Vector Configuration Exception before destination modification.
+
+VLEN equal to zero is a valid no-op.
+
+For VLEN equal to zero:
+
+- No index is evaluated.
+- No source element is read.
+- No destination element is modified.
+- No index exception is generated.
+
+VPERM must not silently truncate VLEN or reinterpret an invalid vector configuration.
+
+#### 16.10.18.8 Tail and Inactive Element Preservation
+
+VPERM must follow the approved TAIL UNDISTURBED policy established by SV-013.
+
+Tail destination elements must preserve their pre-instruction values.
+
+Tail elements must not be evaluated as source elements.
+
+Mask-disabled active destination lanes must preserve their previous values.
+
+Index values outside the active destination range must not be evaluated.
+
+The operation must not extend the active vector range through index selection.
+
+#### 16.10.18.9 Source Snapshot and Register Aliasing
+
+Register aliasing is permitted among VA, VB, and VD.
+
+The following configurations are valid:
+
+- VA and VD are the same register.
+- VB and VD are the same register.
+- VA and VB are the same register.
+- VA, VB, and VD are all the same register.
+
+All source operands must be interpreted using their complete pre-instruction architectural register values.
+
+When VA and VB alias, the same pre-instruction register bit pattern must be interpreted independently according to the respective data-source and 8-bit index operand organizations.
+
+When VD aliases either source operand, destination writeback must not alter source values still required by the operation.
+
+The architectural result must be identical whether the register identifiers alias or differ.
+
+#### 16.10.18.10 Atomic Destination Commitment
+
+VPERM must provide atomic architectural destination commitment.
+
+The complete destination update must become architecturally visible only after:
+
+1. VLEN and operand-capacity validation.
+2. Predication determination.
+3. Evaluation of all required source indices.
+4. Validation of every evaluated index.
+5. Successful completion of the permutation.
+
+If an architectural exception occurs, VD must retain its complete pre-instruction architectural value.
+
+No partially permuted destination state may become architecturally visible.
+
+The selected mask register and all unrelated architectural state must remain unchanged.
+
+Exception reporting and recovery must follow SV-019.
+
+#### 16.10.18.11 Determinism and Execution Independence
+
+VPERM must produce identical architectural results for identical:
+
+- Pre-instruction VA state.
+- Pre-instruction VB state.
+- Pre-instruction VD state.
+- VLEN value.
+- Selected data element format.
+- Explicit execution mask configuration.
+
+The result must not depend on:
+
+- Physical lane scheduling.
+- Datapath width.
+- Internal vector segmentation.
+- Pipeline organization.
+- Execution parallelism.
+- Backpressure.
+- Internal register-file organization.
+- Implementation-specific permutation networks.
+
+An implementation may use any internal permutation network or execution organization, provided that all architectural results, exceptions, and commitment behavior remain identical.
+
+#### 16.10.18.12 Architectural Dependencies
+
+SV-028 depends on the following approved architectural decisions:
+
+| Decision | Dependency |
+|---|---|
+| SV-010 | Explicit per-instruction predication and mask selection |
+| SV-011 | VLEN modification mechanism |
+| SV-012 | VLEN range and capacity exception behavior |
+| SV-013 | Vector tail preservation |
+| SV-019 | Precise vector exceptions, destination preservation and recovery |
+| SV-020 | Dependency, ordering and architectural commitment |
+| SV-024 | Existing vector rearrangement and architectural preservation conventions |
+
+These dependencies must be preserved.
+
+SV-028 does not modify, supersede, or reopen any of these approved decisions.
+
+#### 16.10.18.13 Verification Requirements
+
+Architectural verification of VPERM must cover, at minimum:
+
+- Unsigned 8-bit index interpretation.
+- Valid indices at the first and last active source lanes.
+- Invalid indices below and above the valid active source range.
+- Repeated source indices.
+- Omitted source lanes.
+- Non-monotonic index sequences.
+- Independent data and index element organizations.
+- VLEN equal to zero.
+- Maximum valid VLEN for each supported data element organization.
+- Invalid VLEN and capacity configurations.
+- Explicit predication using M0–M7.
+- Mask-disabled lanes containing invalid index values.
+- Tail preservation.
+- VA/VD aliasing.
+- VB/VD aliasing.
+- VA/VB aliasing.
+- Complete three-register aliasing.
+- Atomic destination preservation after an invalid index.
+- Precise exception reporting and recovery.
+- Determinism across physical segmentation and execution scheduling.
+
+Verification must establish architectural results and state transitions, not merely internal completion signals or exception indicators.
+
+#### 16.10.18.14 SV-028 Approval Boundary
+
+SV-028 has received explicit architectural approval and is closed at the semantic specification level.
+
+The approval establishes semantic closure exclusively for VPERM as an indexed, intra-vector permutation operation using one data source vector, one unsigned 8-bit index vector, and one destination vector.
+
+The approval establishes:
+
+- Unsigned 8-bit index representation.
+- Independent index and data element organizations.
+- Per-destination-lane indexed selection.
+- Duplicate and non-monotonic index support.
+- Active source-range validation.
+- Precise invalid-index exception behavior.
+- Explicit predication under SV-010.
+- VLEN and capacity behavior under SV-011 and SV-012.
+- Tail preservation under SV-013.
+- Source snapshots and register aliasing.
+- Atomic destination commitment.
+- Exception recovery under SV-019.
+- Dependency and ordering compatibility under SV-020.
+- Deterministic architectural behavior independent of implementation.
+
+SV-028 does not establish:
+
+- VGATHER semantic closure.
+- VSLIDEUP or VSLIDEDOWN semantic closure.
+- VCOMPRESS or VEXPAND semantic closure.
+- Multi-register source permutation.
+- Memory gathering or memory access.
+- Additional index widths.
+- Additional data element formats.
+- Scalar permutation operations.
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification.
+- Physical implementation.
+- Synthesis authorization.
+
+Any extension to these excluded operation classes or behaviors requires separate architectural review and explicit approval.
+
+The approval of SV-028 establishes semantic approval only. It does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
+
 ## 16.11 Vector Reduction Operations
 
 ### 16.11.1 Operation Inventory
@@ -6182,6 +6511,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-025 | Vector logical and bitwise operation semantics: VAND, VOR, VXOR and VNOT | APPROVED |
 | SV-026 | Vector shift operation semantics: VSHL, VSHR and VSAR | APPROVED |
 | SV-027 | Vector rotate operation semantics: VROL and VROR | APPROVED |
+| SV-028 | VPERM indexed vector permutation semantics using unsigned 8-bit indices | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -8101,7 +8431,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-027 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, element-wise vector shifts, and element-wise vector rotations |
+| SV-001 to SV-028 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, element-wise vector shifts, element-wise vector rotations, and indexed vector permutation |
 
 The complete register is defined in Section 18.
 
@@ -8216,6 +8546,10 @@ SV-027 has received explicit semantic approval and is integrated into Section 16
 
 SV-027 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
 
+SV-028 has received explicit semantic approval and is integrated into Section 16.10.18. Its approval closes the initial semantic definition of VPERM as an indexed intra-vector permutation operation using unsigned 8-bit indices.
+
+SV-028 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+
 SV-025, SV-026 and SV-027 establish semantic approval only. None of these decisions authorizes opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
 
 ### 38.9.1 Purpose and Authority
@@ -8254,8 +8588,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-027 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-028.
+1. SV-010 through SV-028 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-029.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -8924,7 +9258,9 @@ The following vector decisions have received explicit approval:
 
 - SV-027: Vector rotate operation semantics for VROL and VROR. Both operations execute independently per logical element using VA as the source data vector and VB as the per-element rotation amount vector. Rotation amounts are interpreted as unsigned values and reduced modulo the selected element width. VROL rotates bits toward more significant positions with wraparound through the least significant positions; VROR rotates bits toward less significant positions with wraparound through the most significant positions. Initial supported integer formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval. VLEN, explicit predication, tail preservation, aliasing, source snapshots, atomic destination commitment, exception preservation, and dependency ordering follow the applicable approved architectural decisions. This approval does not establish scalar rotate semantics, floating-point rotations, cross-element or full-register rotations, multi-register rotations, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
 
-Approval of SV-010 through SV-027 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+- SV-028: VPERM indexed vector permutation semantics. VPERM uses VA as its data source, VB as an independent unsigned 8-bit index vector, and VD as its destination. Each active, execution-enabled destination lane selects the source element identified by its corresponding index. Indices must identify active source lanes within VLEN; invalid evaluated indices generate a precise Vector Index Exception without partial destination commitment. Duplicate, omitted, and non-monotonic source indices are permitted. The index organization is independent of the selected data element width. Explicit predication, VLEN, capacity validation, tail preservation, source snapshots, register aliasing, atomic destination commitment, precise exception recovery, and deterministic execution follow the approved architectural contracts. This approval does not establish VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, VEXPAND, memory gathering, multi-register permutation, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
+
+Approval of SV-010 through SV-028 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
