@@ -5428,6 +5428,287 @@ SV-026 does not establish:
 
 All additional operation classes or format extensions require separate architectural review and explicit approval.
 
+# 16.20 Vector Rotate Operation Semantics
+
+## 16.20.1 SV-027 — Scope and Operation Inventory
+
+**Decision ID:** SV-027  
+**Decision:** Vector Rotate Operation Semantics  
+**Status:** APPROVED — SEMANTIC APPROVAL ONLY
+
+SV-027 establishes the initial semantic definition of the following element-wise vector rotate operations:
+
+| Instruction | Operation |
+|---|---|
+| VROL | Rotate left |
+| VROR | Rotate right |
+
+Both operations execute independently on corresponding logical elements within the architectural 512-bit Vector Register File.
+
+Each rotation is confined to its own logical element. No bit may cross an element boundary or move between vector elements.
+
+The initial supported integer element formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval.
+
+Floating-point formats are outside the initial SV-027 scope.
+
+## 16.20.2 Architectural Operand Model
+
+Each operation uses three architectural vector register operands:
+
+- `VA`: Source data vector.
+- `VB`: Per-element rotation amount vector.
+- `VD`: Destination vector.
+
+For every participating logical lane `i`:
+
+- `VA[i]` provides the source element.
+- `VB[i]` provides the rotation amount for that element.
+- `VD[i]` receives the rotated result.
+
+The three operands shall use the same element width and compatible element organization.
+
+The rotation is independently performed for each corresponding element.
+
+No scalar or uniform rotation amount is implied by these instructions.
+
+## 16.20.3 Per-Element Rotation Amount Interpretation
+
+The rotation amount is independently obtained from the corresponding element of `VB`.
+
+The complete bit pattern of `VB[i]` shall be interpreted as an unsigned integer.
+
+For an element width `W`, the effective rotation amount is:
+
+`r = unsigned(VB[i]) mod W`
+
+The modulo operation is mandatory and applies independently to each logical element.
+
+All possible bit patterns of `VB[i]` represent valid rotation amounts.
+
+A rotation amount equal to or greater than the element width does not independently raise an exception.
+
+## 16.20.4 VROL — Rotate Left
+
+VROL rotates each source element toward more significant bit positions.
+
+For each logical lane `i`, the effective rotation amount is `r`.
+
+When `r = 0`:
+
+`VD[i] = VA[i]`
+
+When `0 < r < W`:
+
+`VD[i] = (VA[i] << r) OR (VA[i] >> (W - r))`
+
+The result is restricted to the original element width `W`.
+
+Bits shifted beyond the most significant bit re-enter through the least significant bit positions.
+
+No bits are discarded.
+
+The operation is performed independently within each element.
+
+## 16.20.5 VROR — Rotate Right
+
+VROR rotates each source element toward less significant bit positions.
+
+For each logical lane `i`, the effective rotation amount is `r`.
+
+When `r = 0`:
+
+`VD[i] = VA[i]`
+
+When `0 < r < W`:
+
+`VD[i] = (VA[i] >> r) OR (VA[i] << (W - r))`
+
+The result is restricted to the original element width `W`.
+
+Bits shifted beyond the least significant bit re-enter through the most significant bit positions.
+
+No bits are discarded.
+
+The operation is performed independently within each element.
+
+## 16.20.6 Rotation Boundary Semantics
+
+The following rules apply to every supported element width `W`:
+
+| Original rotation amount | Effective amount | VROL / VROR behavior |
+|---|---:|---|
+| `0` | `0` | Original element |
+| `0 < amount < W` | Same amount | Rotation by the effective amount |
+| `amount = W` | `0` | Original element |
+| `amount > W` | `amount mod W` | Rotation by the effective amount |
+| Positive multiple of `W` | `0` | Original element |
+
+All rotation amounts are architecturally valid.
+
+No implementation-specific rotation convention is permitted.
+
+## 16.20.7 Element Isolation and Bit Preservation
+
+VROL and VROR shall operate exclusively within each individual logical element.
+
+The operations shall not:
+
+- Transfer bits between adjacent elements.
+- Treat the complete 512-bit vector register as one rotation domain.
+- Rotate across multiple vector registers.
+- Change element ordering.
+- Perform arithmetic or numeric conversion.
+- Apply sign extension.
+- Apply saturation or normalization.
+- Perform floating-point operations or rounding.
+
+Every output element shall contain exactly the bit pattern produced by the specified rotation within that element's original width.
+
+## 16.20.8 VLEN, Predication and Tail Interaction
+
+SV-027 shall follow the approved vector architectural state rules.
+
+VLEN validation shall follow SV-011 and SV-012.
+
+Explicit predication shall follow SV-010.
+
+For each logical lane:
+
+- A participating lane enabled by the selected mask receives its rotated result.
+- A participating lane disabled by the selected mask preserves its previous destination element.
+- Elements outside the active VLEN range remain undisturbed according to SV-013.
+
+When `VLEN = 0`, the operation is a valid no-op and shall not modify the destination.
+
+An invalid VLEN configuration shall be detected before destination modification.
+
+The operations shall not access or modify elements beyond the architectural capacity of the selected format.
+
+## 16.20.9 Register Aliasing and Source Snapshot Semantics
+
+Source/destination aliasing is permitted.
+
+The following configurations are legal:
+
+- `VD = VA`.
+- `VD = VB`.
+- `VA = VB`.
+- `VD = VA = VB`.
+
+All source operands shall be read according to a pre-instruction architectural snapshot.
+
+Destination writes shall not alter source values still required by the same instruction.
+
+Aliasing shall not change the defined rotation result.
+
+## 16.20.10 Architectural Commitment and Exception Behavior
+
+A successful VROL or VROR operation shall commit its destination updates according to the architectural vector commitment rules.
+
+Destination commitment shall be atomic at the architectural instruction level.
+
+If an architectural exception prevents successful completion:
+
+- The previous destination state shall remain preserved according to the applicable exception model.
+- No partially committed register result shall become architecturally visible.
+- Exception reporting and recovery shall follow SV-019.
+- Dependency and ordering behavior shall follow SV-020.
+
+The operations shall not introduce an independent exception class for rotation amounts.
+
+## 16.20.11 Determinism and Implementation Independence
+
+The architectural result shall depend only on:
+
+- The selected operation, VROL or VROR.
+- The pre-instruction value of `VA`.
+- The pre-instruction value of `VB`.
+- The selected element width.
+- The applicable VLEN and predication state.
+
+Results shall not depend on:
+
+- Physical lane scheduling.
+- Internal datapath width.
+- Execution segmentation.
+- Pipeline organization.
+- Physical execution parallelism.
+- Internal backpressure or resource scheduling.
+
+An implementation may divide a 512-bit vector into smaller physical segments, provided the complete architectural result and commitment behavior remain unchanged.
+
+## 16.20.12 Architectural Dependencies
+
+SV-027 depends on the following approved architectural decisions:
+
+| Decision | Dependency |
+|---|---|
+| SV-010 | Explicit per-instruction predication and mask selection |
+| SV-011 | VLEN modification mechanism |
+| SV-012 | VLEN range and capacity exception behavior |
+| SV-013 | Vector tail preservation |
+| SV-019 | Exception precision, destination preservation and recovery |
+| SV-020 | Dependency, ordering and architectural commitment |
+| SV-026 | Related element-wise vector shift operand and execution conventions |
+
+These dependencies shall be preserved.
+
+SV-027 does not modify or supersede any of these decisions.
+
+## 16.20.13 Verification Requirements
+
+Architectural verification shall cover, at minimum:
+
+- VROL and VROR for INT8 and INT16.
+- Zero rotation amounts.
+- Rotation amounts smaller than the element width.
+- Rotation amounts equal to the element width.
+- Rotation amounts greater than the element width.
+- Positive multiples of the element width.
+- All-zero and all-one element patterns.
+- Alternating bit patterns.
+- Most-significant-bit and least-significant-bit wraparound.
+- Independent rotation of multiple elements.
+- VLEN boundary values and zero-length behavior.
+- Enabled and disabled mask lanes.
+- Tail preservation.
+- All permitted source/destination aliasing configurations.
+- Exception preservation and atomic destination commitment.
+- Determinism across physical segmentation and execution scheduling.
+
+Verification shall establish architectural results and state transitions, not merely internal completion signals.
+
+## 16.20.14 SV-027 Approval Boundary
+
+SV-027 has received explicit architectural approval and is closed at the semantic specification level.
+
+The approval establishes semantic closure only for:
+
+- VROL — Element-wise rotate left.
+- VROR — Element-wise rotate right.
+
+The approved scope establishes per-element rotation amounts, unsigned amount interpretation with modulo reduction by element width, independent element-local rotation, bit preservation, deterministic boundary behavior, and the architectural state rules defined in this section.
+
+The initial supported integer element formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval.
+
+SV-027 does not establish:
+
+- Scalar rotate semantics.
+- Additional vector element formats.
+- Floating-point rotation operations.
+- Cross-element rotations.
+- Full-register 512-bit rotations.
+- Multi-register rotations.
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Physical implementation.
+- Synthesis authorization.
+
+All additional operation classes or format extensions require separate architectural review and explicit approval.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -5900,6 +6181,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-024 | VSHUFFLE semantic closure | APPROVED |
 | SV-025 | Vector logical and bitwise operation semantics: VAND, VOR, VXOR and VNOT | APPROVED |
 | SV-026 | Vector shift operation semantics: VSHL, VSHR and VSAR | APPROVED |
+| SV-027 | Vector rotate operation semantics: VROL and VROR | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -7819,7 +8101,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-026 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, and element-wise vector shifts |
+| SV-001 to SV-027 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, element-wise vector shifts, and element-wise vector rotations |
 
 The complete register is defined in Section 18.
 
@@ -7930,9 +8212,11 @@ SV-025 has received semantic approval and is integrated into Section 16.9. Its a
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
 
-SV-026 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+SV-027 has received explicit semantic approval and is integrated into Section 16.20. Its approval closes the initial semantic definition of VROL and VROR as element-wise vector rotate operations using per-element rotation amounts supplied by a second vector source.
 
-Both SV-025 and SV-026 establish semantic approval only. Neither decision authorizes opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
+SV-027 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+
+SV-025, SV-026 and SV-027 establish semantic approval only. None of these decisions authorizes opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
 
 ### 38.9.1 Purpose and Authority
 
@@ -7955,7 +8239,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-026, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-027, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -7970,8 +8254,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-026 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-027.
+1. SV-010 through SV-027 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-028.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -8194,7 +8478,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-026. Subsequent vector decisions shall maintain           compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-027. Subsequent vector decisions shall maintain compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -8638,7 +8922,9 @@ The following vector decisions have received explicit approval:
 
 - SV-026: Vector shift operation semantics for VSHL, VSHR, and VSAR. The three operations execute independently per logical element using VA as the source data vector and VB as the per-element shift amount vector. Shift amounts are interpreted as unsigned values, without modulo reduction by element width. VSHL performs logical left shift, VSHR performs logical right shift, and VSAR performs arithmetic right shift using two's-complement sign interpretation. For shift amounts equal to or greater than the element width, VSHL and VSHR produce zero, while VSAR produces sign fill. Initial supported integer formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval. VLEN, explicit predication, tail preservation, aliasing, source snapshots, atomic destination commitment, exception preservation, and dependency ordering follow the applicable approved architectural decisions. This approval does not establish scalar shift semantics, floating-point shifts, rotate operations, full-register shifts, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
 
-Approval of SV-010 through SV-026 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+- SV-027: Vector rotate operation semantics for VROL and VROR. Both operations execute independently per logical element using VA as the source data vector and VB as the per-element rotation amount vector. Rotation amounts are interpreted as unsigned values and reduced modulo the selected element width. VROL rotates bits toward more significant positions with wraparound through the least significant positions; VROR rotates bits toward less significant positions with wraparound through the most significant positions. Initial supported integer formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval. VLEN, explicit predication, tail preservation, aliasing, source snapshots, atomic destination commitment, exception preservation, and dependency ordering follow the applicable approved architectural decisions. This approval does not establish scalar rotate semantics, floating-point rotations, cross-element or full-register rotations, multi-register rotations, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
+
+Approval of SV-010 through SV-027 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
