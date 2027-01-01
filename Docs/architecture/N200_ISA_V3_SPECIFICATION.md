@@ -5899,6 +5899,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-023 | Architectural mask manipulation instruction semantics | APPROVED |
 | SV-024 | VSHUFFLE semantic closure | APPROVED |
 | SV-025 | Vector logical and bitwise operation semantics: VAND, VOR, VXOR and VNOT | APPROVED |
+| SV-026 | Vector shift operation semantics: VSHL, VSHR and VSAR | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -7818,7 +7819,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-025 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, and vector logical and bitwise operations |
+| SV-001 to SV-026 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, vector logical and bitwise operations, and element-wise vector shifts |
 
 The complete register is defined in Section 18.
 
@@ -7927,7 +7928,11 @@ No decision may be considered closed solely because it appears in an instruction
 
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
-SV-025 does not complete W1. Remaining vector architectural questions and any applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
+
+SV-026 does not complete W1. Remaining vector architectural questions and applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
+
+Both SV-025 and SV-026 establish semantic approval only. Neither decision authorizes opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis.
 
 ### 38.9.1 Purpose and Authority
 
@@ -7950,7 +7955,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-025 onward and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-026, subsequent SV decisions, and applicable existing SV entries |ntries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -7965,11 +7970,11 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-024 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-025.
-3. New decisions shall not duplicate an existing approved decision.
-4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
-5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
+1. SV-010 through SV-026 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-027.
+4. New decisions shall not duplicate an existing approved decision.
+5. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
+6. Vector semantic closure shall not imply instruction encoding or RTL authorization.
 
 **Completion criteria:**
 
@@ -8189,7 +8194,7 @@ A workstream may be marked COMPLETE only when:
 The following dependency rules are mandatory:
 
 1. Numeric architectural closure shall precede final approval of every dependent numerical operation and format combination.
-2. Vector semantic closure shall preserve SV-010 through SV-024.
+2. Vector semantic closure shall preserve the approved semantics of SV-010 through SV-026. Subsequent vector decisions shall maintain           compatibility with these approved architectural contracts unless a documented contradiction or architectural defect is formally reviewed through the applicable decision process.
 3. Tensor closure shall use approved numeric and memory contracts.
 4. DMA closure shall be consistent with memory ordering, transaction identity and system recovery.
 5. Control and system closure shall integrate vector, tensor, memory and DMA exception behavior.
@@ -8631,7 +8636,9 @@ The following vector decisions have received explicit approval:
 
 - SV-025: Vector logical and bitwise operation semantics for VAND, VOR, VXOR, and VNOT. All four operations execute independently per logical element within the 512-bit vector register architecture. The selected element width determines lane organization and capacity. VAND, VOR, and VXOR operate on corresponding elements from two source vectors; VNOT operates on one source vector. Operations are bit-level only and perform no arithmetic, numeric conversion, rounding, saturation, or normalization. Explicit predication follows SV-010, VLEN behavior follows SV-011 and SV-012, and tail elements remain undisturbed according to SV-013. Source/destination aliasing is permitted with pre-instruction source snapshots. Destination commitment is atomic, and exceptions preserve the previous destination state under SV-019. Execution is deterministic and independent of physical scheduling or datapath segmentation. This approval does not allocate opcodes or binary encodings and does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
 
-Approval of SV-010 through SV-025 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+- SV-026: Vector shift operation semantics for VSHL, VSHR, and VSAR. The three operations execute independently per logical element using VA as the source data vector and VB as the per-element shift amount vector. Shift amounts are interpreted as unsigned values, without modulo reduction by element width. VSHL performs logical left shift, VSHR performs logical right shift, and VSAR performs arithmetic right shift using two's-complement sign interpretation. For shift amounts equal to or greater than the element width, VSHL and VSHR produce zero, while VSAR produces sign fill. Initial supported integer formats are INT8 and INT16, subject to the applicable architectural format inventory and its formal approval. VLEN, explicit predication, tail preservation, aliasing, source snapshots, atomic destination commitment, exception preservation, and dependency ordering follow the applicable approved architectural decisions. This approval does not establish scalar shift semantics, floating-point shifts, rotate operations, full-register shifts, opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation, or synthesis authorization.
+
+Approval of SV-010 through SV-026 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
