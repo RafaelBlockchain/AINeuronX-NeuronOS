@@ -2,7 +2,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.7.0`
+- Document Version: `0.8.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -2266,6 +2266,92 @@ authorized for RTL implementation.
 
 Implementation requires explicit qualification and approval
 under the architecture governance process.
+
+### 16.10.10. SV-024 — VSHUFFLE Semantic Definition
+
+**Decision ID:** SV-024  
+**Status:** APPROVED — SEMANTIC CLOSURE  
+**Instruction:** VSHUFFLE
+
+VSHUFFLE provides deterministic, fixed-pattern element rearrangement
+within a single 512-bit vector register.
+
+The initial approved semantic scope includes three patterns:
+
+- INTERLEAVE
+- DEINTERLEAVE
+- REVERSE
+
+VSHUFFLE operates on one source vector register and produces one
+destination vector register.
+
+The operation does not combine multiple source registers and does
+not access memory.
+
+The source register is read from the architectural state existing
+before instruction execution. Source/destination aliasing is permitted.
+
+The destination update is atomic. No partial destination writeback
+is architecturally visible.
+
+### 16.10.11. VSHUFFLE Explicit Control Parameters
+
+Every VSHUFFLE operation requires two explicit parameters:
+
+1. PATTERN
+2. GROUP_SIZE
+
+PATTERN must explicitly identify one of:
+
+- INTERLEAVE
+- DEINTERLEAVE
+- REVERSE
+
+GROUP_SIZE must explicitly identify one of:
+
+- 2
+- 4
+- 8
+- 16
+- 32
+
+Neither parameter may be inferred from the numeric element format
+or from unrelated global architectural state.
+
+The binary encoding and field allocation remain pending encoding closure.
+
+### 16.10.12. VSHUFFLE Group and Block Semantics
+
+Let:
+
+- `G` represent GROUP_SIZE.
+- `VLEN` represent the active vector length.
+- `src` represent the pre-instruction source vector.
+- `dest` represent the destination vector.
+- `b` represent the first logical lane of an independent block.
+- `j` represent a local lane index within that block.
+
+INTERLEAVE and DEINTERLEAVE operate on independent blocks
+containing `2G` elements.
+
+REVERSE operates on independent blocks containing `G` elements.
+
+All blocks begin at logical lane zero and are consecutive,
+complete, and non-overlapping.
+
+No element may cross an independent block boundary.
+
+### 16.10.13. INTERLEAVE Semantics
+
+For each independent block of `2G` elements, and for:
+
+`0 <= j < G`
+
+the result is:
+
+```text
+dest[b + 2j]     = src[b + j]
+dest[b + 2j + 1] = src[b + G + j]
 
 ## 16.11 Vector Reduction Operations
 
@@ -7644,7 +7730,40 @@ The following vector decisions have received explicit approval:
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
 - SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
 - SV-022: Vector activation function inventory and numerical semantics, including ReLU, ReLU6, Sigmoid, Tanh and GELU; element-wise execution, approved floating-point format combinations subject to Numeric Operation Profiles, VLEN and mask interaction, tail preservation, register aliasing, precise destination commitment, numerical reproducibility, independent reference-model requirements and mandatory conformance verification.
-- SV-023: Architectural mask manipulation instruction semantics, including MASK AND, MASK OR, MASK XOR, MASK NOT and MASK COPY; complete 64-bit operations independent of VLEN; source/destination aliasing; pre-instruction source snapshots; atomic destination commitment; no execution predication; exception preservation; RAW, WAR and WAW dependency ordering; deterministic execution and mandatory independent reference-model verification.
+- SV-023: Architectural mask manipulation instruction semantics, including MASK AND, MASK OR, MASK XOR, MASK NOT and MASK COPY; complete 64-bit operations independent of VLEN; source/destination aliasing; pre-instruction source snapshots; atomic destination commitment; no execution predication; exception preservation; RAW, WAR and WAW dependency ordering; deterministic execution and mandatory independent reference-model verification. 
+- SV-024: VSHUFFLE is approved for the initial semantic inventory with
+three explicit patterns:
+
+- INTERLEAVE
+- DEINTERLEAVE
+- REVERSE
+
+The operation uses one source vector register and one destination
+vector register, with explicit PATTERN and GROUP_SIZE parameters.
+
+Approved GROUP_SIZE values are 2, 4, 8, 16, and 32.
+
+INTERLEAVE and DEINTERLEAVE operate on independent blocks of 2G
+elements. REVERSE operates on independent blocks of G elements.
+
+VLEN must contain complete blocks. VLEN equal to zero is a valid
+no-op. Incomplete blocks raise a Vector Configuration Exception
+before destination modification.
+
+Optional explicit predication follows SV-010. Masking controls
+destination writes only, while inactive destination elements and
+tails remain undisturbed.
+
+Element transfers are bit-preserving and do not perform numeric
+conversion or arithmetic.
+
+The destination result commits atomically. Exceptions prevent
+destination writeback and follow the exception and recovery
+architecture established by SV-019.
+
+SV-024 closes the semantic definition of the initial VSHUFFLE
+patterns. Binary encoding, opcode allocation, RTL implementation,
+and synthesis remain outside this approval.
 
 Approval of SV-010 through SV-023 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
 
@@ -7695,4 +7814,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.7.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.8.0 — PROPOSED BASELINE**
