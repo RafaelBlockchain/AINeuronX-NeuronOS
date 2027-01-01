@@ -7686,76 +7686,51 @@ The following remain subject to review and approval:
 
 The following vector decisions have received explicit approval:
 
-- SV-010: Explicit per-instruction mask selection.
-- SV-011: VLEN modification mechanism.
-- SV-012: VLEN overflow and capacity exception behavior.
-- SV-013: Vector tail handling.
-- SV-014: Vector comparison and mask-result semantics.
-- SV-015: Vector permutation and rearrangement operation requirements.
-- SV-016: Vector reduction ordering and precision.
-- SV-017: Vector widening and narrowing conversion semantics.
+- SV-010: Explicit per-instruction mask selection, including explicit mask-register selection, predication behavior, and architectural mask interaction.
+
+- SV-011: VLEN modification mechanism, including the architectural mechanism for modifying vector length.
+
+- SV-012: VLEN overflow and capacity exception behavior, including invalid vector-length handling and architectural capacity constraints.
+
+- SV-013: Vector tail handling, including tail-undisturbed behavior and preservation of inactive vector elements.
+
+- SV-014: Vector comparison and mask-result semantics, including comparison behavior, mask destination updates, and architectural state preservation.
+
+- SV-015: Vector permutation and rearrangement operation requirements, including VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
+
+- SV-016: Vector reduction ordering and precision, including ascending logical lane evaluation order, deterministic architectural results independent of physical execution parallelism, numeric operation profile authority, precision and rounding behavior, exception handling, explicit scalar destination commitment, VLEN and mask interaction, tail handling, and empty-reduction identities for ADD, MUL, AND, OR, and XOR.
+
+- SV-017: Vector widening and narrowing conversion semantics, including explicit 2× and 4× conversion ratios, segment selection, integer widening and narrowing modes, floating-point conversion authority, Numeric Operation Profile requirements, mask and VLEN interaction, tail preservation, atomic destination updates, and precise exception requirements.
+
 - SV-018: Vector memory operation semantics, including unified addressing, contiguous and strided addressing, indexed and gather/scatter operations, capacity validation, complete address-range validation, alignment behavior, store collision detection, mask and tail interaction, fault priority, transaction identity, element atomicity, and load destination commit.
-- SV-019: Vector exception, precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
+
+- SV-019: Vector exception and recovery semantics, including precise architectural state, deterministic lane fault selection, atomic register destination commit, vector store partial completion, 64-bit completed-lane tracking, restart context preservation, recovery, retry, and abandon semantics.
+
 - SV-020: Scalar/vector dependency and ordering closure, including RAW, WAR, and WAW dependencies, independent architectural register namespaces, scalar-to-vector and vector-to-scalar dependencies, VLEN and mask ordering, vector destination preservation, memory-to-vector and vector-to-memory data dependencies, architectural commitment, exception interaction, and implementation-independent concurrency.
-- SV-021: Vector selection semantics, including two vector sources, explicit MRF selector, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
-- SV-022: Vector activation function inventory and numerical semantics, including ReLU, ReLU6, Sigmoid, Tanh and GELU; element-wise execution, approved floating-point format combinations subject to Numeric Operation Profiles, VLEN and mask interaction, tail preservation, register aliasing, precise destination commitment, numerical reproducibility, independent reference-model requirements and mandatory conformance verification.
-- SV-023: Architectural mask manipulation instruction semantics, including MASK AND, MASK OR, MASK XOR, MASK NOT and MASK COPY; complete 64-bit operations independent of VLEN; source/destination aliasing; pre-instruction source snapshots; atomic destination commitment; no execution predication; exception preservation; RAW, WAR and WAW dependency ordering; deterministic execution and mandatory independent reference-model verification. 
-- SV-024: VSHUFFLE is approved for the initial semantic inventory with
-three explicit patterns:
 
-- INTERLEAVE
-- DEINTERLEAVE
-- REVERSE
+- SV-021: Vector selection semantics, including two vector sources, explicit MRF selector M0–M7, selector polarity, element-level selection, bit-preserving behavior, VLEN and tail interaction, distinction from execution predication, register aliasing, precise destination commitment, and implementation-independent execution.
 
-The operation uses one source vector register and one destination
-vector register, with explicit PATTERN and GROUP_SIZE parameters.
+- SV-022: Vector activation function inventory and numerical semantics, including ReLU, ReLU6, Sigmoid, Tanh, and GELU; element-wise execution; approved floating-point format combinations subject to Numeric Operation Profiles; VLEN and mask interaction; tail preservation; register aliasing; precise destination commitment; numerical reproducibility; independent reference-model requirements; and mandatory conformance verification.
 
-Approved GROUP_SIZE values are 2, 4, 8, 16, and 32.
+- SV-023: Architectural mask manipulation instruction semantics, including MASK AND, MASK OR, MASK XOR, MASK NOT, and MASK COPY; complete 64-bit operations independent of VLEN; source/destination aliasing; pre-instruction source snapshots; atomic destination commitment; no execution predication; exception preservation; RAW, WAR, and WAW dependency ordering; deterministic execution; and mandatory independent reference-model verification.
 
-INTERLEAVE and DEINTERLEAVE operate on independent blocks of 2G
-elements. REVERSE operates on independent blocks of G elements.
+- SV-024: VSHUFFLE semantic closure, including three explicitly approved initial patterns: INTERLEAVE, DEINTERLEAVE, and REVERSE. VSHUFFLE operates within one 512-bit vector register, using one source vector register and one destination vector register. PATTERN and GROUP_SIZE are explicit instruction parameters. Approved GROUP_SIZE values are 2, 4, 8, 16, and 32. INTERLEAVE and DEINTERLEAVE operate on independent blocks of 2G elements, while REVERSE operates on independent blocks of G elements. Blocks begin at logical lane zero, are complete and non-overlapping, and do not exchange elements across block boundaries. VLEN must be divisible by the applicable block size. VLEN equal to zero is a valid no-op. Incomplete blocks raise a Vector Configuration Exception before destination modification. Optional explicit predication follows SV-010 and controls destination writes only. Mask-disabled destination elements and tails remain undisturbed. Source elements are read according to the selected transformation independently of destination mask write permissions. Element transfers preserve all bits and perform no numeric conversion or arithmetic. Source/destination aliasing is permitted. Successful destination commitment is atomic. Exceptions prevent destination writeback and follow the exception and recovery architecture established by SV-019. The approval closes the initial VSHUFFLE semantic definition without establishing binary encoding, opcode allocation, RTL implementation, or synthesis authorization.
 
-VLEN must contain complete blocks. VLEN equal to zero is a valid
-no-op. Incomplete blocks raise a Vector Configuration Exception
-before destination modification.
+Approval of SV-010 through SV-024 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
-Optional explicit predication follows SV-010. Masking controls
-destination writes only, while inactive destination elements and
-tails remain undisturbed.
+SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
-Element transfers are bit-preserving and do not perform numeric
-conversion or arithmetic.
+SV-015 does not establish opcode allocation, binary encoding, RTL implementation, or implementation verification.
 
-The destination result commits atomically. Exceptions prevent
-destination writeback and follow the exception and recovery
-architecture established by SV-019.
+SV-024 closes the semantic definition of the initial VSHUFFLE operation patterns. VSHUFFLE is no longer classified as a candidate awaiting semantic closure.
 
-SV-024 closes the semantic definition of the initial VSHUFFLE
-patterns. Binary encoding, opcode allocation, RTL implementation,
-and synthesis remain outside this approval.
+SV-024 does not establish opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
-Approval of SV-010 through SV-023 establishes semantic approval only. It does not imply implementation, RTL qualification, or verification.
+SV-017 establishes explicit 2× and 4× conversion ratios, segment selection, integer widening and narrowing modes, floating-point conversion authority, mask and VLEN behavior, atomic destination updates, and precise exception requirements.
 
-SV-015 approval establishes the initial architectural requirements
-for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS and VEXPAND.
+SV-017 does not approve every possible source/destination format combination. Each conversion combination requires an explicitly approved Numeric Operation Profile.
 
-VSHUFFLE remains a candidate requiring additional semantic closure.
-
-SV-015 approval does not establish opcode allocation, binary
-encoding, RTL implementation, or implementation verification.
-
-SV-017 establishes explicit 2× and 4× conversion ratios,
-segment selection, integer widening and narrowing modes,
-floating-point conversion authority, mask and VLEN behavior,
-atomic destination updates, and precise exception requirements.
-
-SV-017 does not approve every possible source/destination format
-combination. Each conversion combination requires an explicitly
-approved Numeric Operation Profile.
-
-SV-017 does not establish widening arithmetic semantics,
-multi-register conversion results, opcode allocation, binary
-encoding, RTL implementation, or implementation verification.
+SV-017 does not establish widening arithmetic semantics, multi-register conversion results, opcode allocation, binary encoding, RTL implementation, or implementation verification.
 
 ## 43.3 Implementation Status
 
