@@ -2157,7 +2157,7 @@ The following requirements apply:
 
 The exact predication support classification of each final instruction form must be stated explicitly in its instruction definition.
 
-VSHUFFLE predication follows the specific rules in Section 16.10.14.
+VSHUFFLE predication follows the specific rules in Section 16.10.15.2.
 
 ### 16.10.9 Invalid Indices and Precise Failure
 
