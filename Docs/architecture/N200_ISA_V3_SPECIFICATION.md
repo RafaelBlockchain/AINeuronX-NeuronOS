@@ -5630,6 +5630,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-022 | Vector activation function inventory and numerical semantics | APPROVED |
 | SV-023 | Architectural mask manipulation instruction semantics | APPROVED |
 | SV-024 | VSHUFFLE semantic closure | APPROVED |
+| SV-025 | Vector logical and bitwise operation semantics: VAND, VOR, VXOR and VNOT | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -7549,7 +7550,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-024 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation and VSHUFFLE |
+| SV-001 to SV-025 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation, VSHUFFLE, and vector logical and bitwise operations |
 
 The complete register is defined in Section 18.
 
@@ -7655,6 +7656,10 @@ Terms such as REQUIRED, REQUIRED CAPABILITY and CANDIDATE describe architectural
 No decision may be considered closed solely because it appears in an instruction inventory, capability list, proposed specification or implementation.
 
 ## 38.9 Master ISA v3 Closure Roadmap and Dependency Register
+
+SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
+
+SV-025 does not complete W1. Remaining vector architectural questions and any applicable dependencies must still be closed and audited before W1 can be marked COMPLETE.
 
 ### 38.9.1 Purpose and Authority
 
@@ -8356,7 +8361,9 @@ The following vector decisions have received explicit approval:
 
 - SV-024: VSHUFFLE semantic closure, including three explicitly approved initial patterns: INTERLEAVE, DEINTERLEAVE, and REVERSE. VSHUFFLE operates within one 512-bit vector register, using one source vector register and one destination vector register. PATTERN and GROUP_SIZE are explicit instruction parameters. Approved GROUP_SIZE values are 2, 4, 8, 16, and 32. INTERLEAVE and DEINTERLEAVE operate on independent blocks of 2G elements, while REVERSE operates on independent blocks of G elements. Blocks begin at logical lane zero, are complete and non-overlapping, and do not exchange elements across block boundaries. VLEN must be divisible by the applicable block size. VLEN equal to zero is a valid no-op. Incomplete blocks raise a Vector Configuration Exception before destination modification. Optional explicit predication follows SV-010 and controls destination writes only. Mask-disabled destination elements and tails remain undisturbed. Source elements are read according to the selected transformation independently of destination mask write permissions. Element transfers preserve all bits and perform no numeric conversion or arithmetic. Source/destination aliasing is permitted. Successful destination commitment is atomic. Exceptions prevent destination writeback and follow the exception and recovery architecture established by SV-019. The approval closes the initial VSHUFFLE semantic definition without establishing binary encoding, opcode allocation, RTL implementation, or synthesis authorization.
 
-Approval of SV-010 through SV-024 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
+- SV-025: Vector logical and bitwise operation semantics for VAND, VOR, VXOR, and VNOT. All four operations execute independently per logical element within the 512-bit vector register architecture. The selected element width determines lane organization and capacity. VAND, VOR, and VXOR operate on corresponding elements from two source vectors; VNOT operates on one source vector. Operations are bit-level only and perform no arithmetic, numeric conversion, rounding, saturation, or normalization. Explicit predication follows SV-010, VLEN behavior follows SV-011 and SV-012, and tail elements remain undisturbed according to SV-013. Source/destination aliasing is permitted with pre-instruction source snapshots. Destination commitment is atomic, and exceptions preserve the previous destination state under SV-019. Execution is deterministic and independent of physical scheduling or datapath segmentation. This approval does not allocate opcodes or binary encodings and does not authorize RTL implementation, RTL qualification, physical implementation, or synthesis.
+
+Approval of SV-010 through SV-025 establishes semantic approval only. It does not imply binary encoding closure, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation, or synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
