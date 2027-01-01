@@ -10196,7 +10196,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.14.0  
+**Document version:** 0.15.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -11341,7 +11341,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.14.0  
+**Document version:** 0.15.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
