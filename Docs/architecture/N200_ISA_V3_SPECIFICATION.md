@@ -1535,48 +1535,22 @@ A narrow physical implementation may use internal segmentation only if it preser
 The vector architecture must not silently reduce the architectural register width to 64, 128, or 256 bits.
 
 ## 16.3 Vector Length and Lane Capacity
+The general VLEN behavior for operations involving multiple
+element formats remains subject to explicit semantic definition.
 
-The architectural VLEN state is a shared 7-bit register.
+SV-017 establishes the approved widening and narrowing
+conversion semantics, including its explicit conversion
+ratios, segment selection, and operation-specific constraints.
 
-Its baseline range is:
+SV-017 does not establish a universal multi-format VLEN
+rule for every vector operation.
 
-`0 <= VLEN <= 64`
+Each multi-format operation must define its applicable
+element capacities, logical lane interpretation, VLEN
+validation, and destination behavior explicitly.
 
-Maximum lane capacities depend on the selected element format.
-
-| Element format | Maximum lanes in 512 bits |
-|---|---:|
-| INT8 | 64 |
-| FP8 E4M3FN | 64 |
-| FP8 E5M2 | 64 |
-| INT16 | 32 |
-| FP16 | 32 |
-| BF16 | 32 |
-| FP32 | 16 |
-
-
-The active element count must not exceed the capacity supported
-by the selected format.
-
-A vector instruction is valid only when its current VLEN value
-does not exceed the capacity C of its selected element format.
-
-If VLEN exceeds C, the instruction shall generate a
-Vector Configuration Exception according to Section 5.3.
-
-The instruction must be rejected before producing architectural
-execution side effects.
-
-The following detail remains pending semantic closure:
-
-- VLEN behavior for operations with multiple element formats.
-
-VLEN interaction with masked operations is defined by
-Sections 16.4.1 through 16.4.5.
-
-The approved mask and tail interaction rules shall be applied
-only when VLEN is valid for the selected element capacity.
-Invalid VLEN behavior remains governed by SV-012.
+No implementation may infer or assume a universal
+multi-format VLEN behavior from the conversion rules alone.
 
 ## 16.4 Vector Mask Architecture
 
@@ -3517,7 +3491,7 @@ This section establishes the approved SV-018 vector memory operation semantics.
 
 It does not close the following architectural subjects:
 
-- SV-019: vector exception, recovery, and partial-completion semantics.
+- SV-019: APPROVED — vector exception, recovery, and partial-completion semantics are defined in Section 16.18.
 - TM-013: memory fault recovery and partial completion.
 - TM-014: canonical memory transaction contract.
 - Global memory ordering and consistency.
@@ -5477,6 +5451,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-021 | Vector selection instruction semantics and selector mechanisms | APPROVED |
 | SV-022 | Vector activation function inventory and numerical semantics | APPROVED |
 | SV-023 | Architectural mask manipulation instruction semantics | APPROVED |
+| SV-024 | VSHUFFLE semantic closure | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -7396,7 +7371,7 @@ The following decisions remain open or have received explicit approval as record
 
 | ID range | Subject |
 |---|---|
-| SV-001 to SV-023 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions and mask manipulation |
+| SV-001 to SV-024 | Scalar arithmetic, comparison, shifts, immediate construction, vector operations, numeric profiles, masks, VLEN, tails, reductions, conversions, memory semantics, dependencies, selection, activation functions, mask manipulation and VSHUFFLE |
 
 The complete register is defined in Section 18.
 
