@@ -1912,25 +1912,204 @@ Those decisions remain subject to ISA encoding closure.
 
 ## 16.9 Vector Logical and Bitwise Operations
 
-The proposed vector logical inventory includes:
+The N200 vector architecture provides element-wise logical and bitwise operations over the architectural 512-bit Vector Register File.
 
-| Operation | Description |
-|---|---|
-| VAND | Element-wise bitwise AND |
-| VOR | Element-wise bitwise OR |
-| VXOR | Element-wise bitwise XOR |
-| VNOT | Element-wise bitwise inversion |
-| VSHL | Vector logical shift left |
-| VSHR | Vector logical shift right |
-| VSAR | Vector arithmetic shift right |
+The initial semantic closure established by SV-025 includes:
 
-The final specification must define whether these operations are:
+- VAND — Element-wise bitwise AND.
+- VOR — Element-wise bitwise OR.
+- VXOR — Element-wise bitwise XOR.
+- VNOT — Element-wise bitwise inversion.
 
-- Element-width dependent.
-- Full-register bitwise operations.
-- Both, through separate instruction classes.
+These operations execute independently on each active logical vector element.
 
-No implicit interpretation is permitted.
+They do not define a full-register 512-bit logical operation class.
+
+### 16.9.1 Architectural Operation Model
+
+Each operation uses the architectural vector register model:
+
+- 32 vector registers, V0–V31.
+- 512 bits per vector register.
+- Shared architectural VLEN.
+- Eight architectural mask registers, M0–M7.
+- Explicit element format and corresponding element width.
+
+For a selected element width W, the architectural element capacity is:
+
+`C = 512 / W`
+
+The selected element format determines the logical element width and lane organization.
+
+All source and destination operands participating in one operation must use the same element width and element organization.
+
+SV-025 does not independently approve every possible element format or numeric format combination. Format support remains subject to the applicable architectural format inventory.
+
+### 16.9.2 VAND Semantics
+
+VAND performs bitwise AND independently on each active and enabled logical element.
+
+For every evaluated logical lane i:
+
+`VD[i] = VA[i] AND VB[i]`
+
+Each result element has the same width as its corresponding source elements.
+
+No arithmetic interpretation is performed.
+
+### 16.9.3 VOR Semantics
+
+VOR performs bitwise OR independently on each active and enabled logical element.
+
+For every evaluated logical lane i:
+
+`VD[i] = VA[i] OR VB[i]`
+
+Each result element has the same width as its corresponding source elements.
+
+No arithmetic interpretation is performed.
+
+### 16.9.4 VXOR Semantics
+
+VXOR performs bitwise exclusive OR independently on each active and enabled logical element.
+
+For every evaluated logical lane i:
+
+`VD[i] = VA[i] XOR VB[i]`
+
+Each result element has the same width as its corresponding source elements.
+
+No arithmetic interpretation is performed.
+
+### 16.9.5 VNOT Semantics
+
+VNOT performs bitwise inversion independently on each active and enabled logical element.
+
+For every evaluated logical lane i:
+
+`VD[i] = NOT VA[i]`
+
+The inversion applies to every bit within the selected element width.
+
+VNOT uses one vector source register and one vector destination register.
+
+### 16.9.6 Bit-Level Interpretation
+
+The four operations are defined exclusively by their bit-level behavior.
+
+They shall not perform:
+
+- Integer arithmetic.
+- Floating-point arithmetic.
+- Numeric conversion.
+- Rounding.
+- Saturation.
+- Sign extension.
+- Zero extension.
+- NaN canonicalization.
+- Signed-zero normalization.
+- Numeric comparison or interpretation.
+
+All output bits shall be determined exclusively by the corresponding source bit patterns and the selected logical operation.
+
+The architecture shall not introduce format-dependent changes to the bitwise result.
+
+### 16.9.7 VLEN, Predication and Tail Behavior
+
+VAND, VOR, VXOR and VNOT shall operate only within the active vector length established by VLEN.
+
+Each instruction supports optional explicit predication according to SV-010.
+
+When predication is selected:
+
+- The execution mask register must be explicitly selected from M0–M7.
+- A mask bit equal to 1 enables its corresponding active lane.
+- A mask bit equal to 0 disables its corresponding active lane.
+- Disabled active destination elements must preserve their pre-instruction values.
+
+When predication is not selected, all active lanes within the valid VLEN range are enabled.
+
+Tail elements shall follow the approved TAIL UNDISTURBED policy.
+
+No tail element may be modified.
+
+No operation may access or modify elements outside its valid architectural element capacity.
+
+A VLEN value of zero produces a valid no-op without destination modification.
+
+Invalid VLEN values shall be handled according to SV-012 before destination modification.
+
+### 16.9.8 Register Aliasing and Source Preservation
+
+Source and destination vector register aliasing is permitted.
+
+For VAND, VOR and VXOR, both source operands shall be interpreted using their pre-instruction architectural values.
+
+For VNOT, its source operand shall be interpreted using its pre-instruction architectural value.
+
+The architectural result must be identical whether source and destination register identifiers are equal or different.
+
+An implementation shall not expose intermediate destination updates as source values during the same instruction.
+
+### 16.9.9 Architectural State and Destination Commitment
+
+A successful operation shall update only the explicitly designated destination vector register.
+
+The operation shall not modify:
+
+- Source vector registers, except where a source aliases the destination and the final result is architecturally committed to that register.
+- Mask registers.
+- VLEN.
+- Scalar registers.
+- Unrelated vector registers.
+- Unrelated architectural state.
+
+Destination commitment shall be atomic at the architectural level.
+
+If an architectural exception prevents successful completion, the destination shall retain its pre-instruction architectural value.
+
+Precise exception and recovery behavior shall follow SV-019.
+
+Dependency ordering shall follow SV-020.
+
+### 16.9.10 Determinism and Execution Independence
+
+The four operations shall produce deterministic results for identical pre-instruction source state, VLEN, element width and execution-mask configuration.
+
+Results shall not depend on:
+
+- Physical lane scheduling.
+- Internal datapath width.
+- Execution segmentation.
+- Pipeline organization.
+- Physical execution parallelism.
+
+An implementation may internally divide a 512-bit vector into smaller physical segments, provided that the complete architectural behavior is preserved.
+
+### 16.9.11 Semantic Approval Boundary
+
+SV-025 establishes the initial semantic closure of:
+
+- VAND.
+- VOR.
+- VXOR.
+- VNOT.
+
+SV-025 does not establish:
+
+- VSHL semantics.
+- VSHR semantics.
+- VSAR semantics.
+- Full-register 512-bit logical operation classes.
+- Opcode allocation.
+- Binary instruction encoding.
+- Encoding field positions or widths.
+- RTL implementation.
+- RTL qualification.
+- Physical implementation.
+- Synthesis authorization.
+
+Any additional operation class or alternative logical behavior requires a separate architectural review and explicit approval.
 
 ## 16.10 Vector Permutation and Rearrangement
 
