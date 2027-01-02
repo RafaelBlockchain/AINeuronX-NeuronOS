@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.17.0`
+- Document Version: `0.18.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -1742,8 +1742,6 @@ The following operations are not part of the mandatory initial vector arithmetic
 |---|---|---|
 | VMIN | Element-wise minimum | Deferred candidate |
 | VMAX | Element-wise maximum | Deferred candidate |
-| VNEG | Element-wise negation | Deferred candidate |
-| VABS | Element-wise absolute value | Deferred candidate |
 | VFMA | Fused multiply-add | Deferred candidate |
 
 Their deferred status does not prohibit their consideration in a future architectural extension or subsequent ISA revision.
@@ -8731,6 +8729,173 @@ It does not authorize:
 **Synthesis Authorization: NOT APPROVED.**  
 **300 MHz Target: NOT YET ACHIEVED.**
 
+## 16.25 SV-037 — Vector Unary Arithmetic Semantics (`VNEG`, `VABS`)
+
+**Decision ID:** SV-037  
+**Status:** APPROVED  
+**Operations:** `VNEG`, `VABS`  
+**Classification:** Mandatory — Initial N200 Vector Instruction Set  
+**ISA Version:** 3.0.0
+
+### 16.25.1 Purpose and Architectural Scope
+
+SV-037 establishes the architectural semantics of the mandatory vector unary arithmetic operations:
+
+- `VNEG`: Element-wise negation.
+- `VABS`: Element-wise absolute value.
+
+Both operations are mandatory in the initial N200 vector instruction set.
+
+The operations share the unary vector execution model but retain distinct numerical semantics.
+
+### 16.25.2 Operand Model
+
+Both operations use:
+
+- `VA`: Vector source operand.
+- `VD`: Vector destination operand.
+
+Each active logical destination lane corresponds to exactly one logical source lane.
+
+No implicit broadcasting, lane rearrangement, or numeric-format conversion is permitted.
+
+Source and destination aliasing shall follow the approved architectural operand snapshot and dependency rules.
+
+### 16.25.3 VNEG — Element-wise Negation
+
+For each eligible logical lane, `VNEG` computes the arithmetic negation of the corresponding source element.
+
+Integer negation shall follow the applicable approved integer numeric operation profile, including its interpretation, evaluation width, representational limits, overflow behavior, and exception rules.
+
+Floating-point negation shall follow the applicable approved floating-point numeric profile.
+
+SV-037 does not independently define rounding, overflow, exceptional-result, or representational-limit behavior.
+
+No implicit conversion between numeric formats is permitted.
+
+### 16.25.4 VABS — Element-wise Absolute Value
+
+For each eligible logical lane, `VABS` computes the absolute value of the corresponding source element.
+
+Integer absolute-value behavior shall follow the applicable approved integer numeric operation profile.
+
+The minimum representable signed integer and other representational boundary cases shall be handled according to that profile. No independent overflow, saturation, or exceptional-result behavior is introduced by SV-037.
+
+Floating-point absolute-value behavior shall follow the applicable floating-point numeric profile.
+
+NaN, infinity, subnormal, signed-zero, and other exceptional representation behavior shall not be inferred independently of the approved numeric authority.
+
+No implicit conversion between numeric formats is permitted.
+
+### 16.25.5 Vector Length and Effective Capacity
+
+Both operations shall comply with the approved vector-length and effective-capacity semantics.
+
+- Only logical lanes within the active vector range are eligible for execution.
+- `VLEN = 0` follows the established zero-length operation semantics.
+- Effective capacity and invalid configuration behavior follow SV-035.
+- No additional vector-length or capacity behavior is introduced by SV-037.
+
+### 16.25.6 Mask Semantics
+
+Both operations shall follow the explicit mask-selection semantics approved in SV-010.
+
+- Only enabled lanes are eligible for execution.
+- Masked-off destination elements shall preserve their previous values.
+- Mask interpretation shall not depend on physical execution parallelism.
+- Mask state shall remain architecturally consistent.
+
+### 16.25.7 Tail Semantics
+
+Both operations shall follow the vector tail-handling rules approved in SV-013.
+
+Elements outside the active vector length shall not be modified.
+
+### 16.25.8 Operand Snapshots, Aliasing and Dependencies
+
+Both operations shall comply with the approved operand snapshot and aliasing rules.
+
+- Source operands shall be evaluated using the approved architectural snapshot semantics.
+- Source and destination aliasing shall follow the established architectural rules.
+- RAW, WAR, and WAW dependency handling shall follow SV-020.
+- No intermediate or partially computed result shall become architecturally visible as a committed destination.
+
+### 16.25.9 Exceptions and Fault Determinism
+
+Both operations shall comply with the approved exception and fault-selection semantics in SV-019.
+
+- Fault behavior shall be deterministic.
+- Exception selection shall not depend on physical execution order or implementation latency.
+- Numeric exceptions shall follow the applicable approved numeric profiles.
+- SV-037 introduces no independent exception priority or recovery mechanism.
+
+### 16.25.10 Destination Commitment
+
+Destination commitment shall be atomic at the architectural operation level.
+
+The destination shall be updated only when the operation completes successfully under the applicable numeric and exception rules.
+
+An unsuccessful operation shall not expose a partially committed architectural destination.
+
+Masked-off and tail elements shall retain their required prior values.
+
+### 16.25.11 Concurrency and Determinism
+
+Both operations shall comply with the approved vector concurrency model.
+
+- Independent operations may execute concurrently.
+- Architectural results shall not depend on physical execution latency.
+- Internal lane segmentation or parallel execution shall not alter specified results.
+- Dependency and completion behavior shall follow the approved architectural rules.
+
+### 16.25.12 Mandatory Verification Requirements
+
+Verification shall include, at minimum:
+
+1. Integer negation and absolute-value behavior under each applicable approved integer profile.
+2. Positive, negative, and zero-valued operands.
+3. Minimum and maximum representable integer values.
+4. Integer overflow and representational boundary behavior.
+5. Floating-point execution across supported formats and approved profiles.
+6. NaN, infinity, subnormal, and signed-zero cases as defined by the numeric profiles.
+7. Masked and unmasked execution.
+8. Preservation of masked-off destination elements.
+9. Tail preservation.
+10. Zero-length and boundary vector lengths.
+11. Source/destination aliasing.
+12. RAW, WAR, and WAW dependencies.
+13. Exception selection and architectural destination atomicity.
+14. Concurrent execution and deterministic results.
+15. Comparison against an independent reference model implementing the approved numeric profiles.
+
+### 16.25.13 Architectural Decision
+
+The following decisions are approved:
+
+- `VNEG` is mandatory in the initial N200 vector instruction set.
+- `VABS` is mandatory in the initial N200 vector instruction set.
+- Both operations use one-to-one logical lane correspondence.
+- Integer and floating-point behavior follows the applicable approved numeric profiles.
+- VLEN, effective capacity, masks, and tails follow their previously approved architectural decisions.
+- Operand snapshots, aliasing, dependencies, exceptions, destination commitment, concurrency, and determinism follow the previously approved architectural rules.
+- No implicit numeric-format conversion is introduced.
+
+### 16.25.14 Implementation Authorization Boundary
+
+SV-037 is a semantic architectural approval only.
+
+It does not authorize:
+
+- Opcode assignment.
+- Instruction encoding or field allocation.
+- RTL implementation.
+- Synthesis.
+- Physical design or fabrication.
+- Any change to the current synthesis authorization status.
+
+**Synthesis Authorization: NOT APPROVED.**  
+**300 MHz Target: NOT YET ACHIEVED.**
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -9213,6 +9378,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-034 | Vector minimum and maximum operation semantics for VMIN and VMAX, including integer signed and unsigned comparison, floating-point numeric authority, logical element correspondence, VLEN, explicit predication, tail preservation, operand snapshots, aliasing, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
 | SV-035 | Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory verification | APPROVED |
 | SV-036 | Vector division operation semantics for mandatory element-wise VDIV, including operand correspondence, numeric-profile authority, VLEN, masks, tails, aliasing, dependencies, exception determinism, atomic destination commitment, concurrency and verification | APPROVED |
+| SV-037 | Vector unary arithmetic semantics for mandatory VNEG and VABS, including integer and floating-point numeric-profile authority, VLEN, masks, tails, operand snapshots, aliasing, dependencies, exceptions, atomic destination commitment, concurrency, determinism and verification | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -9290,7 +9456,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.17.0  
+**Document version:** 0.18.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -9952,7 +10118,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.17.0  
+**Document version:** 0.18.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -10751,7 +10917,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.17.0  
+**Document version:** 0.18.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -11304,7 +11470,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-036, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-037, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -11319,8 +11485,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-036 retain their existing approval status and approved semantics.
-2. SV-036 is approved; the next new vector decision shall use identifier SV-037.
+1. SV-010 through SV-037 retain their existing approval status and approved semantics.
+2. SV-037 is approved; the next new vector decision shall use identifier SV-038.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -11902,7 +12068,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.17.0  
+**Document version:** 0.18.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -12054,4 +12220,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.17.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.18.0 — PROPOSED BASELINE**
