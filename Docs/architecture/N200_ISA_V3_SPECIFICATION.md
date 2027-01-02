@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.18.0`
+- Document Version: `0.19.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -8900,6 +8900,537 @@ It does not authorize:
 **Synthesis Authorization: NOT APPROVED.**  
 **300 MHz Target: NOT YET ACHIEVED.**
 
+# N200 ISA v3 — SV-038 Widening Vector Arithmetic Semantics
+
+**Document:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
+**Branch:** `main`  
+**Decision:** SV-038  
+**Status:** APPROVED — SEMANTIC  
+**Document Version:** `0.19.0`  
+**ISA Version:** `3.0.0`
+
+---
+
+## 1. Actualizar metadata
+
+En la cabecera del documento:
+
+```markdown
+- Document Version: `0.19.0`
+```
+
+Mantener sin cambios:
+
+```markdown
+- ISA Version: `3.0.0`
+- Target Frequency: 300 MHz — NOT YET ACHIEVED
+- Synthesis Authorization: NOT APPROVED
+```
+
+---
+
+## 2. Insertar nueva sección §16.26
+
+Insertar después de §16.25.14 y antes de la siguiente sección principal.
+
+# 16.26 SV-038 — Widening Vector Arithmetic Semantics
+
+## 16.26.1 Purpose and Architectural Scope
+
+SV-038 establishes the architectural semantics for vector arithmetic operations that produce elements wider than their corresponding source elements.
+
+This decision defines the initial mandatory widening arithmetic operation families:
+
+- Widening addition.
+- Widening subtraction.
+- Widening multiplication.
+
+The approved result-width ratios are:
+
+- 2× the source element width.
+- 4× the source element width.
+
+Each instruction produces its result within one architectural vector destination register of 512 bits.
+
+SV-038 distinguishes widening arithmetic from widening and narrowing conversions established by SV-017.
+
+A conversion changes an element representation or width according to an approved conversion rule.
+
+Widening arithmetic performs an arithmetic operation and produces a wider arithmetic result.
+
+The two concepts shall not share implicit semantics.
+
+SV-038 does not establish widening multiply-accumulate semantics.
+
+SV-038 does not authorize architectural results spanning multiple destination registers.
+
+## 16.26.2 Mandatory Operation Families
+
+The following operation families are mandatory within the initial SV-038 semantic scope:
+
+| Operation family | Architectural behavior | Status |
+|---|---|---|
+| Widening addition | Adds corresponding source elements and produces wider results | Mandatory |
+| Widening subtraction | Subtracts corresponding source elements and produces wider results | Mandatory |
+| Widening multiplication | Multiplies corresponding source elements and produces wider results | Mandatory |
+
+These operation families become part of the mandatory architectural vector arithmetic inventory.
+
+Their exact legal source and destination format combinations remain subject to approved Numeric Operation Profiles and applicable format decisions.
+
+SV-038 does not assign instruction mnemonics, opcode values, function codes or binary encodings.
+
+## 16.26.3 Source and Destination Element Widths
+
+Every widening arithmetic operation must explicitly identify:
+
+1. Source element width.
+2. Destination element width.
+3. Source operand count.
+4. Source element interpretation.
+5. Destination element interpretation.
+6. Arithmetic evaluation width.
+7. Logical lane correspondence.
+8. Applicable Numeric Operation Profile.
+
+For the initial widening ratios:
+
+`Wdestination = 2 × Wsource`
+
+or:
+
+`Wdestination = 4 × Wsource`
+
+Where:
+
+- `Wsource` is the applicable source element width.
+- `Wdestination` is the destination element width.
+
+An operation must not infer its destination width from physical datapath organization.
+
+Source and destination widths must be explicitly defined by the applicable operation and Numeric Operation Profile.
+
+## 16.26.4 Widening Addition Semantics
+
+For every active logical lane i, widening addition performs an addition of the corresponding source elements.
+
+The operation must:
+
+1. Read the source elements from the pre-instruction architectural state.
+2. Interpret each source according to its approved numeric profile.
+3. Extend source values to the required arithmetic evaluation width using the approved signed or unsigned interpretation.
+4. Perform the addition.
+5. Produce the result using the approved destination representation.
+6. Commit the result according to the atomic destination rules of this section.
+
+For integer operations:
+
+- Signed operands require sign extension.
+- Unsigned operands require zero extension.
+- The operation must not reinterpret a signed source as unsigned or vice versa without explicit numeric authority.
+
+The Numeric Operation Profile determines the arithmetic evaluation width and overflow behavior.
+
+No modular, saturating or exception-based overflow behavior may be inferred without explicit numeric approval.
+
+## 16.26.5 Widening Subtraction Semantics
+
+For every active logical lane i, widening subtraction performs the subtraction of corresponding source elements.
+
+The operation must:
+
+1. Read both source elements from the pre-instruction architectural state.
+2. Interpret both operands according to the approved numeric profile.
+3. Extend operands to the required arithmetic evaluation width.
+4. Perform the subtraction in the defined operand order.
+5. Produce the result in the approved destination representation.
+6. Commit the result according to the atomic destination rules of this section.
+
+Operand order is architecturally significant.
+
+The implementation must not reverse the source operands or change subtraction direction because of physical execution scheduling.
+
+Signedness, arithmetic width, overflow and exceptional behavior remain governed by the applicable Numeric Operation Profile.
+
+## 16.26.6 Widening Multiplication Semantics
+
+For every active logical lane i, widening multiplication multiplies the corresponding source elements and produces a wider destination element.
+
+The operation must explicitly define:
+
+- Source element widths.
+- Source signedness.
+- Mathematical multiplication interpretation.
+- Intermediate arithmetic width.
+- Destination element width.
+- Result interpretation.
+- Overflow behavior.
+
+For integer multiplication, the arithmetic result must preserve the mathematically defined product to the extent permitted by the approved destination width and Numeric Operation Profile.
+
+A conforming implementation must not silently truncate the product or substitute a narrower intermediate result.
+
+When the destination representation cannot contain the required result, the applicable Numeric Operation Profile must define the behavior.
+
+SV-038 does not independently authorize saturation, modular truncation or exception behavior.
+
+## 16.26.7 Result-Width Ratios and Legal Combinations
+
+SV-038 authorizes 2× and 4× result-width ratios.
+
+These ratios describe the relationship between source and destination element widths. They do not automatically approve every possible source and destination format combination.
+
+Every legal combination requires an explicit Numeric Operation Profile.
+
+The following restrictions apply:
+
+1. The destination element width must be greater than the source element width.
+2. The destination width must follow an approved 2× or 4× ratio.
+3. The source and destination formats must have explicit numeric authority.
+4. The arithmetic evaluation width must be defined.
+5. The result representation must be defined.
+6. Overflow and exceptional behavior must be defined.
+7. The destination capacity must be validated before execution.
+
+A combination that satisfies the width ratio but lacks numeric approval remains unsupported.
+
+Floating-point widening arithmetic is not automatically approved for every supported floating-point format. It requires explicit Numeric Operation Profile authority for the source interpretation, operation precision, intermediate behavior, destination representation, rounding and exceptions.
+
+## 16.26.8 Architectural Destination Capacity
+
+Every widening arithmetic instruction writes its result into one architectural vector register.
+
+The architectural vector register width remains 512 bits.
+
+For destination element width `Wdestination`, the destination capacity is:
+
+`Cdestination = 512 / Wdestination`
+
+For source element width `Wsource`, the physical source capacity is:
+
+`Csource = 512 / Wsource`
+
+For an operation with corresponding source elements and one destination element per logical lane, the effective operation capacity is the minimum capacity required by all participating operands and the destination:
+
+`Coperation = min(Csource(0), Csource(1), ..., Cdestination)`
+
+This formula applies to the initial one-element-per-logical-lane operation model.
+
+The legal execution condition is:
+
+`0 <= VLEN <= Coperation`
+
+The shared architectural VLEN range remains:
+
+`0 <= VLEN <= 64`
+
+The operation must validate its effective capacity before evaluating operands or committing a destination.
+
+A capacity violation must raise the applicable Vector Configuration Exception under SV-012.
+
+No implicit second destination register is permitted.
+
+## 16.26.9 Logical Lane Correspondence
+
+Each widening arithmetic operation uses an explicitly defined logical lane domain.
+
+For every active logical lane i:
+
+- Source operand A contributes its element at logical index i.
+- Source operand B, where applicable, contributes its element at logical index i.
+- The destination receives the corresponding widened result at logical index i.
+
+The wider destination element does not change the logical identity of the lane.
+
+Physical element capacity may be lower in the destination register than in the source registers.
+
+The operation must use the effective capacity established in §16.26.8.
+
+An implementation must not create additional logical lanes, discard valid lanes or change operand correspondence based on physical segmentation.
+
+## 16.26.10 Mask Semantics
+
+Widening arithmetic must follow the explicit mask-selection semantics established by SV-010.
+
+The applicable mask register must be selected explicitly by the instruction.
+
+Mask bits correspond to logical lane indices, not physical element positions.
+
+For logical lane i:
+
+- Mask bit 1 enables execution.
+- Mask bit 0 disables execution.
+
+A masked-off lane must not:
+
+- Perform an architecturally visible arithmetic operation.
+- Modify its destination element.
+- Generate an arithmetic exception attributable to an operation that was not executed.
+
+Mask selection and polarity must not be inferred from physical execution organization.
+
+## 16.26.11 VLEN and Tail Semantics
+
+Widening arithmetic must follow the approved VLEN and tail semantics established by SV-011, SV-012 and SV-013.
+
+Only logical lanes satisfying:
+
+`0 <= i < VLEN`
+
+may participate in execution.
+
+The destination elements outside the active logical domain must remain undisturbed.
+
+The destination elements corresponding to masked-off lanes must also remain undisturbed.
+
+The operation must not implicitly zero, initialize, compact or overwrite inactive destination elements.
+
+VLEN equal to zero must not cause an active element evaluation or destination element modification.
+
+## 16.26.12 Source Snapshots and Register Aliasing
+
+All source operands must be observed from the pre-instruction architectural state.
+
+Register aliasing is permitted where the applicable vector architectural rules allow it.
+
+When a source register aliases the destination register:
+
+1. All required source values must be captured from the pre-instruction state.
+2. Destination writes must not change source values still required by the operation.
+3. Physical execution order must not expose partially committed results as source operands.
+4. The final destination must reflect the complete architecturally defined operation.
+
+The implementation must preserve the approved aliasing behavior independently of execution scheduling.
+
+## 16.26.13 Destination Commitment and Atomicity
+
+Widening arithmetic must use atomic architectural destination commitment.
+
+The destination must not expose a partially completed arithmetic result.
+
+Before commitment, the implementation must establish:
+
+- Valid instruction semantics.
+- Valid source and destination format combination.
+- Valid effective operation capacity.
+- Valid VLEN.
+- Valid operand state.
+- Completion of all required active-lane calculations.
+- Absence of an exception that prevents successful commitment.
+
+If an exception prevents successful completion, the destination must remain unchanged according to the applicable precise exception architecture.
+
+Masked-off and inactive destination elements must preserve their prior architectural values.
+
+Unrelated architectural state must remain unchanged, except for state explicitly required by the applicable exception architecture.
+
+## 16.26.14 Exceptions and Numeric Behavior
+
+All numeric behavior must be governed by the applicable approved Numeric Operation Profiles and the numeric architecture.
+
+SV-038 does not independently establish:
+
+- Integer overflow behavior.
+- Saturation behavior.
+- Modular arithmetic behavior.
+- Floating-point rounding modes.
+- Floating-point exception flags.
+- NaN propagation.
+- Infinity handling.
+- Subnormal handling.
+- Invalid operation behavior.
+
+An implementation must not substitute one numeric behavior for another.
+
+Configuration and capacity exceptions must follow SV-012.
+
+Precise exception state and recovery behavior must follow SV-019.
+
+Exception selection and architectural reporting must be deterministic.
+
+## 16.26.15 Dependencies and Ordering
+
+Widening arithmetic must follow the dependency and ordering rules established by SV-020.
+
+The dependency model must account for:
+
+- Every source vector register.
+- The destination vector register.
+- The selected mask register.
+- Shared VLEN state.
+- Applicable numeric configuration state.
+
+RAW, WAR and WAW dependencies must be respected.
+
+Changes to VLEN, mask state or other applicable architectural configuration must not be observed inconsistently by an instruction already executing.
+
+Physical scheduling must preserve the instruction's architectural operand snapshot.
+
+## 16.26.16 Concurrency and Determinism
+
+Implementations may execute widening arithmetic:
+
+- Sequentially.
+- In parallel.
+- Across multiple physical execution units.
+- Through multiple physical segments.
+- With pipelined execution.
+- With variable internal latency.
+
+These implementation choices must not change architectural results.
+
+For identical architectural inputs, legal operation combinations and approved Numeric Operation Profiles, conforming implementations must produce equivalent architectural behavior.
+
+The result must not depend on:
+
+- Physical datapath width.
+- Execution-unit count.
+- Segment size.
+- Pipeline depth.
+- Lane scheduling order.
+- Resource arbitration.
+- Backpressure.
+- Internal execution latency.
+
+## 16.26.17 Widening Multiply-Accumulate Exclusion
+
+Widening multiply-accumulate is explicitly excluded from SV-038.
+
+SV-038 does not define:
+
+- Extended-width accumulator registers.
+- Accumulator register allocation.
+- Accumulator initialization.
+- Accumulator read or write semantics.
+- Accumulator precision.
+- Accumulator overflow behavior.
+- Accumulator concurrency.
+- Multi-register accumulator results.
+- Accumulator atomicity.
+
+These requirements must be addressed through a separate architectural decision.
+
+The existing VMAC semantics established by SV-033 remain unchanged.
+
+Widening multiply-accumulate must not inherit VMAC semantics without explicit architectural approval.
+
+## 16.26.18 Extended-Width Result Exclusion
+
+SV-038 limits every instruction result to one architectural vector destination register of 512 bits.
+
+The following are outside its scope:
+
+- Results spanning two 512-bit registers.
+- Results spanning more than two registers.
+- Architectural 1024-bit results.
+- Architectural results wider than 1024 bits.
+- Implicit destination register pairs.
+- Implicit multi-register writeback.
+- Extended-width accumulator results.
+
+Any future architectural extension involving results wider than 512 bits requires an explicit decision defining register organization, operand mapping, destination identity, atomicity, dependencies, exceptions and verification.
+
+SV-038 does not modify the architectural vector register width.
+
+## 16.26.19 Mandatory Verification Requirements
+
+Future implementation qualification must independently verify:
+
+1. Widening addition.
+2. Widening subtraction.
+3. Widening multiplication.
+4. Every approved 2× result-width combination.
+5. Every approved 4× result-width combination.
+6. Signed operand interpretation.
+7. Unsigned operand interpretation.
+8. Correct source extension.
+9. Correct arithmetic evaluation width.
+10. Correct destination representation.
+11. Correct multiplication result preservation.
+12. Correct effective capacity calculation.
+13. VLEN equal to zero.
+14. VLEN equal to one.
+15. VLEN at maximum legal operation capacity.
+16. VLEN above effective operation capacity.
+17. Correct mask selection.
+18. Correct masked-off element preservation.
+19. Correct tail preservation.
+20. Correct source-before-destination snapshot behavior.
+21. Permitted source/destination aliasing.
+22. Atomic destination commitment.
+23. Precise exception behavior.
+24. Deterministic exception reporting.
+25. RAW, WAR and WAW dependency handling.
+26. VLEN dependency handling.
+27. Mask dependency handling.
+28. Sequential execution.
+29. Parallel execution.
+30. Physical segmentation independence.
+31. Backpressure independence.
+32. Variable-latency determinism.
+33. Independent Numeric Operation Profile reference-model agreement.
+34. Correct rejection of unsupported source/destination format combinations.
+35. Correct rejection of unauthorized multi-register results.
+36. Confirmation that widening multiply-accumulate is not implicitly executed.
+
+Verification must cover boundary values, signed and unsigned operands, maximum and minimum representable values, arithmetic overflow cases and every approved source/destination format combination.
+
+Passing these requirements must be demonstrated through reproducible implementation evidence.
+
+Architectural approval alone does not establish implementation correctness.
+
+## 16.26.20 Architectural Dependencies
+
+SV-038 depends on:
+
+- SV-010 — Vector mask selection semantics.
+- SV-011 — VLEN modification mechanism.
+- SV-012 — VLEN overflow and capacity exceptions.
+- SV-013 — Vector tail handling.
+- SV-017 — Widening and narrowing conversion boundaries.
+- SV-019 — Exception, recovery and partial-completion semantics.
+- SV-020 — Dependency and ordering semantics.
+- SV-033 — Existing vector arithmetic execution contract.
+- SV-035 — Mixed-width operation capacity and logical lane semantics.
+
+Numeric format combinations and numerical behavior remain subject to SV-008, SV-009 and the authoritative Numeric Operation Profiles.
+
+SV-038 does not override any previously approved decision.
+
+## 16.26.21 Architectural Decision
+
+SV-038 establishes the initial mandatory widening vector arithmetic operation families:
+
+- Widening addition.
+- Widening subtraction.
+- Widening multiplication.
+
+It authorizes 2× and 4× result-width ratios, subject to explicit Numeric Operation Profile approval.
+
+Every instruction produces its result within one architectural 512-bit vector destination register.
+
+Widening multiply-accumulate and results wider than 512 bits remain outside this decision.
+
+**SV-038 — Widening Vector Arithmetic Semantics — APPROVED.**
+
+This approval establishes semantic approval only.
+
+It does not authorize:
+
+- Opcode allocation.
+- Binary instruction encoding.
+- RTL implementation.
+- RTL qualification.
+- Implementation verification completion.
+- Physical implementation.
+- Synthesis.
+- Timing closure.
+- Fabrication.
+
+**Synthesis Authorization: NOT APPROVED.**
+
+**300 MHz: NOT YET ACHIEVED.**
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
@@ -9383,6 +9914,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-035 | Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory verification | APPROVED |
 | SV-036 | Vector division operation semantics for mandatory element-wise VDIV, including operand correspondence, numeric-profile authority, VLEN, masks, tails, aliasing, dependencies, exception determinism, atomic destination commitment, concurrency and verification | APPROVED |
 | SV-037 | Vector unary arithmetic semantics for mandatory VNEG and VABS, including integer and floating-point numeric-profile authority, VLEN, masks, tails, operand snapshots, aliasing, dependencies, exceptions, atomic destination commitment, concurrency, determinism and verification | APPROVED |
+| SV-038 | Widening vector arithmetic semantics for mandatory widening addition, subtraction and multiplication, with approved 2× and 4× result-width ratios, one 512-bit destination register, numeric-profile authority, effective capacity, VLEN, masks, tails, operand snapshots, aliasing, atomic commitment, exceptions, dependencies, concurrency and verification; widening MAC and multi-register results excluded | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -9460,7 +9992,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.18.0  
+**Document version:** 0.19.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -10122,7 +10654,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.18.0  
+**Document version:** 0.19.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -10921,7 +11453,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.18.0  
+**Document version:** 0.19.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -11436,6 +11968,10 @@ SV-037 has received explicit semantic approval and is integrated into Section 16
 
 SV-037 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
+SV-038 establishes mandatory widening vector addition, subtraction and multiplication semantics with approved 2× and 4× result-width ratios. Every instruction produces its result within one 512-bit architectural destination register. Legal format combinations require explicit Numeric Operation Profile authority. Widening multiply-accumulate and multi-register results remain excluded.
+
+SV-038 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
@@ -11481,7 +12017,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-037, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-038 and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -11496,8 +12032,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-037 retain their existing approval status and approved semantics.
-2. SV-037 is approved; the next new vector decision shall use identifier SV-038.
+1. SV-010 through SV-038 retain their existing approval status and approved semantics.
+2. SV-038 is approved; the next new vector decision shall use identifier SV-039.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -12079,7 +12615,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.18.0  
+**Document version:** 0.19.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -12236,4 +12772,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.18.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.19.0 — PROPOSED BASELINE**
