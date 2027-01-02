@@ -8577,6 +8577,192 @@ This approval establishes semantic approval only. It does not authorize opcode a
 **Synthesis Authorization: NOT APPROVED.**  
 **300 MHz: NOT YET ACHIEVED.**
 
+## 16.24 SV-036 — Vector Division Operation Semantics (`VDIV`)
+
+**Decision ID:** SV-036  
+**Status:** APPROVED  
+**Operation:** `VDIV`  
+**Classification:** Mandatory — Initial N200 Vector Instruction Set  
+**ISA Version:** 3.0.0
+
+### 16.24.1 Purpose
+
+`VDIV` defines element-wise vector division between two vector source operands.
+
+The operation is mandatory in the initial N200 vector instruction set. Its potentially higher execution latency compared with basic arithmetic operations does not change its mandatory architectural status.
+
+### 16.24.2 Operand Semantics
+
+The operation uses:
+
+- `VA`: dividend vector source.
+- `VB`: divisor vector source.
+- `VD`: destination vector.
+
+For each active logical lane, the operation computes the division of the corresponding elements of `VA` and `VB`.
+
+The operation follows one-to-one lane correspondence. No implicit lane rearrangement, broadcasting, or element-format conversion is permitted.
+
+### 16.24.3 Vector Length and Capacity
+
+`VDIV` shall comply with the approved vector-length and effective-capacity rules.
+
+- Only lanes within the architecturally active vector range are eligible for execution.
+- `VLEN = 0` follows the established zero-length operation semantics.
+- Capacity validation and invalid vector-length behavior follow SV-035.
+- No additional capacity or length behavior is introduced by this decision.
+
+### 16.24.4 Mask Semantics
+
+`VDIV` shall follow the explicit mask-selection semantics approved in SV-010.
+
+- Only enabled lanes are eligible for execution.
+- Masked-off destination elements shall preserve their previous values.
+- Mask interpretation shall not depend on implementation parallelism.
+- Mask behavior shall remain consistent with the approved vector architectural state.
+
+### 16.24.5 Tail Semantics
+
+`VDIV` shall follow the vector tail-handling rules approved in SV-013.
+
+Elements outside the active vector length shall not be modified by the operation.
+
+### 16.24.6 Numeric Profiles and Division Behavior
+
+Division behavior shall be governed by the applicable approved numeric profiles.
+
+**Integer division**
+
+- Integer division behavior shall follow the applicable integer numeric profile.
+- Signed and unsigned interpretation shall be determined by the operation's applicable numeric format and profile.
+- No additional rounding, overflow, or exceptional-result behavior is defined by SV-036.
+
+**Floating-point division**
+
+- Floating-point division shall follow the applicable floating-point numeric profile.
+- Precision, rounding, exceptional values, and exception behavior shall not be inferred independently of the approved profiles.
+- SV-008 and SV-009 remain authoritative for supported formats and floating-point operation profiles.
+
+**General restrictions**
+
+- No implicit numeric-format conversion is permitted.
+- Division-by-zero behavior shall be defined by the applicable numeric profile.
+- Overflow, underflow, NaN, infinity, and representational-limit behavior shall not be independently invented by this operation definition.
+- SV-036 does not override or supersede any approved numeric-profile decision.
+
+### 16.24.7 Operand Aliasing and Dependency Semantics
+
+`VDIV` shall comply with the approved operand aliasing and dependency rules.
+
+- Source and destination aliasing shall follow the established architectural rules.
+- Operand values shall be evaluated according to the approved operand snapshot semantics.
+- RAW, WAR, and WAW dependency handling shall follow SV-020.
+- The implementation shall not expose intermediate partial results as architecturally committed destination state.
+
+### 16.24.8 Exceptions and Fault Determinism
+
+`VDIV` shall follow the exception and fault-selection semantics approved in SV-019.
+
+- Fault behavior shall be deterministic.
+- Lane fault selection shall follow the approved architectural ordering rules.
+- Exception handling shall not depend on physical execution order or implementation latency.
+- No new exception priority or recovery mechanism is introduced by SV-036.
+
+### 16.24.9 Destination Commitment
+
+Destination commitment shall be atomic at the architectural operation level.
+
+The destination shall be updated only when the operation completes successfully under the applicable numeric and exception rules.
+
+An unsuccessful operation shall not expose a partially committed architectural destination.
+
+### 16.24.10 Concurrency and Determinism
+
+`VDIV` shall comply with the approved concurrency model.
+
+- Independent operations may execute concurrently.
+- Architectural results shall not depend on physical execution latency.
+- Internal lane segmentation or parallel execution shall not alter the specified result.
+- Dependency and completion behavior shall follow the approved operation and concurrency semantics.
+
+### 16.24.11 Verification Requirements
+
+The verification plan for `VDIV` shall include, at minimum:
+
+1. Signed and unsigned integer division.
+2. Positive, negative, and zero-valued operands where applicable.
+3. Minimum and maximum representable integer values.
+4. Division-by-zero behavior under each applicable numeric profile.
+5. Floating-point division across the supported formats and profiles.
+6. Rounding, precision, overflow, underflow, NaN, and infinity behavior as defined by those profiles.
+7. Masked and unmasked execution.
+8. Destination preservation for masked-off lanes.
+9. Tail handling.
+10. Zero-length and boundary vector lengths.
+11. Source/destination aliasing.
+12. Dependency and exception behavior.
+13. Concurrent execution and deterministic architectural results.
+14. Comparison against an independent reference model implementing the approved numeric profiles.
+
+### 16.24.12 Architectural Decision
+
+The following decisions are approved:
+
+- `VDIV` is a mandatory operation in the initial N200 vector instruction set.
+- Division is element-wise, with one-to-one logical lane correspondence.
+- Vector length, capacity, masks, and tails follow their previously approved architectural decisions.
+- Integer and floating-point behavior is governed by the applicable numeric profiles.
+- Aliasing, dependencies, exceptions, destination commitment, and concurrency follow the previously approved architectural rules.
+- No implicit format conversion is introduced.
+
+### 16.24.13 Implementation Authorization Boundary
+
+SV-036 is a semantic architectural approval only.
+
+It does not authorize:
+
+- Opcode assignment.
+- Instruction encoding or field allocation.
+- RTL implementation.
+- Synthesis.
+- Physical design or fabrication.
+- Any change to the current synthesis authorization status.
+
+**Synthesis Authorization: NOT APPROVED.**  
+**300 MHz Target: NOT YET ACHIEVED.**
+
+---
+
+### Required Inventory Update — §16.5
+
+In the vector operation inventory, move `VDIV` from **Deferred Candidates** to **Mandatory Operations**.
+
+The mandatory operation list shall include:
+
+- `VADD`
+- `VSUB`
+- `VMUL`
+- `VMAC`
+- `VDIV`
+
+Remove `VDIV` from the deferred-candidate list. Preserve all other inventory classifications except where separately approved.
+
+---
+
+### Required Decision Register Update — §18
+
+Add the following entry:
+
+| Decision ID | Topic | Status |
+|---|---|---|
+| SV-036 | Vector Division Operation Semantics (`VDIV`) | APPROVED |
+
+### Required Roadmap Update
+
+Record SV-036 as semantically approved and include it in the completed decision sequence.
+
+The next available decision identifier is **SV-037**.
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
