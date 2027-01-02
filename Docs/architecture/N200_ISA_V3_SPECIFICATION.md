@@ -12722,7 +12722,9 @@ The following vector decisions have received explicit approval:
 
 - SV-037: Vector unary arithmetic semantics for mandatory VNEG and VABS, including integer and floating-point numeric-profile authority, VLEN, masks, tails, operand snapshots, aliasing, dependencies, exceptions, atomic destination commitment, concurrency, determinism and mandatory verification. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-Approval of SV-010 through SV-037 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+- SV-038: Widening vector arithmetic semantics, establishing mandatory widening addition, widening subtraction and widening multiplication, with explicit 2× and 4× result-width ratios; one architectural 512-bit destination register per instruction; Numeric Operation Profile authority for legal format combinations and numerical behavior; effective operation capacity; VLEN, mask and tail interaction; source snapshots; register aliasing; atomic destination commitment; precise exceptions; dependency ordering; concurrency; determinism; and mandatory independent verification. Widening multiply-accumulate and multi-register or extended-width results remain excluded. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
+Approval of SV-010 through SV-038 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
