@@ -8178,6 +8178,403 @@ It does not authorize:
 
 The implementation and verification of SV-034 remain subject to the applicable architectural closure, qualification, and explicit authorization gates.
 
+# 16.23 SV-035 — Mixed-Width Vector Operations: VLEN, Capacity and Logical Lane Domain Semantics
+
+**Decision ID:** SV-035  
+**Status:** PROPOSED — AWAITING EXPLICIT APPROVAL  
+**Scope:** Vector architectural semantics  
+**ISA Version:** 3.0.0
+
+## 16.23.1 Purpose and Architectural Scope
+
+SV-035 establishes the common architectural rules governing VLEN, effective element capacity, logical lane domains and operand correspondence for vector operations involving different element widths or element organizations.
+
+Its purpose is to ensure that vector operations have an unambiguous logical execution domain independently of physical register segmentation, element width or implementation organization.
+
+SV-035 defines:
+
+- VLEN interpretation as a logical element count.
+- Effective operation capacity.
+- Mixed-width operand validation.
+- Logical lane correspondence.
+- Physical element mapping constraints.
+- Mask and tail interaction.
+- Configuration validation.
+- Operand preservation and destination commitment.
+- Dependency and concurrency requirements.
+- Mandatory independent verification.
+
+SV-035 establishes common architectural rules. Operation-specific semantics remain authoritative where explicitly defined by an approved decision.
+
+## 16.23.2 Architectural Vector Register Width
+
+Each architectural vector register has a width of 512 bits.
+
+The architectural vector register file contains 32 registers, V0–V31.
+
+For an element width E, the physical element capacity of one 512-bit register is:
+
+`C(E) = 512 / E`
+
+Where E is expressed in bits and must divide 512 exactly.
+
+The following capacities apply:
+
+| Element width | Elements per register |
+|---|---:|
+| 8 bits | 64 |
+| 16 bits | 32 |
+| 32 bits | 16 |
+| 64 bits | 8 |
+| 128 bits | 4 |
+| 256 bits | 2 |
+| 512 bits | 1 |
+
+These capacities describe physical storage only. They do not independently define the legal execution capacity of an instruction.
+
+An operation must validate its own logical execution domain and every participating operand.
+
+## 16.23.3 VLEN Architectural Meaning
+
+VLEN represents the number of logical elements participating in a vector operation.
+
+VLEN does not represent:
+
+- A fixed number of bits.
+- A fixed number of bytes.
+- A physical vector segment count.
+- A physical register offset.
+- An implementation-specific execution width.
+
+The shared architectural VLEN retains the range and modification semantics established by SV-011 and SV-012.
+
+The legal architectural range remains:
+
+`0 <= VLEN <= 64`
+
+An operation may impose a lower effective capacity according to its operand widths, operand organization and operation-specific semantics.
+
+SV-035 does not modify the shared VLEN register, its encoding, its range or its approved modification mechanisms.
+
+## 16.23.4 Operation-Defined Logical Element Domain
+
+Every vector instruction must define one logical execution domain.
+
+The logical domain identifies:
+
+1. The number of logical elements.
+2. The logical element index range.
+3. The participating source elements.
+4. The destination element correspondence.
+5. The element width or widths applicable to each operand.
+6. Any explicit mapping between different operand organizations.
+
+Unless a specific approved operation defines otherwise, logical lane indices begin at zero and increase in ascending order.
+
+The active logical lane range is:
+
+`0 <= i < VLEN`
+
+An instruction must not infer a different logical execution domain from its physical implementation.
+
+## 16.23.5 Effective Operation Capacity
+
+Every vector instruction must determine its effective capacity before execution.
+
+For an operation whose operands use one element per logical lane, the capacity of each operand is calculated from its architectural register width and applicable element width.
+
+The effective operation capacity is the minimum capacity among all operands and architectural resources required by the operation.
+
+For a set of participating operands O:
+
+`Coperation = min(Coperand(0), Coperand(1), ..., Coperand(n))`
+
+This expression applies only when each operand has a directly defined one-element-per-logical-lane mapping.
+
+Operations involving conversions, expansion, packing, reduction, permutation, multi-register sources or other non-identical element organizations must use their explicitly defined operation-specific capacity and mapping rules.
+
+The instruction is valid only when:
+
+`0 <= VLEN <= Coperation`
+
+A capacity violation must generate the applicable Vector Configuration Exception under SV-012.
+
+No operand evaluation, destination commitment or architectural side effect attributable to the invalid operation may occur before the configuration failure is established.
+
+## 16.23.6 Mixed-Width Operand Correspondence
+
+An operation involving different element widths must explicitly define how its operands correspond to logical lanes.
+
+For each logical lane i, the instruction semantics must identify the source element or elements associated with that lane and the destination element produced by it.
+
+Different element widths do not authorize implicit reinterpretation, truncation, extension, packing, unpacking or conversion.
+
+Where the operation uses one element from each operand per logical lane, each operand must provide a valid element at the corresponding logical index.
+
+Where the operation requires a different relationship, such as multiple source elements contributing to one destination element or one source element producing multiple destination elements, that relationship must be explicitly defined by the operation's approved semantics.
+
+No implementation may infer an undocumented correspondence from physical register layout.
+
+## 16.23.7 Conversion and Extended-Width Operation Authority
+
+SV-035 does not replace or modify SV-017.
+
+Vector widening and narrowing conversions must continue to follow the explicit 2× and 4× conversion ratios, segment selection, conversion capacity, logical-to-physical mapping and destination preservation rules established by SV-017.
+
+The SV-017 conversion capacity formula remains authoritative:
+
+`Cconv = 512 / max(SourceElementWidth, DestinationElementWidth)`
+
+Where applicable, the conversion instruction must use its explicit segment selection and mapping rules.
+
+SV-035 does not authorize:
+
+- New conversion ratios.
+- Implicit conversion segment selection.
+- Implicit widening or narrowing.
+- Multi-register conversion results.
+- Extended-width architectural results.
+- A modification of the 512-bit architectural register width.
+
+Any operation producing extended-width results must have separately approved semantics.
+
+## 16.23.8 Logical and Physical Lane Separation
+
+Logical lane indices are architectural identifiers.
+
+Physical lane indices, register offsets, execution segments and datapath positions are implementation details unless an approved operation explicitly defines a physical segment selection as an architectural operand.
+
+The implementation must preserve the approved logical-to-physical mapping.
+
+Physical segmentation may divide a vector into smaller execution units, but it must not:
+
+- Change the logical lane count.
+- Change operand correspondence.
+- Change mask indexing.
+- Change destination element identity.
+- Change tail preservation.
+- Introduce implicit element conversion.
+- Change architectural results.
+
+All physical execution arrangements must remain equivalent to the defined logical operation.
+
+## 16.23.9 Mask Interaction
+
+Vector operations subject to predication must follow SV-010.
+
+The instruction must explicitly select the applicable architectural mask register.
+
+Mask bits are interpreted using logical lane indices.
+
+For logical lane i:
+
+- Mask bit 1 enables the lane.
+- Mask bit 0 disables the lane.
+
+Mask indexing must not depend on element width, physical segment position or execution-unit organization.
+
+A masked-off lane must not perform an architecturally visible operation or modify its destination elements.
+
+Where an operation maps multiple physical elements to one logical lane, all predication behavior must follow the operation's explicitly approved logical mapping.
+
+SV-035 does not establish new mask registers, mask-selection mechanisms or polarity rules.
+
+## 16.23.10 VLEN and Tail Preservation
+
+Only logical lanes satisfying:
+
+`0 <= i < VLEN`
+
+may participate in the operation.
+
+Elements outside the active logical execution domain must remain undisturbed according to SV-013 and the operation-specific destination semantics.
+
+Tail preservation must apply to the actual destination elements identified by the operation's logical-to-physical mapping.
+
+Physical segmentation must not cause an inactive destination element to be overwritten.
+
+An operation must not implicitly zero, compact, initialize or otherwise modify inactive tail elements unless a separately approved operation explicitly defines that behavior.
+
+## 16.23.11 VLEN Zero and Boundary Conditions
+
+VLEN equal to zero represents an empty logical execution domain.
+
+For ordinary vector operations, VLEN equal to zero must not cause an active element evaluation or destination element modification.
+
+Any operation-specific scalar effects, control effects or exception rules must remain governed by that operation's approved semantics.
+
+For nonzero VLEN, the instruction must validate its effective operation capacity before execution.
+
+The following boundary conditions are mandatory:
+
+- VLEN equal to zero.
+- VLEN equal to one.
+- VLEN equal to the effective operation capacity.
+- VLEN immediately below the effective operation capacity.
+- VLEN greater than the effective operation capacity.
+- VLEN greater than the architectural maximum.
+
+Invalid configurations must be rejected before destination commitment.
+
+## 16.23.12 Operand Snapshot and Register Aliasing
+
+All source operands required by an instruction must be observed from the pre-instruction architectural state.
+
+Register aliasing remains permitted where the individual operation allows it.
+
+When source and destination registers alias:
+
+- Source elements must be captured according to the pre-instruction state.
+- Destination updates must not alter source values still required by the operation.
+- Physical implementation scheduling must not expose partially committed results as source operands.
+
+SV-035 does not independently expand or restrict the aliasing permissions established by existing operation-specific decisions.
+
+## 16.23.13 Destination Commitment and Exception Behavior
+
+Destination commitment must follow SV-019 and the applicable operation-specific exception semantics.
+
+An invalid VLEN or effective capacity configuration must prevent destination commitment.
+
+For operations requiring atomic destination updates, no partial architectural destination result may become visible.
+
+When an operation defines a different completion or partial-progress model, its approved exception and recovery semantics remain authoritative.
+
+An implementation must not introduce new exception behavior merely because different element widths or physical segmentations are involved.
+
+Unrelated architectural state must remain unchanged, except for state explicitly required by the applicable exception architecture.
+
+## 16.23.14 Dependencies and Ordering
+
+Mixed-width vector operations must preserve the dependency and ordering rules established by SV-020.
+
+The dependency model must account for:
+
+- All source vector registers.
+- Destination vector registers.
+- Applicable mask registers.
+- Shared VLEN state.
+- Operation-specific control operands.
+- Any explicitly defined conversion or segment-selection operands.
+
+RAW, WAR and WAW dependencies must be respected.
+
+A change to VLEN or an applicable mask state must not be observed inconsistently by an instruction already executing.
+
+The implementation must preserve the architectural operand snapshot and dependency semantics regardless of physical scheduling.
+
+## 16.23.15 Concurrency and Determinism
+
+Implementations may execute logical lanes:
+
+- In parallel.
+- Sequentially.
+- In multiple physical segments.
+- Across multiple execution units.
+- Through pipelined or buffered execution.
+- With variable internal latency.
+
+These implementation choices must not change the architectural logical execution domain or result.
+
+For identical architectural inputs, operation semantics and approved numeric profiles, conforming implementations must produce equivalent architectural behavior.
+
+The result must not depend on:
+
+- Physical vector width.
+- Execution-unit count.
+- Segment size.
+- Lane scheduling order.
+- Pipeline depth.
+- Resource arbitration.
+- Backpressure.
+- Internal latency.
+
+## 16.23.16 Mandatory Verification Requirements
+
+Future implementation qualification must independently verify:
+
+1. Correct interpretation of VLEN as a logical element count.
+2. Correct architectural VLEN range.
+3. Correct 512-bit register capacity calculations.
+4. Correct capacity for 8-bit elements.
+5. Correct capacity for 16-bit elements.
+6. Correct capacity for 32-bit elements.
+7. Correct capacity for 64-bit elements.
+8. Correct effective capacity for operations with multiple operands.
+9. Correct rejection of VLEN above effective capacity.
+10. Correct VLEN equal to zero behavior.
+11. Correct VLEN equal to one behavior.
+12. Correct maximum-capacity execution.
+13. Correct logical lane indexing.
+14. Correct mixed-width operand correspondence.
+15. Correct rejection of undocumented operand mappings.
+16. Correct logical-to-physical mapping.
+17. Correct mask bit-to-logical-lane correspondence.
+18. Correct preservation of masked-off elements.
+19. Correct tail preservation.
+20. Correct source-before-destination snapshot behavior.
+21. Correct behavior under permitted register aliasing.
+22. Correct destination commitment.
+23. Correct exception behavior on invalid configurations.
+24. Correct dependency handling involving VLEN.
+25. Correct dependency handling involving mask state.
+26. Correct execution under physical segmentation.
+27. Correct execution under parallel lane scheduling.
+28. Deterministic results under variable latency.
+29. Deterministic results under backpressure.
+30. Identical architectural results across different physical execution organizations.
+31. Continued compliance with SV-017 conversion capacity and segment rules.
+32. Continued compliance with SV-019 exception and commitment semantics.
+33. Continued compliance with SV-020 dependency and ordering semantics.
+34. Independent reference-model agreement for all approved operation cases.
+
+Verification must include boundary values and combinations of element widths, operand organizations, VLEN, masks, tails and aliasing.
+
+Passing these requirements must be demonstrated through reproducible implementation evidence. Architectural approval alone does not establish implementation correctness.
+
+## 16.23.17 Numeric Authority and Scope Restrictions
+
+SV-035 does not establish new numeric behavior.
+
+Integer and floating-point arithmetic, conversion, rounding, overflow, underflow, NaN handling and exceptional numeric values remain governed by the applicable approved Numeric Operation Profiles and numeric architecture.
+
+SV-035 does not authorize a format combination merely because its element width fits within a 512-bit register.
+
+An operation and format combination must already have explicit architectural and numeric approval.
+
+SV-035 does not authorize:
+
+- New vector instructions.
+- New numeric formats.
+- New conversion ratios.
+- Implicit element-width conversion.
+- Implicit multi-register results.
+- Opcode allocation.
+- Binary instruction encoding.
+- RTL implementation.
+- RTL qualification.
+- Physical implementation.
+- Synthesis.
+- Timing closure.
+- Claims of achieved 300 MHz operation.
+
+## 16.23.18 Architectural Decision and Approval Boundary
+
+SV-035 establishes the common architectural contract for VLEN, effective operation capacity and logical lane correspondence in vector operations involving different element widths or organizations.
+
+Its approval confirms the semantic rules defined in this section.
+
+It does not modify previously approved decisions, including SV-010 through SV-034.
+
+Where an approved operation-specific decision defines a more specific mapping, capacity, exception or destination rule, that decision remains authoritative within its scope.
+
+Any future extension that contradicts or changes these rules requires a separate explicit architectural decision.
+
+**SV-035 approval establishes semantic approval only.**
+
+**Synthesis Authorization: NOT APPROVED.**  
+**300 MHz: NOT YET ACHIEVED.**
+
 ---
 
 # 17. Scalar and Vector Execution Semantics
