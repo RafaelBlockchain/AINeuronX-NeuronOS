@@ -1716,7 +1716,7 @@ Instruction-specific exceptions require explicit architectural definition and ap
 
 ## 16.5 Vector Arithmetic Operations
 
-The initial mandatory vector arithmetic operation inventory is established by SV-032.
+The initial mandatory vector arithmetic operation inventory was established by SV-032 and subsequently amended by SV-036 and SV-037. The current mandatory inventory is authoritative as listed below.
 
 ### 16.5.1 Mandatory Operations
 
@@ -1729,6 +1729,10 @@ The following operations constitute the mandatory initial vector arithmetic inve
 | VMUL | Element-wise multiplication | Required |
 | VMAC | Multiply-accumulate | Required |
 | VDIV | Element-wise division | Required |
+| VNEG | Element-wise negation | Required |
+| VABS | Element-wise absolute value | Required |
+
+The mandatory classification of VDIV was established by SV-036. The mandatory classification of VNEG and VABS was established by SV-037. Their complete operation semantics are defined in Sections 16.24 and 16.25, respectively.
 
 VMAC is retained as an independent architectural operation capability. Its architectural identity shall not be treated as implicitly equivalent to a sequence consisting of VMUL followed by VADD.
 
@@ -9373,7 +9377,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-029 | VGATHER global indexed multi-register gather semantics | APPROVED |
 | SV-030 | VSLIDEUP and VSLIDEDOWN semantic closure: displacement interpretation, element mapping, predication, selective reads, no-op conditions, dependencies, snapshots, atomicity, concurrency, determinism, and exception behavior | APPROVED |
 | SV-031 | VCOMPRESS and VEXPAND semantic closure: selection mask interpretation, ordered compaction and expansion, cardinality, VLEN and tail interaction, selective operand reads, dependencies, aliasing, snapshots, atomic commitment, concurrency, determinism, and exception behavior | APPROVED |
-| SV-032 | Initial mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates at initial approval: VDIV, VMIN, VMAX, VNEG, VABS and VFMA; VDIV subsequently promoted to mandatory by SV-036 | APPROVED |
+| SV-032 | Initial mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates at initial approval: VDIV, VMIN, VMAX, VNEG, VABS and VFMA; VDIV subsequently promoted to mandatory by SV-036; VNEG and VABS subsequently promoted to mandatory by SV-037 | APPROVED |
 | SV-033 | Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN, predication, tail preservation, coherent operand snapshots, aliasing, VMAC accumulator semantics, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
 | SV-034 | Vector minimum and maximum operation semantics for VMIN and VMAX, including integer signed and unsigned comparison, floating-point numeric authority, logical element correspondence, VLEN, explicit predication, tail preservation, operand snapshots, aliasing, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
 | SV-035 | Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory verification | APPROVED |
@@ -11404,8 +11408,7 @@ Terms such as REQUIRED, REQUIRED CAPABILITY and CANDIDATE describe architectural
 No decision may be considered closed solely because it appears in an instruction inventory, capability list, proposed specification or implementation.
 
 ## 38.9 Master ISA v3 Closure Roadmap and Dependency Register
-
-SV-032 has received explicit semantic approval and is integrated into Section 16.5. Its approval closes SV-007 and establishes the initial mandatory vector arithmetic operation inventory as VADD, VSUB, VMUL and VMAC. VDIV, VMIN, VMAX, VNEG, VABS and VFMA remain deferred candidates. SV-008 and SV-009 remain pending and retain authority over numeric format compatibility and vector floating-point operation profiles, respectively.
+SV-032 received explicit semantic approval and established the initial mandatory vector arithmetic operation inventory as VADD, VSUB, VMUL and VMAC. Its initial deferred candidates included VDIV, VMIN, VMAX, VNEG, VABS and VFMA. Subsequent decisions amended that inventory: SV-036 promoted VDIV to mandatory status, and SV-037 promoted VNEG and VABS to mandatory status. The current mandatory inventory is VADD, VSUB, VMUL, VMAC, VDIV, VNEG and VABS. VMIN, VMAX and VFMA remain deferred candidates. SV-008 and SV-009 retain authority over numeric format compatibility and vector floating-point operation profiles, respectively.
 
 SV-032 establishes operation inventory approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
@@ -11424,6 +11427,14 @@ SV-035 has received explicit semantic approval and is integrated into Section 16
 SV-035 preserves the authority of previously approved decisions, including SV-010 through SV-034, and does not independently authorize new numeric format combinations or conversion behavior.
 
 SV-035 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
+
+SV-036 has received explicit semantic approval and is integrated into Section 16.24. It establishes VDIV as a mandatory initial vector arithmetic operation, including element-wise operand correspondence, numeric-profile authority, VLEN, masks, tails, aliasing, dependencies, exception determinism, atomic destination commitment, concurrency and verification.
+
+SV-036 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
+SV-037 has received explicit semantic approval and is integrated into Section 16.25. It establishes VNEG and VABS as mandatory initial vector arithmetic operations, including integer and floating-point numeric-profile authority, VLEN, masks, tails, operand snapshots, aliasing, dependencies, exceptions, atomic destination commitment, concurrency, determinism and mandatory verification.
+
+SV-037 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
@@ -12163,14 +12174,19 @@ The following vector decisions have received explicit approval:
 
 - SV-031: VCOMPRESS and VEXPAND semantic closure, including explicit selection-mask interpretation, ordered source compaction and destination expansion, selection cardinality, VLEN and tail behavior, selective source and destination accesses, architectural dependency rules, source/destination aliasing, coherent operand snapshots, atomic destination commitment, precise exception behavior, concurrency isolation, deterministic execution, and architectural state preservation. The selection mask is an operation operand and does not establish independent execution predication.
 
-- SV-032: Final mandatory vector arithmetic operation inventory, establishing VADD, VSUB, VMUL and VMAC as required initial operations, with VDIV, VMIN, VMAX, VNEG, VABS and VFMA deferred as candidates. VMAC retains an independent architectural identity. Numeric format compatibility and floating-point operation profiles remain subject to SV-008 and SV-009. This approval establishes operation inventory only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+- SV-032: Initial mandatory vector arithmetic operation inventory, establishing VADD, VSUB, VMUL and VMAC as required initial operations. Its original deferred candidates included VDIV, VMIN, VMAX, VNEG, VABS and VFMA. Subsequent decisions SV-036 and SV-037 promoted VDIV, VNEG and VABS, respectively, to mandatory status. The current deferred candidates are VMIN, VMAX and VFMA. VMAC retains an independent architectural identity. Numeric format compatibility and floating-point operation profiles remain subject to SV-008 and SV-009. This approval establishes operation inventory only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
 - SV-033: Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN interaction, explicit predication, tail preservation, coherent operand snapshots, register aliasing, VMAC accumulation using the pre-instruction destination value, atomic destination commitment, dependencies, exception behavior, concurrency and determinism. VMAC retains its independent architectural identity. Numeric formats, precision, overflow, saturation, rounding and numerical exception behavior remain subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
 - SV-034: Vector minimum and maximum operation semantics for VMIN and VMAX, including element-wise execution, signed and unsigned integer comparison, floating-point numeric authority, selected operand preservation, VLEN, explicit predication, tail preservation, coherent operand snapshots, register aliasing, atomic destination commitment, precise exception behavior, dependencies, concurrency, deterministic execution and mandatory independent verification. Floating-point behavior remains subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
 - SV-035: Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory independent verification. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-Approval of SV-010 through SV-035 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+- SV-036: Vector division operation semantics for mandatory element-wise VDIV, including operand correspondence, numeric-profile authority, VLEN, masks, tails, aliasing, dependencies, exception determinism, atomic destination commitment, concurrency and verification. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
+- SV-037: Vector unary arithmetic semantics for mandatory VNEG and VABS, including integer and floating-point numeric-profile authority, VLEN, masks, tails, operand snapshots, aliasing, dependencies, exceptions, atomic destination commitment, concurrency, determinism and mandatory verification. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+
+Approval of SV-010 through SV-037 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
