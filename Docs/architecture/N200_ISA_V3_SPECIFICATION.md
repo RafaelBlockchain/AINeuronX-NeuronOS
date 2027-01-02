@@ -8733,38 +8733,6 @@ It does not authorize:
 
 ---
 
-### Required Inventory Update — §16.5
-
-In the vector operation inventory, move `VDIV` from **Deferred Candidates** to **Mandatory Operations**.
-
-The mandatory operation list shall include:
-
-- `VADD`
-- `VSUB`
-- `VMUL`
-- `VMAC`
-- `VDIV`
-
-Remove `VDIV` from the deferred-candidate list. Preserve all other inventory classifications except where separately approved.
-
----
-
-### Required Decision Register Update — §18
-
-Add the following entry:
-
-| Decision ID | Topic | Status |
-|---|---|---|
-| SV-036 | Vector Division Operation Semantics (`VDIV`) | APPROVED |
-
-### Required Roadmap Update
-
-Record SV-036 as semantically approved and include it in the completed decision sequence.
-
-The next available decision identifier is **SV-037**.
-
----
-
 # 17. Scalar and Vector Execution Semantics
 
 ## 17.1 Architectural Independence
