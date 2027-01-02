@@ -1,7 +1,7 @@
 # N200 ISA V3.0.0 SPECIFICATION
 
 - Document ID: `N200-ISA-V3-SPEC-001`
-- Document Version: `0.15.0`
+- Document Version: `0.16.0`
 - Architecture: AINeuronX N200 AI-NATIVE
 - ISA Version: `3.0.0`
 - Status: `PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING`
@@ -8181,7 +8181,7 @@ The implementation and verification of SV-034 remain subject to the applicable a
 # 16.23 SV-035 — Mixed-Width Vector Operations: VLEN, Capacity and Logical Lane Domain Semantics
 
 **Decision ID:** SV-035  
-**Status:** PROPOSED — AWAITING EXPLICIT APPROVAL  
+**Status:** APPROVED  
 **Scope:** Vector architectural semantics  
 **ISA Version:** 3.0.0
 
@@ -8570,7 +8570,9 @@ Where an approved operation-specific decision defines a more specific mapping, c
 
 Any future extension that contradicts or changes these rules requires a separate explicit architectural decision.
 
-**SV-035 approval establishes semantic approval only.**
+**SV-035 — Mixed-Width Vector Operations: VLEN, Capacity and Logical Lane Domain Semantics — APPROVED.**
+
+This approval establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
 **Synthesis Authorization: NOT APPROVED.**  
 **300 MHz: NOT YET ACHIEVED.**
@@ -9055,6 +9057,7 @@ The following decisions must be closed before the scalar and vector instruction 
 | SV-032 | Final mandatory vector arithmetic operation inventory: VADD, VSUB, VMUL and VMAC; deferred candidates: VDIV, VMIN, VMAX, VNEG, VABS and VFMA | APPROVED |
 | SV-033 | Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN, predication, tail preservation, coherent operand snapshots, aliasing, VMAC accumulator semantics, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
 | SV-034 | Vector minimum and maximum operation semantics for VMIN and VMAX, including integer signed and unsigned comparison, floating-point numeric authority, logical element correspondence, VLEN, explicit predication, tail preservation, operand snapshots, aliasing, atomic destination commitment, dependencies, exceptions, concurrency and determinism | APPROVED |
+| SV-035 | Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory verification | APPROVED |
 
 No decision in this register is silently approved by inclusion in this document.
 
@@ -9132,7 +9135,7 @@ A partial datapath or lane-limited implementation must not be represented as ful
 
 **Part:** 3 of 6  
 **Subject:** Scalar and Vector Instruction Set  
-**Document version:** 0.15.0  
+**Document version:** 0.16.0  
 **Status:** PROPOSED — SEMANTIC INVENTORY DEFINED; OPERATIONAL DECISIONS PENDING
 
 This part establishes the proposed scalar and vector instruction architecture without assigning binary encodings or claiming implementation readiness.
@@ -9794,7 +9797,7 @@ Each stage must be independently observable or verifiable.
 # 26. Part 4 Status
 
 **Subject:** Tensor and Memory Instruction Set  
-**Document version:** 0.15.0  
+**Document version:** 0.16.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC AND TRANSACTION CLOSURE PENDING
 
 This part establishes the proposed tensor and memory instruction architecture without allocating binary encodings or asserting that existing RTL provides the required functionality.
@@ -10593,7 +10596,7 @@ Synthesis remains prohibited until the separate qualification process is complet
 
 **Part:** 5 of 6  
 **Subject:** DMA, Control, Synchronization and Exception Instruction Set  
-**Document version:** 0.15.0  
+**Document version:** 0.16.0  
 **Status:** PROPOSED — ARCHITECTURAL INVENTORY DEFINED; SEMANTIC CLOSURE PENDING
 
 This part establishes the proposed instruction architecture for DMA, control, synchronization, exceptions, interrupts, and system operations.
@@ -11095,6 +11098,12 @@ SV-034 has received explicit semantic approval and is integrated into Section 16
 
 SV-034 retains numeric authority under SV-008, SV-009 and the applicable Numeric Operation Profiles. It establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
 
+SV-035 has received explicit semantic approval and is integrated into Section 16.23. It establishes the common architectural contract for VLEN, effective operation capacity, logical lane domains and mixed-width operand correspondence, including configuration validation, mask and tail interaction, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory verification.
+
+SV-035 preserves the authority of previously approved decisions, including SV-010 through SV-034, and does not independently authorize new numeric format combinations or conversion behavior.
+
+SV-035 establishes semantic approval only. It does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, implementation verification, physical implementation or synthesis.
+
 SV-025 has received semantic approval and is integrated into Section 16.9. Its approval closes the initial semantic definition of VAND, VOR, VXOR, and VNOT as element-wise vector logical and bitwise operations.
 
 SV-026 has received explicit semantic approval and is integrated into Section 16.19. Its approval closes the initial semantic definition of VSHL, VSHR, and VSAR as element-wise vector shift operations using per-element shift amounts supplied by a second vector source.
@@ -11140,7 +11149,7 @@ The completion of ISA v3 shall be organized into six coordinated workstreams.
 
 | Workstream | Name | Primary scope | Governing registers |
 |---|---|---|---|
-| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-034, subsequent SV decisions, and applicable existing SV entries |
+| W1 | Vector Architectural Closure | Remaining vector instruction semantics and architectural state interaction | SV-010 to SV-035, subsequent SV decisions, and applicable existing SV entries |
 | W2 | Numeric Architectural Closure | Numeric Operation Profiles, format compatibility, precision, rounding and exceptions | Numeric architecture authority and applicable ISA decisions |
 | W3 | Tensor Architectural Closure | Tensor registers, operations, accumulators, concurrency, completion and recovery | TM-001 to TM-011, TM-019 and TM-020 |
 | W4 | Memory and DMA Architectural Closure | Memory transactions, ordering, DMA descriptors, transfer lifecycle, synchronization and recovery | TM-012 to TM-018 and DC-001 to DC-009 |
@@ -11155,8 +11164,8 @@ W1 shall close all remaining vector architectural questions without reopening ex
 
 The following rules apply:
 
-1. SV-010 through SV-034 retain their existing approval status and approved semantics.
-2. New vector decisions shall continue the SV identifier sequence beginning with SV-035.
+1. SV-010 through SV-035 retain their existing approval status and approved semantics.
+2. New vector decisions shall continue the SV identifier sequence beginning with SV-036.
 3. New decisions shall not duplicate an existing approved decision.
 4. Every new vector decision shall identify its dependencies on numeric profiles, memory behavior, architectural state, exceptions and execution ordering, where applicable.
 5. Vector semantic closure shall not imply instruction encoding or RTL authorization.
@@ -11738,7 +11747,7 @@ The ISA provides the architectural foundation upon which the runtime and executi
 
 **Document:** N200 ISA v3.0.0 Specification  
 **Document path:** `Docs/architecture/N200_ISA_V3_SPECIFICATION.md`  
-**Document version:** 0.15.0  
+**Document version:** 0.16.0  
 **ISA version:** 3.0.0  
 **Parts:** 6 of 6  
 **Status:** PROPOSED — ARCHITECTURAL BASELINE; ENCODING AND SEMANTIC CLOSURE PENDING
@@ -11838,9 +11847,9 @@ The following vector decisions have received explicit approval:
 - SV-033: Vector arithmetic execution semantics for VADD, VSUB, VMUL and VMAC, including logical element correspondence, VLEN interaction, explicit predication, tail preservation, coherent operand snapshots, register aliasing, VMAC accumulation using the pre-instruction destination value, atomic destination commitment, dependencies, exception behavior, concurrency and determinism. VMAC retains its independent architectural identity. Numeric formats, precision, overflow, saturation, rounding and numerical exception behavior remain subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
 - SV-034: Vector minimum and maximum operation semantics for VMIN and VMAX, including element-wise execution, signed and unsigned integer comparison, floating-point numeric authority, selected operand preservation, VLEN, explicit predication, tail preservation, coherent operand snapshots, register aliasing, atomic destination commitment, precise exception behavior, dependencies, concurrency, deterministic execution and mandatory independent verification. Floating-point behavior remains subject to SV-008, SV-009 and the applicable Numeric Operation Profiles. This approval establishes semantic execution requirements only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
+- SV-035: Mixed-width vector operation semantics, including VLEN interpretation, effective operation capacity, logical lane domains, mixed-width operand correspondence, physical lane separation, mask and tail interaction, configuration validation, operand snapshots, destination commitment, dependencies, concurrency, determinism and mandatory independent verification. This approval establishes semantic approval only and does not authorize opcode allocation, binary encoding, RTL implementation, RTL qualification, physical implementation or synthesis.
 
-
-Approval of SV-010 through SV-034 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
+Approval of SV-010 through SV-035 establishes semantic approval only. Retain the existing restrictions on binary encoding, opcode allocation, RTL implementation, RTL qualification, implementation verification, physical implementation and synthesis authorization.
 
 SV-015 approval establishes the initial architectural requirements for VPERM, VGATHER, VSLIDEUP, VSLIDEDOWN, VCOMPRESS, and VEXPAND.
 
@@ -11890,4 +11899,4 @@ No synthesis or physical-design authorization is granted by completion of this d
 
 ## 43.5 Final Document Marker
 
-**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.15.0 — PROPOSED BASELINE**
+**END OF N200 ISA v3.0.0 SPECIFICATION — VERSION 0.16.0 — PROPOSED BASELINE**
